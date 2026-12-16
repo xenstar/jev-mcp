@@ -11,8 +11,56 @@
   <meta property="og:title" content="Second Judge — Your agent says fixed. What do the tests prove?">
   <meta property="og:description" content="Get an independent second opinion inside Claude Code, Codex, OpenCode, or any MCP client. Second Judge checks the work and flags claims the evidence doesn't support.">
   <meta property="og:image" content="https://raw.githubusercontent.com/xenstar/second-judge/main/.github/secondjudge-og-1280x640.png">
+  <meta property="og:url" content="https://xenstar.github.io/second-judge/">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="description" content="Get an independent second opinion inside Claude Code, Codex, OpenCode, or any MCP client. Second Judge checks claims, reviews diffs, and flags work the evidence doesn't support.">
+  <link rel="canonical" href="https://xenstar.github.io/second-judge/">
+  <link rel="alternate" hreflang="en" href="https://xenstar.github.io/second-judge/">
+  <link rel="alternate" hreflang="zh-CN" href="https://xenstar.github.io/second-judge/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://xenstar.github.io/second-judge/">
+  <script>
+    (function () {
+      var key = 'secondjudge-language';
+      var params = new URLSearchParams(location.search);
+      var forced = params.get('lang');
+      var stored = null;
+      try { stored = localStorage.getItem(key); } catch (_) {}
+
+      function chineseTarget() {
+        var next = new URL('zh/', location.href);
+        var rest = new URLSearchParams(location.search);
+        rest.delete('lang');
+        next.search = rest.toString();
+        next.hash = location.hash;
+        return next.pathname + next.search + next.hash;
+      }
+
+      if (forced === 'zh') {
+        try { localStorage.setItem(key, 'zh'); } catch (_) {}
+        location.replace(chineseTarget());
+        return;
+      }
+      if (forced === 'en') {
+        try { localStorage.setItem(key, 'en'); } catch (_) {}
+        try {
+          params.delete('lang');
+          var query = params.toString();
+          history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+        } catch (_) {}
+        return;
+      }
+      if (stored === 'zh') {
+        location.replace(chineseTarget());
+        return;
+      }
+      if (stored === 'en') return;
+
+      var languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+      if (/^zh(?:-|_|$)/i.test(languages[0] || '')) location.replace(chineseTarget());
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -54,6 +102,45 @@
       text-rendering: optimizeLegibility;
     }
 
+    html[lang="zh-CN"] {
+      font-family: 'DM Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+
+    html[lang="zh-CN"] .section-heading,
+    html[lang="zh-CN"] .hero-headline,
+    html[lang="zh-CN"] .flow-text,
+    html[lang="zh-CN"] .result-value,
+    html[lang="zh-CN"] .footer-link {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      letter-spacing: -0.018em;
+    }
+
+    html[lang="zh-CN"] .section-heading,
+    html[lang="zh-CN"] .hero-headline {
+      line-height: 1.16;
+    }
+
+    html[lang="zh-CN"] .section-kicker,
+    html[lang="zh-CN"] .flow-badge,
+    html[lang="zh-CN"] .term-label,
+    html[lang="zh-CN"] .auto-label,
+    html[lang="zh-CN"] .security-tag {
+      font-family: 'DM Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', monospace;
+      letter-spacing: 0.06em;
+    }
+
+    html[lang="zh-CN"] .hero-headline {
+      max-inline-size: 12em;
+    }
+
+    html[lang="zh-CN"] .homework-section .section-heading {
+      max-inline-size: 15em;
+    }
+
+    html[lang="zh-CN"] .footer-link {
+      line-height: 1.22;
+    }
+
     body {
       background-color: var(--paper);
       color: var(--ink);
@@ -93,6 +180,8 @@
       white-space: nowrap !important;
       border: 0 !important;
     }
+
+    .nowrap { white-space: nowrap; }
 
     .skip {
       position: fixed;
@@ -170,10 +259,60 @@
       padding: clamp(1.35rem, 3vw, 2.75rem) var(--gutter) 0;
     }
 
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.8rem 1rem;
+    }
+
     .hero-brand {
       display: inline-flex;
       align-items: center;
       gap: clamp(0.75rem, 1.4vw, 1.1rem);
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.16rem;
+      flex: none;
+      margin-inline-start: auto;
+      padding: 0.24rem;
+      background-color: var(--white);
+      border: 2.5px solid var(--ink);
+      border-radius: 2rem;
+      box-shadow: 3px 3px 0 0 var(--ink);
+    }
+
+    .lang-option {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 2.65rem;
+      min-block-size: 2.45rem;
+      padding: 0.4rem 0.66rem;
+      border-radius: 1.4rem;
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 700;
+      line-height: 1;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .lang-option:hover {
+      background-color: var(--paper);
+    }
+
+    .lang-option[aria-current="page"] {
+      background-color: var(--cobalt);
+      color: var(--white);
+    }
+
+    .lang-option:focus-visible {
+      outline-offset: 2px;
     }
 
     .hero-logo {
@@ -478,7 +617,13 @@
       text-align: start;
     }
 
+    .models-grid > li {
+      min-inline-size: 0;
+      display: flex;
+    }
+
     .model-card {
+      inline-size: 100%;
       min-inline-size: 0;
       display: flex;
       align-items: center;
@@ -488,9 +633,26 @@
       border: 2px solid var(--ink);
       border-radius: 1rem;
       box-shadow: 3px 3px 0 0 var(--ink);
+      color: inherit;
+      transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 170ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 150ms ease;
     }
 
     .model-card--default { background-color: var(--badge-yellow); }
+
+    .model-card:hover {
+      background-color: var(--white);
+      transform: translate(-2px, -2px);
+      box-shadow: 5px 5px 0 0 var(--cobalt);
+      transition-duration: 120ms;
+    }
+
+    .model-card--default:hover { background-color: var(--badge-yellow); }
+
+    .model-card:hover .model-name {
+      text-decoration: underline;
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 3px;
+    }
 
     .model-logo {
       inline-size: 2.25rem;
@@ -536,6 +698,18 @@
     }
 
     .model-card--default .model-provider { color: var(--body); }
+
+    .model-open {
+      display: inline-block;
+      margin-inline-start: 0.22rem;
+      color: var(--cobalt);
+      font-weight: 700;
+      transition: transform 150ms ease;
+    }
+
+    .model-card:hover .model-open {
+      transform: translate(2px, -2px);
+    }
 
     .models-more {
       display: flex;
@@ -1638,7 +1812,11 @@
       .content-col { padding-inline: 1rem; }
       .footer-inner { padding-inline: 1.25rem; }
 
-      .hero-wordmark { letter-spacing: -0.04em; }
+      .hero-brand { gap: 0.7rem; }
+      .hero-logo { inline-size: 3.05rem; }
+      .hero-wordmark { font-size: 1.8rem; letter-spacing: -0.04em; }
+      .lang-switch { padding: 0.2rem; box-shadow: 2px 2px 0 0 var(--ink); }
+      .lang-option { min-inline-size: 2.35rem; min-block-size: 2.25rem; padding: 0.34rem 0.54rem; font-size: 0.78rem; }
       .hero-headline { font-size: clamp(2rem, 1.45rem + 2.5vw, 2.55rem); }
       .hero-actions { inline-size: 100%; }
       .hero-actions .cta-btn { inline-size: 100%; }
@@ -1739,7 +1917,12 @@
       .pill-btn:hover,
       .pill-btn:active,
       .agent-tab:hover,
-      .tool-card:hover {
+      .tool-card:hover,
+      .model-card:hover {
+        transform: none;
+      }
+
+      .model-card:hover .model-open {
         transform: none;
       }
     }
@@ -1751,9 +1934,15 @@
   <a class="skip" href="#main">Skip to main content</a>
 
   <header class="hero" id="hero">
-    <div class="hero-brand">
-      <img class="sj-logo hero-logo" src="assets/brand/icon-512.png" srcset="assets/brand/icon-192.png 1x, assets/brand/icon-512.png 2x" width="174" height="174" fetchpriority="high" alt="">
-      <span class="hero-wordmark">Second Judge</span>
+    <div class="hero-top">
+      <div class="hero-brand">
+        <img class="sj-logo hero-logo" src="assets/brand/icon-512.png" srcset="assets/brand/icon-192.png 1x, assets/brand/icon-512.png 2x" width="174" height="174" fetchpriority="high" alt="">
+        <span class="hero-wordmark">Second Judge</span>
+      </div>
+      <nav class="lang-switch" aria-label="Language">
+        <a class="lang-option" href="?lang=en" hreflang="en" lang="en" data-lang="en" aria-label="English" aria-current="page">EN</a>
+        <a class="lang-option" href="zh/?lang=zh" hreflang="zh-CN" lang="zh-CN" data-lang="zh" aria-label="简体中文">中文</a>
+      </nav>
     </div>
 
     <div class="hero-main">
@@ -1836,59 +2025,71 @@
         <p class="models-lede">Use Jev by default, or bring your own key and use it with any decision-model provider you trust.</p>
 
         <ul class="models-grid" aria-label="Popular decision models">
-          <li class="model-card model-card--default">
-            <span class="model-logo model-logo--typesafe" aria-hidden="true">
-              <img src="assets/models/typesafe.png" width="28" height="28" loading="lazy" alt="">
-            </span>
-            <span class="model-copy">
-              <span class="model-name">Jev</span>
-              <span class="model-provider">TypeSafe · default</span>
-            </span>
+          <li>
+            <a class="model-card model-card--default" href="https://openrouter.ai/~typesafe/jev-latest" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo model-logo--typesafe" aria-hidden="true">
+                <img src="assets/models/typesafe.png" width="28" height="28" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Jev</span>
+                <span class="model-provider">TypeSafe · default <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
           </li>
-          <li class="model-card">
-            <span class="model-logo" aria-hidden="true">
-              <img src="assets/models/cloudflare.svg" width="24" height="24" loading="lazy" alt="">
-            </span>
-            <span class="model-copy">
-              <span class="model-name">Clef 2</span>
-              <span class="model-provider">Cloudflare</span>
-            </span>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/cloudflare/clef-2" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="assets/models/cloudflare.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Clef 2</span>
+                <span class="model-provider">Cloudflare <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
           </li>
-          <li class="model-card">
-            <span class="model-logo" aria-hidden="true">
-              <img src="assets/models/gemini.svg" width="24" height="24" loading="lazy" alt="">
-            </span>
-            <span class="model-copy">
-              <span class="model-name">Gemini Decision 2</span>
-              <span class="model-provider">Google</span>
-            </span>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/google/gemini-decision-2" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="assets/models/gemini.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Gemini Decision 2</span>
+                <span class="model-provider">Google <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
           </li>
-          <li class="model-card">
-            <span class="model-logo" aria-hidden="true">
-              <img src="assets/models/perplexity.svg" width="24" height="24" loading="lazy" alt="">
-            </span>
-            <span class="model-copy">
-              <span class="model-name">Decider V1.3</span>
-              <span class="model-provider">Perplexity</span>
-            </span>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/perplexity/pplx-decider-v1.3:free" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="assets/models/perplexity.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Decider V1.3</span>
+                <span class="model-provider">Perplexity <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
           </li>
-          <li class="model-card">
-            <span class="model-logo" aria-hidden="true">
-              <img src="assets/models/microsoft.svg" width="24" height="24" loading="lazy" alt="">
-            </span>
-            <span class="model-copy">
-              <span class="model-name">Microsoft Decision 1.1</span>
-              <span class="model-provider">Microsoft</span>
-            </span>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/microsoft/microsoft-decision-1.1" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="assets/models/microsoft.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Microsoft Decision 1.1</span>
+                <span class="model-provider">Microsoft <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
           </li>
-          <li class="model-card">
-            <span class="model-logo" aria-hidden="true">
-              <img src="assets/models/openai.svg" width="24" height="24" loading="lazy" alt="">
-            </span>
-            <span class="model-copy">
-              <span class="model-name">GPT-6 Luna Decisions</span>
-              <span class="model-provider">OpenAI</span>
-            </span>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/openai/gpt-6-luna-decisions" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="assets/models/openai.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">GPT-6 Luna Decisions</span>
+                <span class="model-provider">OpenAI <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
           </li>
         </ul>
 
@@ -2358,7 +2559,30 @@
       let statusTimer = null;
       let lastMessage = '';
 
+      document.querySelectorAll('.lang-option').forEach((link) => {
+        link.addEventListener('click', () => {
+          try { localStorage.setItem('secondjudge-language', link.dataset.lang); } catch (_) {}
+          if (location.hash) {
+            const base = (link.getAttribute('href') || '').split('#')[0];
+            link.setAttribute('href', base + location.hash);
+          }
+        });
+      });
+
       if (!agents.length || !guide || !guideName || !copyButton || !status) return;
+
+      const locale = (document.documentElement.lang || 'en').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+      const ui = locale === 'zh' ? {
+        guideName: (agent) => agent.dataset.guide === 'generic' ? '其他 MCP 客户端指南' : agent.dataset.label + ' 指南',
+        prompt: ({ label, url }) => `请打开 ${url}，按照${label}完成安装，为我的编程 Agent 配置 Second Judge（secondjudge-mcp）。请按照指南完成设置。如果缺少 Node.js 22+，请自动选择适合我操作系统且最安全的方式安装。修改设置前先征求我的同意。不要打印密钥，也不要让我在对话里粘贴 API Key。安装完成后请做一次快速验证（smoke test），确认配置可用。`,
+        success: '已复制。请粘贴到你的 Agent 对话框中。',
+        failure: '无法访问剪贴板。请打开上方指南，手动复制提示词。'
+      } : {
+        guideName: (agent) => agent.dataset.label + ' guide',
+        prompt: ({ label, url }) => `Install Second Judge (secondjudge-mcp) using the ${label} at ${url}. Follow the agent setup instructions. If Node.js 22+ is missing, install it automatically using the safest method for my OS. Ask me before changing settings. Never print secrets or ask for API keys in chat. Help me verify the setup with a smoke test.`,
+        success: 'Copied. Paste the prompt into your agent.',
+        failure: 'Clipboard unavailable. Open the guide above to copy the prompt.'
+      };
 
       function clearStatus() {
         if (statusTimer) clearTimeout(statusTimer);
@@ -2371,7 +2595,7 @@
             button.setAttribute('aria-pressed', String(button === agent));
           });
           guide.href = agent.dataset.url;
-          guideName.textContent = agent.dataset.label + ' guide';
+          guideName.textContent = ui.guideName(agent);
           clearStatus();
         });
       });
@@ -2379,14 +2603,14 @@
       copyButton.addEventListener('click', async () => {
         const url = guide.href;
         const label = guideName.textContent;
-        const prompt = `Install Second Judge (secondjudge-mcp) using the ${label} at ${url}. Follow the agent setup instructions. If Node.js 22+ is missing, install it automatically using the safest method for my OS. Ask me before changing settings. Never print secrets or ask for API keys in chat. Help me verify the setup with a smoke test.`;
+        const prompt = ui.prompt({ label, url });
 
         let message;
         try {
           await navigator.clipboard.writeText(prompt);
-          message = 'Copied. Paste the prompt into your agent.';
+          message = ui.success;
         } catch (_) {
-          message = 'Clipboard unavailable. Open the guide above to copy the prompt.';
+          message = ui.failure;
         }
 
         if (guide.href !== url || guideName.textContent !== label) return;

@@ -1,0 +1,2615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Second Judge — 为编程 Agent 提供独立复核</title>
+  <meta name="theme-color" content="#4059FF">
+  <link rel="icon" href="../assets/brand/favicon.ico" sizes="any">
+  <link rel="icon" href="../assets/brand/secondjudge-mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
+  <meta property="og:title" content="Second Judge — 你的 Agent 说「修好了」。测试到底证明了什么？">
+  <meta property="og:description" content="在 Claude Code、Codex、OpenCode 或任意 MCP 客户端中，获得快速、低成本、独立的第二意见。Second Judge 会对照证据复核工作，并标出证据不足的说法。">
+  <meta property="og:image" content="https://raw.githubusercontent.com/xenstar/second-judge/main/.github/secondjudge-og-1280x640.png">
+  <meta property="og:url" content="https://xenstar.github.io/second-judge/zh/">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="description" content="在 Claude Code、Codex、OpenCode 或任意 MCP 客户端中，获得快速、低成本、独立的第二意见。Second Judge 会对照证据核查声明、复核代码改动，并标出证据不足的工作。">
+  <link rel="canonical" href="https://xenstar.github.io/second-judge/zh/">
+  <link rel="alternate" hreflang="en" href="https://xenstar.github.io/second-judge/">
+  <link rel="alternate" hreflang="zh-CN" href="https://xenstar.github.io/second-judge/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://xenstar.github.io/second-judge/">
+  <script>
+    (function () {
+      var key = 'secondjudge-language';
+      var params = new URLSearchParams(location.search);
+      var forced = params.get('lang');
+
+      if (forced === 'en') {
+        try { localStorage.setItem(key, 'en'); } catch (_) {}
+        var next = new URL('../', location.href);
+        var rest = new URLSearchParams(location.search);
+        rest.delete('lang');
+        next.search = rest.toString();
+        next.hash = location.hash;
+        location.replace(next.pathname + next.search + next.hash);
+        return;
+      }
+      if (forced === 'zh') {
+        try { localStorage.setItem(key, 'zh'); } catch (_) {}
+        try {
+          params.delete('lang');
+          var query = params.toString();
+          history.replaceState(null, '', location.pathname + (query ? '?' + query : '') + location.hash);
+        } catch (_) {}
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #FFF7E8;
+      --ink: #171717;
+      --cobalt: #4059FF;
+      --coral: #FF6B57;
+      --lime: #C7FF4A;
+      --sunflower: #FFD447;
+      --badge-yellow: #FFEC83;
+      --badge-coral: #FF624F;
+      --ask-yellow: #FFDA4F;
+      --icon-yellow: #FFEB80;
+      --rule: #222222;
+      --muted: #5F5A52;
+      --body: #34312D;
+      --white: #FFFFFF;
+      --black: #000000;
+      --surface: rgba(255, 255, 255, 0.48);
+      --shell: 1440px;
+      --gutter: clamp(1.25rem, 4.4vw, 4.5rem);
+      --section-gap: clamp(4.75rem, 8.5vw, 8rem);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    html[lang="zh-CN"] {
+      font-family: 'DM Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+
+    html[lang="zh-CN"] .section-heading,
+    html[lang="zh-CN"] .hero-headline,
+    html[lang="zh-CN"] .flow-text,
+    html[lang="zh-CN"] .result-value,
+    html[lang="zh-CN"] .footer-link {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      letter-spacing: -0.018em;
+    }
+
+    html[lang="zh-CN"] .section-heading,
+    html[lang="zh-CN"] .hero-headline {
+      line-height: 1.16;
+    }
+
+    html[lang="zh-CN"] .section-kicker,
+    html[lang="zh-CN"] .flow-badge,
+    html[lang="zh-CN"] .term-label,
+    html[lang="zh-CN"] .auto-label,
+    html[lang="zh-CN"] .security-tag {
+      font-family: 'DM Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', monospace;
+      letter-spacing: 0.06em;
+    }
+
+    html[lang="zh-CN"] .hero-headline {
+      max-inline-size: 12em;
+    }
+
+    html[lang="zh-CN"] .homework-section .section-heading {
+      max-inline-size: 15em;
+    }
+
+    html[lang="zh-CN"] .footer-link {
+      line-height: 1.22;
+    }
+
+    body {
+      background-color: var(--paper);
+      color: var(--ink);
+      line-height: 1.5;
+      overflow-wrap: break-word;
+    }
+
+    img, svg { display: block; }
+    a { color: inherit; text-decoration: none; }
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      background: none;
+      border: none;
+      touch-action: manipulation;
+    }
+
+    :focus-visible {
+      outline: 3px solid currentColor;
+      outline-offset: 5px;
+    }
+
+    #main:focus,
+    #install:focus {
+      outline: none;
+    }
+
+    .visually-hidden {
+      position: absolute !important;
+      inline-size: 1px !important;
+      block-size: 1px !important;
+      padding: 0 !important;
+      margin: -1px !important;
+      overflow: hidden !important;
+      clip: rect(0, 0, 0, 0) !important;
+      white-space: nowrap !important;
+      border: 0 !important;
+    }
+
+    .nowrap { white-space: nowrap; }
+
+    .skip {
+      position: fixed;
+      inset-block-start: -10rem;
+      inset-inline-start: 1rem;
+      z-index: 50;
+      padding: 0.85rem 1rem;
+      background: var(--paper);
+      border: 3px solid var(--ink);
+      border-radius: 0.75rem;
+      font-weight: 700;
+      box-shadow: 4px 4px 0 var(--cobalt);
+    }
+
+    .skip:focus { inset-block-start: 1rem; }
+
+    .content-col {
+      inline-size: 100%;
+      max-inline-size: var(--shell);
+      margin-inline: auto;
+      padding-inline: var(--gutter);
+    }
+
+    .sj-logo {
+      flex: none;
+      border-radius: 23%;
+      aspect-ratio: 1;
+    }
+
+    .section-kicker {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 500;
+      line-height: 1.2;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--cobalt);
+    }
+
+    .section-heading {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(2rem, 1.45rem + 1.9vw, 3.5rem);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      text-wrap: balance;
+    }
+
+    .section-lede {
+      max-inline-size: 44rem;
+      margin-block-start: 1rem;
+      font-size: clamp(1rem, 0.96rem + 0.2vw, 1.18rem);
+      line-height: 1.55;
+      color: var(--body);
+      text-wrap: pretty;
+    }
+
+    code {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.88em;
+      padding: 0.08em 0.36em;
+      background: var(--white);
+      border: 1.5px solid #CDBFA7;
+      border-radius: 0.38rem;
+      white-space: nowrap;
+    }
+
+    /* =========================================
+       HERO
+       ========================================= */
+    .hero {
+      inline-size: 100%;
+      max-inline-size: var(--shell);
+      margin-inline: auto;
+      padding: clamp(1.35rem, 3vw, 2.75rem) var(--gutter) 0;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.8rem 1rem;
+    }
+
+    .hero-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: clamp(0.75rem, 1.4vw, 1.1rem);
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.16rem;
+      flex: none;
+      margin-inline-start: auto;
+      padding: 0.24rem;
+      background-color: var(--white);
+      border: 2.5px solid var(--ink);
+      border-radius: 2rem;
+      box-shadow: 3px 3px 0 0 var(--ink);
+    }
+
+    .lang-option {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 2.65rem;
+      min-block-size: 2.45rem;
+      padding: 0.4rem 0.66rem;
+      border-radius: 1.4rem;
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 700;
+      line-height: 1;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .lang-option:hover {
+      background-color: var(--paper);
+    }
+
+    .lang-option[aria-current="page"] {
+      background-color: var(--cobalt);
+      color: var(--white);
+    }
+
+    .lang-option:focus-visible {
+      outline-offset: 2px;
+    }
+
+    .hero-logo {
+      inline-size: clamp(3.35rem, 4.8vw, 4.65rem);
+      block-size: auto;
+    }
+
+    .hero-wordmark {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(2rem, 1.25rem + 2.35vw, 3.55rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.035em;
+    }
+
+    .hero-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      align-items: center;
+      gap: clamp(2rem, 4.5vw, 5rem);
+      margin-block-start: clamp(2.25rem, 4.5vw, 4.25rem);
+    }
+
+    .hero-copy { min-inline-size: 0; }
+
+    .hero-headline {
+      max-inline-size: 15ch;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(2.2rem, 1.45rem + 3vw, 4.3rem);
+      font-weight: 800;
+      line-height: 1.03;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+
+    .hero-lede {
+      max-inline-size: 59ch;
+      margin-block-start: clamp(1.2rem, 2vw, 1.65rem);
+      color: var(--body);
+      font-size: clamp(1.04rem, 0.98rem + 0.3vw, 1.23rem);
+      line-height: 1.52;
+      text-wrap: pretty;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+      margin-block-start: clamp(1.35rem, 2.2vw, 1.85rem);
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      min-block-size: 3.1rem;
+      padding: 0.82rem 1.42rem;
+      background-color: var(--lime);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 2.25rem;
+      box-shadow: 5px 5px 0 0 var(--cobalt);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(0.98rem, 0.88rem + 0.32vw, 1.18rem);
+      font-weight: 700;
+      line-height: 1.15;
+      text-align: center;
+      transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .cta-btn:hover,
+    .cta-btn:active {
+      transform: translate(4px, 4px);
+      box-shadow: 1px 1px 0 0 var(--cobalt);
+      transition-duration: 120ms;
+    }
+
+    .sticky-cta-wrap {
+      position: fixed;
+      inset-inline: 1rem;
+      bottom: 0.9rem;
+      bottom: max(0.9rem, env(safe-area-inset-bottom));
+      z-index: 45;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(0.85rem);
+      transition: opacity 180ms ease, transform 180ms ease, visibility 180ms ease;
+    }
+
+    .sticky-cta-wrap.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .sticky-cta {
+      pointer-events: auto;
+      max-inline-size: 100%;
+      box-shadow: 5px 5px 0 0 var(--cobalt), 0 6px 18px rgba(23, 23, 23, 0.16);
+    }
+
+    .sticky-cta:hover,
+    .sticky-cta:active {
+      box-shadow: 1px 1px 0 0 var(--cobalt), 0 4px 12px rgba(23, 23, 23, 0.12);
+    }
+
+    .hero-cost {
+      margin-block-start: 1rem;
+      color: var(--muted);
+      font-size: clamp(0.92rem, 0.9rem + 0.1vw, 1rem);
+      line-height: 1.5;
+    }
+
+    .hero-cost a,
+    .homework-body a,
+    .footer-fine a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 3px;
+    }
+
+    .hero-cost a:hover,
+    .homework-body a:hover { color: var(--cobalt); }
+
+    .hero-visual { min-inline-size: 0; }
+
+    .hero-flow {
+      display: flex;
+      align-items: stretch;
+      gap: clamp(0.28rem, 0.6vw, 0.55rem);
+    }
+
+    .flow-card-wrap {
+      position: relative;
+      flex: 1 1 0;
+      min-inline-size: 0;
+      padding-block-start: 1.35rem;
+    }
+
+    .flow-card-wrap--claim { flex-grow: 0.95; }
+    .flow-card-wrap--evidence { flex-grow: 1; }
+    .flow-card-wrap--verdict { flex-grow: 1.25; }
+
+    .flow-rays {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 50%;
+      inline-size: 3.5rem;
+      block-size: 1.35rem;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .flow-card {
+      position: relative;
+      min-block-size: 9.6rem;
+      block-size: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.38rem;
+      padding: 0.95rem 0.6rem 1rem;
+      border: 3px solid var(--ink);
+      border-radius: 1.75rem;
+      text-align: center;
+    }
+
+    .flow-card--claim {
+      background-color: var(--cobalt);
+      color: var(--white);
+      box-shadow: 5px 5px 0 0 var(--cobalt);
+    }
+
+    .flow-card--evidence {
+      background-color: var(--lime);
+      color: var(--ink);
+      box-shadow: 5px 5px 0 0 var(--lime);
+    }
+
+    .flow-card--verdict {
+      background: transparent;
+      color: var(--ink);
+      border: none;
+      padding: 1rem 0.8rem 1.05rem;
+      filter: drop-shadow(5px 5px 0 var(--coral));
+    }
+
+    .verdict-scallop-bg {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .flow-card--verdict > *:not(.verdict-scallop-bg) {
+      position: relative;
+      z-index: 1;
+    }
+
+    .flow-badge {
+      display: inline-block;
+      padding: 0.3rem 0.68rem;
+      border: 2px solid var(--ink);
+      border-radius: 1rem;
+      background-color: var(--badge-yellow);
+      color: var(--ink);
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(0.62rem, 0.55rem + 0.22vw, 0.76rem);
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .flow-badge--coral { background-color: var(--badge-coral); }
+
+    .flow-text {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(0.98rem, 0.84rem + 0.44vw, 1.32rem);
+      font-weight: 700;
+      line-height: 1.12;
+      text-wrap: balance;
+    }
+
+    .flow-note {
+      font-size: clamp(0.68rem, 0.63rem + 0.18vw, 0.8rem);
+      font-weight: 600;
+      line-height: 1.25;
+      opacity: 0.88;
+    }
+
+    .flow-card--verdict .flow-note { color: #35150F; }
+
+    .flow-arrow {
+      flex: none;
+      align-self: center;
+      inline-size: clamp(1.4rem, 2.2vw, 1.95rem);
+      block-size: clamp(1.4rem, 2.2vw, 1.95rem);
+      margin-block-start: 1.35rem;
+    }
+
+    .flow-arrow svg { inline-size: 100%; block-size: 100%; }
+
+    .flow-caption {
+      max-inline-size: 34rem;
+      margin: 1.15rem auto 0;
+      padding-inline-start: 0.85rem;
+      border-inline-start: 4px solid var(--cobalt);
+      color: var(--ink);
+      font-size: clamp(0.88rem, 0.84rem + 0.18vw, 0.98rem);
+      font-weight: 600;
+      line-height: 1.45;
+      text-align: start;
+      text-wrap: pretty;
+    }
+
+    /* =========================================
+       DECISION MODELS
+       ========================================= */
+    .models-section {
+      margin-block-start: clamp(3.5rem, 6vw, 5.5rem);
+    }
+
+    .models-panel {
+      padding: clamp(1.35rem, 3vw, 2.35rem);
+      background-color: var(--white);
+      border: 2.5px solid var(--ink);
+      border-radius: 1.9rem;
+      box-shadow: 6px 6px 0 0 var(--ink);
+      text-align: center;
+    }
+
+    .models-panel .section-heading {
+      margin-block-start: 0.45rem;
+      font-size: clamp(1.65rem, 1.25rem + 1.2vw, 2.5rem);
+    }
+
+    .models-lede {
+      max-inline-size: 46rem;
+      margin: 0.7rem auto 0;
+      color: var(--body);
+      font-size: clamp(0.96rem, 0.92rem + 0.18vw, 1.08rem);
+      line-height: 1.55;
+      text-wrap: pretty;
+    }
+
+    .models-grid {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.7rem;
+      margin-block-start: clamp(1.25rem, 2.4vw, 1.75rem);
+      text-align: start;
+    }
+
+    .models-grid > li {
+      min-inline-size: 0;
+      display: flex;
+    }
+
+    .model-card {
+      inline-size: 100%;
+      min-inline-size: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.62rem;
+      padding: 0.62rem 0.68rem;
+      background-color: var(--paper);
+      border: 2px solid var(--ink);
+      border-radius: 1rem;
+      box-shadow: 3px 3px 0 0 var(--ink);
+      color: inherit;
+      transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 170ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 150ms ease;
+    }
+
+    .model-card--default { background-color: var(--badge-yellow); }
+
+    .model-card:hover {
+      background-color: var(--white);
+      transform: translate(-2px, -2px);
+      box-shadow: 5px 5px 0 0 var(--cobalt);
+      transition-duration: 120ms;
+    }
+
+    .model-card--default:hover { background-color: var(--badge-yellow); }
+
+    .model-card:hover .model-name {
+      text-decoration: underline;
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 3px;
+    }
+
+    .model-logo {
+      inline-size: 2.25rem;
+      block-size: 2.25rem;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--white);
+      border: 1.5px solid var(--ink);
+      border-radius: 0.65rem;
+      overflow: clip;
+    }
+
+    .model-logo img {
+      inline-size: 1.42rem;
+      block-size: 1.42rem;
+      object-fit: contain;
+    }
+
+    .model-logo--typesafe img {
+      inline-size: 1.75rem;
+      block-size: 1.75rem;
+      border-radius: 0.34rem;
+    }
+
+    .model-copy { min-inline-size: 0; }
+
+    .model-name {
+      display: block;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(0.84rem, 0.8rem + 0.14vw, 0.94rem);
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .model-provider {
+      display: block;
+      margin-block-start: 0.1rem;
+      color: var(--muted);
+      font-size: 0.74rem;
+      line-height: 1.3;
+    }
+
+    .model-card--default .model-provider { color: var(--body); }
+
+    .model-open {
+      display: inline-block;
+      margin-inline-start: 0.22rem;
+      color: var(--cobalt);
+      font-weight: 700;
+      transition: transform 150ms ease;
+    }
+
+    .model-card:hover .model-open {
+      transform: translate(2px, -2px);
+    }
+
+    .models-more {
+      display: flex;
+      justify-content: center;
+      margin-block-start: clamp(1.15rem, 2vw, 1.45rem);
+    }
+
+    .models-section + .example-section {
+      margin-block-start: clamp(4rem, 7vw, 6.5rem);
+    }
+
+    /* =========================================
+       EXAMPLE / TERMINAL
+       ========================================= */
+    .example-section {
+      margin-block-start: var(--section-gap);
+      text-align: center;
+    }
+
+    .example-section .section-heading { margin-block-start: 0.6rem; }
+    .example-section .section-lede { margin-inline: auto; }
+
+    .terminal-window {
+      inline-size: 100%;
+      max-inline-size: 59rem;
+      margin: 2.25rem auto 0;
+      padding: 1.1rem 1.25rem 1.25rem;
+      background-color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 2rem;
+      box-shadow: 7px 7px 0 0 var(--cobalt);
+      text-align: start;
+    }
+
+    .terminal-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: 3.05rem;
+      padding: 0.55rem 1rem;
+      background-color: var(--cobalt);
+      border: 2px solid var(--ink);
+      border-radius: 1rem;
+    }
+
+    .terminal-dots {
+      position: absolute;
+      inset-inline-start: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .terminal-dot {
+      inline-size: 0.85rem;
+      block-size: 0.85rem;
+      border: 2px solid var(--ink);
+      border-radius: 0.34rem;
+    }
+
+    .terminal-dot--coral { background-color: var(--coral); }
+    .terminal-dot--sunflower { background-color: var(--sunflower); }
+    .terminal-dot--lime { background-color: var(--lime); }
+
+    .terminal-title {
+      color: var(--paper);
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(0.92rem, 0.86rem + 0.22vw, 1.08rem);
+      font-weight: 500;
+      line-height: 1.2;
+    }
+
+    .terminal-body {
+      margin-block-start: 1rem;
+      overflow: clip;
+      background-color: #1D1D1D;
+      border: 2px solid #393939;
+      border-radius: 1.15rem;
+    }
+
+    .terminal-row {
+      display: grid;
+      grid-template-columns: 6.8rem minmax(0, 1fr);
+      gap: 1.15rem;
+      padding: 1.18rem 1.3rem;
+      border-block-end: 1px solid #3D3D3D;
+    }
+
+    .term-label {
+      color: #B9B4AA;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 500;
+      line-height: 1.5;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .term-content {
+      min-inline-size: 0;
+      color: var(--paper);
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(0.84rem, 0.8rem + 0.2vw, 0.98rem);
+      line-height: 1.65;
+    }
+
+    .term-checks {
+      display: flex;
+      flex-direction: column;
+      gap: 0.52rem;
+    }
+
+    .term-check {
+      display: flex;
+      align-items: baseline;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      flex: none;
+      padding: 0.08rem 0.42rem;
+      border: 1.5px solid var(--ink);
+      border-radius: 0.34rem;
+      color: var(--ink);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 500;
+      line-height: 1.55;
+    }
+
+    .status-chip--pass { background-color: var(--lime); }
+    .status-chip--missing { background-color: var(--sunflower); }
+
+    .terminal-result {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      background-color: #111111;
+      border-block-end: 1px solid #3D3D3D;
+    }
+
+    .result-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 1.05rem 1.3rem 1.15rem;
+    }
+
+    .result-block + .result-block { border-inline-start: 1px solid #3D3D3D; }
+
+    .result-value {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(1.38rem, 1.15rem + 0.65vw, 1.9rem);
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .result-verdict { color: var(--coral); }
+    .result-action { color: var(--lime); }
+
+    .terminal-next {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.45rem 0.9rem;
+      padding: 0.95rem 1.3rem;
+      background-color: var(--paper);
+      color: var(--ink);
+      font-size: clamp(0.9rem, 0.86rem + 0.18vw, 1rem);
+      line-height: 1.5;
+    }
+
+    .terminal-next .term-label { color: var(--cobalt); }
+
+    .terminal-gloss {
+      max-inline-size: 48rem;
+      margin: 1.1rem auto 0;
+      color: var(--muted);
+      font-size: clamp(0.93rem, 0.9rem + 0.15vw, 1rem);
+      line-height: 1.55;
+      text-wrap: pretty;
+    }
+
+    /* =========================================
+       HOMEWORK / AUTOMATIC CHECK
+       ========================================= */
+    .homework-section { margin-block-start: var(--section-gap); }
+    .homework-section .section-heading { max-inline-size: 15ch; }
+
+    .homework-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+      gap: clamp(1.25rem, 2.7vw, 2.35rem);
+      align-items: stretch;
+      margin-block-start: clamp(2rem, 4vw, 3.35rem);
+    }
+
+    .chat-panel {
+      min-inline-size: 0;
+      padding: clamp(1rem, 1.8vw, 1.35rem);
+      background-color: var(--white);
+      border: 2px solid var(--ink);
+      border-radius: 1.8rem;
+    }
+
+    .chat-header {
+      display: flex;
+      align-items: center;
+      gap: 0.72rem;
+    }
+
+    .chat-avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      flex: none;
+      background-color: var(--paper);
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+    }
+
+    .chat-team {
+      font-size: clamp(1.08rem, 0.98rem + 0.34vw, 1.32rem);
+      font-weight: 600;
+      line-height: 1.25;
+    }
+
+    .chat-agent-card {
+      margin-block-start: 1rem;
+      padding: 0.8rem 0.95rem 0.9rem;
+      background-color: #F2F0EB;
+      border-radius: 1rem;
+    }
+
+    .chat-agent-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.98rem;
+      font-weight: 600;
+    }
+
+    .chat-agent-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .agent-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 1.35rem;
+      block-size: 1.35rem;
+      background-color: #22C55E;
+      border: 2px solid var(--ink);
+      border-radius: 0.38rem;
+    }
+
+    .chat-agent-text {
+      margin-block-start: 0.68rem;
+      color: var(--ink);
+      font-size: clamp(0.92rem, 0.9rem + 0.12vw, 1rem);
+      line-height: 1.45;
+    }
+
+    .chat-chips {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.45rem;
+      margin-block-start: 0.68rem;
+    }
+
+    .chat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.24rem 0.58rem;
+      background-color: var(--white);
+      border: 1.5px solid var(--ink);
+      border-radius: 0.4rem;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    .chat-chip-pass {
+      color: #15803D;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .chat-user-bubble {
+      margin: 1rem 0 0 1.15rem;
+      padding: 0.75rem 1rem 0.85rem;
+      background-color: #EFECE5;
+      border-radius: 0.95rem;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .auto-card-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-inline-size: 0;
+    }
+
+    .auto-sparkle {
+      position: absolute;
+      inset-block-start: -1.25rem;
+      inset-inline-end: -0.65rem;
+      z-index: 2;
+      inline-size: 3.25rem;
+      block-size: 3.25rem;
+      pointer-events: none;
+    }
+
+    .auto-card {
+      inline-size: 100%;
+      min-block-size: 19.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1rem;
+      padding: clamp(1.2rem, 2.3vw, 1.75rem);
+      background-color: var(--cobalt);
+      color: var(--white);
+      border: 3px solid var(--ink);
+      border-radius: 1.65rem;
+      box-shadow: 6px 6px 0 0 var(--cobalt);
+    }
+
+    .auto-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .auto-label {
+      display: inline-block;
+      padding: 0.36rem 0.72rem;
+      background-color: var(--ask-yellow);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 0.65rem;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .auto-status {
+      color: var(--paper);
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .auto-prompt {
+      padding: 1rem;
+      background-color: var(--paper);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 0.95rem;
+      font-family: 'DM Mono', monospace;
+      font-size: clamp(0.82rem, 0.78rem + 0.2vw, 0.94rem);
+      line-height: 1.58;
+    }
+
+    .auto-foot {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      color: var(--white);
+      font-size: clamp(0.9rem, 0.86rem + 0.18vw, 1rem);
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .auto-check {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 1.35rem;
+      block-size: 1.35rem;
+      flex: none;
+      background-color: var(--lime);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 50%;
+    }
+
+    .homework-copy {
+      max-inline-size: 57rem;
+      margin-block-start: clamp(1.75rem, 3vw, 2.5rem);
+    }
+
+    .homework-body {
+      color: var(--ink);
+      font-size: clamp(1.02rem, 0.98rem + 0.2vw, 1.16rem);
+      line-height: 1.58;
+      text-wrap: pretty;
+    }
+
+    .homework-body + .homework-body { margin-block-start: 0.8rem; }
+    .homework-body strong { font-weight: 700; }
+
+    .homework-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-block-start: 1.45rem;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      min-block-size: 2.8rem;
+      padding: 0.68rem 1.1rem;
+      background-color: var(--white);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 2rem;
+      box-shadow: 4px 4px 0 0 var(--ink);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(0.95rem, 0.9rem + 0.18vw, 1.05rem);
+      font-weight: 700;
+      line-height: 1.15;
+      transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1), color 150ms ease;
+    }
+
+    .pill-btn:hover,
+    .pill-btn:active {
+      color: var(--cobalt);
+      transform: translate(3px, 3px);
+      box-shadow: 1px 1px 0 0 var(--ink);
+      transition-duration: 120ms;
+    }
+
+    /* =========================================
+       INSTALL
+       ========================================= */
+    .install-section {
+      margin-block-start: var(--section-gap);
+      text-align: center;
+    }
+
+    .install-section .section-lede { margin-inline: auto; max-inline-size: 39rem; }
+
+    .agent-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
+      max-inline-size: 64rem;
+      margin: clamp(1.85rem, 3.4vw, 2.5rem) auto 0;
+    }
+
+    .agent-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.62rem;
+      min-block-size: 3rem;
+      padding: 0.48rem 0.95rem 0.48rem 0.52rem;
+      background-color: var(--paper);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 1.25rem;
+      box-shadow: 3px 3px 0 0 var(--ink);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(0.92rem, 0.86rem + 0.2vw, 1.06rem);
+      font-weight: 700;
+      line-height: 1.15;
+      transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 150ms ease;
+    }
+
+    .agent-tab:hover {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 0 var(--ink);
+      transition-duration: 110ms;
+    }
+
+    .agent-tab[aria-pressed="true"] {
+      background-color: var(--cobalt);
+      color: var(--white);
+      box-shadow: 4px 4px 0 0 var(--cobalt);
+    }
+
+    .agent-tab[aria-pressed="true"]:hover { box-shadow: 1px 1px 0 0 var(--cobalt); }
+
+    .logo-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 2rem;
+      block-size: 2rem;
+      flex: none;
+      background-color: var(--white);
+      border: 1.5px solid var(--ink);
+      border-radius: 0.62rem;
+    }
+
+    .provider-logo {
+      inline-size: 1.22rem;
+      block-size: 1.22rem;
+      object-fit: contain;
+    }
+
+    .command-box {
+      inline-size: 100%;
+      min-block-size: 6.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.2rem;
+      margin-block-start: 1.75rem;
+      padding: 1.2rem 1.35rem;
+      background-color: var(--black);
+      color: var(--paper);
+      border: 3px solid var(--ink);
+      border-radius: 1.6rem;
+      text-align: start;
+    }
+
+    .command-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .install-keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.32rem 0.62rem;
+      background-color: var(--sunflower);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 0.5rem;
+      box-shadow: 2px 2px 0 0 var(--cobalt);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: 0.05em;
+    }
+
+    .command-hint {
+      color: var(--paper);
+      font-size: 0.94rem;
+      line-height: 1.35;
+    }
+
+    .command-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 1rem 1.3rem;
+    }
+
+    .command-text {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.75rem;
+      color: var(--white);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(1rem, 0.94rem + 0.2vw, 1.15rem);
+      font-weight: 700;
+      line-height: 1.25;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 5px;
+    }
+
+    .command-text:hover { color: var(--sunflower); }
+    .command-box :focus-visible { outline-color: var(--sunflower); }
+    #copy-cmd-btn { flex: none; }
+
+    #copy-status {
+      min-block-size: 1.5rem;
+      margin-block-start: 0.72rem;
+      color: var(--body);
+      font-size: 0.94rem;
+      line-height: 1.45;
+    }
+
+    .install-security {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.95rem;
+      max-inline-size: 46rem;
+      margin: 1.25rem auto 0;
+      padding: 1rem 1.15rem;
+      background-color: var(--white);
+      border: 2px solid var(--ink);
+      border-radius: 1.2rem;
+      box-shadow: 4px 4px 0 0 var(--cobalt);
+      text-align: start;
+    }
+
+    .security-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+      flex: none;
+      background-color: var(--cobalt);
+      color: var(--white);
+      border: 2px solid var(--ink);
+      border-radius: 0.82rem;
+      box-shadow: 2px 2px 0 0 var(--ink);
+    }
+
+    .security-icon svg { inline-size: 1.42rem; block-size: 1.42rem; }
+
+    .install-security-copy { min-inline-size: 0; }
+
+    .install-security-title {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem 0.62rem;
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(1rem, 0.95rem + 0.2vw, 1.13rem);
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .security-tag {
+      display: inline-block;
+      padding: 0.2rem 0.48rem;
+      background-color: var(--lime);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 0.45rem;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.67rem;
+      font-weight: 500;
+      line-height: 1.25;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .install-security-copy p + p {
+      margin-block-start: 0.35rem;
+      color: var(--body);
+      font-size: clamp(0.92rem, 0.9rem + 0.12vw, 1rem);
+      line-height: 1.55;
+      text-wrap: pretty;
+    }
+
+    .provider-fallback {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
+      max-inline-size: 64rem;
+      margin: 2rem auto 0;
+    }
+
+    .provider-fallback a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.62rem;
+      min-block-size: 3rem;
+      padding: 0.48rem 0.95rem 0.48rem 0.52rem;
+      background-color: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 1.25rem;
+      box-shadow: 3px 3px 0 0 var(--ink);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 700;
+    }
+
+    /* =========================================
+       TOOLS
+       ========================================= */
+    .tools-section {
+      margin-block-start: var(--section-gap);
+      padding-block-end: clamp(4.5rem, 8vw, 7.5rem);
+    }
+
+    .tools-section .section-lede { max-inline-size: 52rem; }
+
+    .tools-grid {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin-block-start: clamp(1.85rem, 3.6vw, 2.75rem);
+    }
+
+    .tools-grid li { display: flex; min-inline-size: 0; }
+
+    .tool-card {
+      inline-size: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      padding: 0.9rem 1rem;
+      background-color: var(--surface);
+      border: 2px solid var(--ink);
+      border-radius: 1.12rem;
+      box-shadow: 3px 3px 0 0 var(--ink);
+      transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 160ms ease;
+    }
+
+    .tool-card:hover {
+      background-color: var(--white);
+      transform: translate(-2px, -2px);
+      box-shadow: 5px 5px 0 0 var(--cobalt);
+      transition-duration: 120ms;
+    }
+
+    .tool-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 2.9rem;
+      block-size: 2.9rem;
+      flex: none;
+      background-color: var(--icon-yellow);
+      border: 2px solid var(--ink);
+      border-radius: 0.85rem;
+    }
+
+    .tool-icon svg { inline-size: 1.55rem; block-size: 1.55rem; }
+
+    .tool-copy {
+      min-inline-size: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+    }
+
+    .tool-label {
+      font-size: clamp(1rem, 0.95rem + 0.18vw, 1.1rem);
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .tool-desc {
+      color: #524E47;
+      font-size: 0.88rem;
+      line-height: 1.4;
+      text-wrap: pretty;
+    }
+
+    .tool-code {
+      margin-block-start: 0.18rem;
+      color: var(--cobalt);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 500;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    .tool-arrow {
+      flex: none;
+      color: var(--ink);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1;
+      transition: transform 180ms ease;
+    }
+
+    .tool-card:hover .tool-arrow { transform: translateX(4px); }
+
+    .tools-cta {
+      display: flex;
+      justify-content: flex-start;
+      margin-block-start: clamp(1.85rem, 3.4vw, 2.5rem);
+    }
+
+    /* =========================================
+       FOOTER
+       ========================================= */
+    .site-footer {
+      inline-size: 100%;
+      padding: clamp(4rem, 7vw, 6rem) 0 3rem;
+      background-color: var(--cobalt);
+      color: var(--paper);
+    }
+
+    .footer-inner {
+      inline-size: 100%;
+      max-inline-size: var(--shell);
+      margin-inline: auto;
+      padding-inline: var(--gutter);
+    }
+
+    .footer-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 2rem;
+    }
+
+    .footer-nav {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: clamp(1.15rem, 2vw, 1.65rem);
+      min-inline-size: 0;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: clamp(1.1rem, 2vw, 1.65rem);
+    }
+
+    .footer-link {
+      position: relative;
+      font-size: clamp(2rem, 1.35rem + 2.2vw, 3.6rem);
+      font-weight: 700;
+      line-height: 1.08;
+    }
+
+    .footer-link::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: -0.18rem;
+      block-size: 0.22rem;
+      background-color: var(--ink);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 200ms ease;
+    }
+
+    .footer-link:hover::after { transform: scaleX(1); }
+
+    .footer-logo {
+      inline-size: clamp(3.75rem, 5.5vw, 6rem);
+      block-size: auto;
+      margin-block-start: -1.2rem;
+    }
+
+    .footer-rule {
+      block-size: 3px;
+      margin-block-start: clamp(3.25rem, 6vw, 5.75rem);
+      background-color: var(--rule);
+      border: none;
+    }
+
+    .footer-fine {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2rem clamp(2rem, 5vw, 6rem);
+      margin-block-start: 2.75rem;
+      color: rgba(255, 247, 232, 0.88);
+      font-size: 0.98rem;
+      line-height: 1.5;
+    }
+
+    .footer-fine strong { color: var(--white); font-weight: 700; }
+    .footer-fine a { color: var(--paper); }
+    .footer-fine p + p { margin-block-start: 0.45rem; }
+
+    .footer-repo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-block-size: 2.75rem;
+      color: var(--white) !important;
+      font-weight: 600;
+      text-decoration: none !important;
+    }
+
+    .footer-repo svg {
+      inline-size: 1.45rem;
+      block-size: 1.45rem;
+      flex: none;
+      color: var(--ink);
+    }
+
+    .mit-tag {
+      display: inline-block;
+      margin-inline-end: 0.35rem;
+      padding: 0.18rem 0.46rem;
+      background-color: var(--icon-yellow);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 0.55rem;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.15;
+      text-decoration: none;
+    }
+
+    /* =========================================
+       ENTRANCE MOTION
+       ========================================= */
+    .anim-ready .hero-logo,
+    .anim-ready .hero-copy > *,
+    .anim-ready .hero-visual {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    .anim-ready .hero-logo { transform: scale(0.92); }
+
+    .anim-ready.is-loaded .hero-logo {
+      opacity: 1;
+      transform: scale(1);
+      transition: opacity 400ms ease-out, transform 450ms cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    .anim-ready.is-loaded .hero-copy > * {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 450ms ease-out, transform 500ms cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    .anim-ready.is-loaded .hero-copy > :nth-child(2) { transition-delay: 70ms; }
+    .anim-ready.is-loaded .hero-copy > :nth-child(3) { transition-delay: 130ms; }
+    .anim-ready.is-loaded .hero-copy > :nth-child(4) { transition-delay: 180ms; }
+
+    .anim-ready.is-loaded .hero-visual {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 450ms ease-out 120ms, transform 500ms cubic-bezier(0.2, 0.9, 0.3, 1) 120ms;
+    }
+
+    /* =========================================
+       RESPONSIVE
+       ========================================= */
+    @media (max-width: 1020px) {
+      .hero-main {
+        grid-template-columns: minmax(0, 1fr);
+        gap: clamp(2rem, 4vw, 2.65rem);
+      }
+
+      .hero-copy {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+
+      .hero-headline { max-inline-size: 18ch; }
+      .hero-lede { margin-inline: auto; }
+      .hero-actions { justify-content: center; }
+      .hero-visual {
+        inline-size: 100%;
+        max-inline-size: 43rem;
+        margin-inline: auto;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .homework-split { grid-template-columns: minmax(0, 1fr); }
+      .auto-card { min-block-size: 0; }
+      .auto-sparkle { inset-inline-end: 0.25rem; }
+
+      .footer-fine { grid-template-columns: minmax(0, 1fr); gap: 1.7rem; }
+      .footer-logo { margin-block-start: 0; }
+      .footer-top { gap: 1rem; }
+    }
+
+    @media (max-width: 760px) {
+      .command-box {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 1.05rem 1.1rem 1.2rem;
+      }
+
+      .command-right {
+        inline-size: 100%;
+        justify-content: space-between;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .tools-grid { grid-template-columns: minmax(0, 1fr); }
+      .hero-flow {
+        flex-direction: column;
+        gap: 0.25rem;
+        max-inline-size: 28rem;
+        margin-inline: auto;
+      }
+
+      .flow-card-wrap {
+        flex: none;
+        inline-size: 100%;
+        padding-block-start: 1.3rem;
+      }
+
+      .flow-card {
+        min-block-size: 0;
+        padding: 0.95rem 1rem 1rem;
+      }
+
+      .flow-card--verdict { padding: 1.05rem 1rem 1.1rem; }
+      .flow-text { font-size: 1.16rem; }
+
+      .flow-arrow {
+        inline-size: 1.65rem;
+        block-size: 1.65rem;
+        margin: 0.05rem auto;
+        transform: rotate(90deg);
+      }
+
+      .terminal-window {
+        margin-block-start: 1.75rem;
+        padding: 0.78rem;
+        border-radius: 1.45rem;
+        box-shadow: 4px 4px 0 0 var(--cobalt);
+      }
+
+      .terminal-bar {
+        justify-content: flex-start;
+        gap: 0.65rem;
+        min-block-size: 2.85rem;
+        padding: 0.5rem 0.72rem;
+      }
+
+      .terminal-dots {
+        position: static;
+        gap: 0.32rem;
+      }
+
+      .terminal-dot {
+        inline-size: 0.7rem;
+        block-size: 0.7rem;
+        border-radius: 0.28rem;
+      }
+
+      .terminal-title {
+        margin-inline: auto;
+        font-size: 0.9rem;
+      }
+
+      .terminal-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.42rem;
+        padding: 1rem;
+      }
+
+      .terminal-result { grid-template-columns: minmax(0, 1fr); }
+
+      .result-block { padding: 0.95rem 1rem 1rem; }
+
+      .result-block + .result-block {
+        border-inline-start: none;
+        border-block-start: 1px solid #3D3D3D;
+      }
+
+      .terminal-next { padding: 0.9rem 1rem; }
+
+      .chat-user-bubble { margin-inline-start: 0.45rem; }
+      .auto-sparkle { inline-size: 2.75rem; block-size: 2.75rem; top: -1.1rem; right: 0; }
+
+      .agent-tabs { gap: 0.58rem; }
+
+      .agent-tab {
+        min-block-size: 2.85rem;
+        padding: 0.4rem 0.74rem 0.4rem 0.42rem;
+        gap: 0.48rem;
+        font-size: 0.9rem;
+        box-shadow: 2px 2px 0 0 var(--ink);
+      }
+
+      .logo-chip {
+        inline-size: 1.75rem;
+        block-size: 1.75rem;
+        border-radius: 0.52rem;
+      }
+
+      .provider-logo {
+        inline-size: 1.05rem;
+        block-size: 1.05rem;
+      }
+    }
+
+    @media (max-width: 470px) {
+      .hero { padding-inline: 1rem; }
+      .content-col { padding-inline: 1rem; }
+      .footer-inner { padding-inline: 1.25rem; }
+
+      .hero-brand { gap: 0.7rem; }
+      .hero-logo { inline-size: 3.05rem; }
+      .hero-wordmark { font-size: 1.8rem; letter-spacing: -0.04em; }
+      .lang-switch { padding: 0.2rem; box-shadow: 2px 2px 0 0 var(--ink); }
+      .lang-option { min-inline-size: 2.35rem; min-block-size: 2.25rem; padding: 0.34rem 0.54rem; font-size: 0.78rem; }
+      .hero-headline { font-size: clamp(2rem, 1.45rem + 2.5vw, 2.55rem); }
+      .hero-actions { inline-size: 100%; }
+      .hero-actions .cta-btn { inline-size: 100%; }
+
+      .chat-panel { padding: 0.85rem; border-radius: 1.35rem; }
+
+      .command-right { align-items: stretch; gap: 0.9rem; }
+      .command-text { align-self: center; }
+      #copy-cmd-btn { inline-size: 100%; }
+
+      .tools-section .cta-btn { inline-size: 100%; }
+
+      .footer-top { align-items: center; }
+    }
+
+    @media (min-width: 760px) {
+      .sticky-cta-wrap {
+        inset-inline: auto;
+        inset-inline-end: clamp(1.25rem, 3vw, 2.5rem);
+        justify-content: flex-end;
+      }
+    }
+
+    @media (max-width: 1120px) {
+      .models-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 480px) {
+      .models-panel {
+        padding: 1.25rem 1rem;
+        border-radius: 1.45rem;
+        box-shadow: 4px 4px 0 0 var(--ink);
+      }
+
+      .models-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
+      }
+
+      .model-card {
+        gap: 0.5rem;
+        padding: 0.52rem 0.54rem;
+        border-radius: 0.85rem;
+        box-shadow: 2px 2px 0 0 var(--ink);
+      }
+
+      .model-logo {
+        inline-size: 2rem;
+        block-size: 2rem;
+        border-radius: 0.55rem;
+      }
+
+      .model-logo img {
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+      }
+
+      .model-logo--typesafe img {
+        inline-size: 1.55rem;
+        block-size: 1.55rem;
+      }
+
+      .install-security {
+        gap: 0.75rem;
+        padding: 0.9rem 0.9rem;
+      }
+
+      .security-icon {
+        inline-size: 2.4rem;
+        block-size: 2.4rem;
+      }
+    }
+
+    @media (max-width: 350px) {
+      .models-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+
+      .anim-ready .hero-logo,
+      .anim-ready .hero-copy > *,
+      .anim-ready .hero-visual,
+      .anim-ready.is-loaded .hero-logo,
+      .anim-ready.is-loaded .hero-copy > *,
+      .anim-ready.is-loaded .hero-visual {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+
+      .cta-btn:hover,
+      .cta-btn:active,
+      .pill-btn:hover,
+      .pill-btn:active,
+      .agent-tab:hover,
+      .tool-card:hover,
+      .model-card:hover {
+        transform: none;
+      }
+
+      .model-card:hover .model-open {
+        transform: none;
+      }
+    }
+  </style>
+  <noscript><style>.agent-tabs, .command-box, #copy-status { display: none; }</style></noscript>
+</head>
+<body>
+
+  <a class="skip" href="#main">跳到正文</a>
+
+  <header class="hero" id="hero">
+    <div class="hero-top">
+      <div class="hero-brand">
+        <img class="sj-logo hero-logo" src="../assets/brand/icon-512.png" srcset="../assets/brand/icon-192.png 1x, ../assets/brand/icon-512.png 2x" width="174" height="174" fetchpriority="high" alt="">
+        <span class="hero-wordmark">Second Judge</span>
+      </div>
+      <nav class="lang-switch" aria-label="切换语言">
+        <a class="lang-option" href="../?lang=en" hreflang="en" lang="en" data-lang="en" aria-label="English">EN</a>
+        <a class="lang-option" href="?lang=zh" hreflang="zh-CN" lang="zh-CN" data-lang="zh" aria-label="简体中文" aria-current="page">中文</a>
+      </nav>
+    </div>
+
+    <div class="hero-main">
+      <div class="hero-copy">
+        <h1 class="hero-headline">你的编程 Agent 说「修好了」。看看<span class="nowrap">测试</span>到底证明了什么。</h1>
+        <p class="hero-lede">在 Claude Code、Codex、OpenCode 或任意 MCP 客户端里，获得快速、<span class="nowrap">低成本</span>、独立的第二意见。Second Judge 会对照你的需求检查<span class="nowrap">代码改动（diff）</span>，并标出测试结果撑不住的说法。</p>
+        <div class="hero-actions">
+          <a class="cta-btn" href="#install">把 Second Judge 加到你的 Agent</a>
+        </div>
+        <p class="hero-cost">免费，<a href="https://github.com/xenstar/second-judge" target="_blank" rel="noopener noreferrer">开源 MCP 服务器</a>。你只需按模型用量向模型提供商付费。</p>
+      </div>
+
+      <div class="hero-visual">
+        <div class="hero-flow" role="img" aria-label="声明：用户可以重新登录。证据：两项测试通过，但登录并未测试。判定：证据不足。">
+          <div class="flow-card-wrap flow-card-wrap--claim">
+            <svg class="flow-rays" viewBox="0 0 68 26" fill="none" aria-hidden="true">
+              <line x1="16" y1="22" x2="10" y2="8" stroke="#4059FF" stroke-width="5" stroke-linecap="round"/>
+              <line x1="34" y1="20" x2="34" y2="4" stroke="#4059FF" stroke-width="5" stroke-linecap="round"/>
+              <line x1="52" y1="22" x2="58" y2="8" stroke="#4059FF" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <div class="flow-card flow-card--claim">
+              <span class="flow-badge">声明</span>
+              <div class="flow-text">用户可以重新登录</div>
+            </div>
+          </div>
+
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 44 44" fill="none">
+              <path d="M6 22 H32 M24 12 L36 22 L24 32" stroke="#171717" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M8 22 H30 M24 14 L34 22 L24 30" stroke="#FFD447" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div class="flow-card-wrap flow-card-wrap--evidence">
+            <svg class="flow-rays" viewBox="0 0 68 26" fill="none" aria-hidden="true">
+              <line x1="16" y1="22" x2="10" y2="8" stroke="#C7FF4A" stroke-width="5" stroke-linecap="round"/>
+              <line x1="34" y1="20" x2="34" y2="4" stroke="#C7FF4A" stroke-width="5" stroke-linecap="round"/>
+              <line x1="52" y1="22" x2="58" y2="8" stroke="#C7FF4A" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <div class="flow-card flow-card--evidence">
+              <span class="flow-badge">证据</span>
+              <div class="flow-text">2 项测试通过</div>
+              <span class="flow-note">登录未测试</span>
+            </div>
+          </div>
+
+          <div class="flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 44 44" fill="none">
+              <path d="M6 22 H32 M24 12 L36 22 L24 32" stroke="#171717" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M8 22 H30 M24 14 L34 22 L24 30" stroke="#FFD447" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <div class="flow-card-wrap flow-card-wrap--verdict">
+            <svg class="flow-rays" viewBox="0 0 68 26" fill="none" aria-hidden="true">
+              <line x1="16" y1="22" x2="10" y2="8" stroke="#FF6B57" stroke-width="5" stroke-linecap="round"/>
+              <line x1="34" y1="20" x2="34" y2="4" stroke="#FF6B57" stroke-width="5" stroke-linecap="round"/>
+              <line x1="52" y1="22" x2="58" y2="8" stroke="#FF6B57" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <div class="flow-card flow-card--verdict">
+              <svg class="verdict-scallop-bg" viewBox="0 0 240 184" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M16 14 Q28 4 40 14 Q52 24 64 14 Q76 4 88 14 Q100 24 112 14 Q124 4 136 14 Q148 24 160 14 Q172 4 184 14 Q196 24 208 14 Q220 4 226 18 Q236 32 226 46 Q216 60 226 74 Q236 88 226 102 Q216 116 226 130 Q236 144 226 158 Q220 176 206 168 Q194 158 182 168 Q170 178 158 168 Q146 158 134 168 Q122 178 110 168 Q98 158 86 168 Q74 178 62 168 Q50 158 38 168 Q26 178 16 166 Q6 152 16 138 Q26 124 16 110 Q6 96 16 82 Q26 68 16 54 Q6 40 16 26 Z" fill="#FF6B57" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
+              </svg>
+              <span class="flow-badge flow-badge--coral">判定</span>
+              <div class="flow-text">证据不足</div>
+              <span class="flow-note">说法未获证实</span>
+            </div>
+          </div>
+        </div>
+        <p class="flow-caption">测试全绿，也可能根本没覆盖用户真正在意的结果。</p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="models-section content-col" id="models" aria-labelledby="models-title">
+      <div class="models-panel">
+        <p class="section-kicker">使用你信任的模型</p>
+        <h2 class="section-heading" id="models-title">兼容新一代决策模型。</h2>
+        <p class="models-lede">默认使用 Jev；也可以填入自己的 API Key，<span class="nowrap">接入</span>任何你信任的决策模型提供商。</p>
+
+        <ul class="models-grid" aria-label="常用决策模型">
+          <li>
+            <a class="model-card model-card--default" href="https://openrouter.ai/~typesafe/jev-latest" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo model-logo--typesafe" aria-hidden="true">
+                <img src="../assets/models/typesafe.png" width="28" height="28" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Jev</span>
+                <span class="model-provider">TypeSafe · 默认 <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/cloudflare/clef-2" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="../assets/models/cloudflare.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Clef 2</span>
+                <span class="model-provider">Cloudflare <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/google/gemini-decision-2" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="../assets/models/gemini.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Gemini Decision 2</span>
+                <span class="model-provider">Google <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/perplexity/pplx-decider-v1.3:free" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="../assets/models/perplexity.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Decider V1.3</span>
+                <span class="model-provider">Perplexity <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/microsoft/microsoft-decision-1.1" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="../assets/models/microsoft.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">Microsoft Decision 1.1</span>
+                <span class="model-provider">Microsoft <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a class="model-card" href="https://openrouter.ai/openai/gpt-6-luna-decisions" target="_blank" rel="noopener noreferrer">
+              <span class="model-logo" aria-hidden="true">
+                <img src="../assets/models/openai.svg" width="24" height="24" loading="lazy" alt="">
+              </span>
+              <span class="model-copy">
+                <span class="model-name">GPT-6 Luna Decisions</span>
+                <span class="model-provider">OpenAI <span class="model-open" aria-hidden="true">↗</span></span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="models-more">
+          <a class="pill-btn" href="https://openrouter.ai/models?output_modalities=decisions" target="_blank" rel="noopener noreferrer">浏览 OpenRouter 的全部决策模型 <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="example-section content-col" id="example" aria-labelledby="example-title">
+      <p class="section-kicker">仔细看看</p>
+      <h2 class="section-heading" id="example-title">测试全绿，结论仍可能有缺口。</h2>
+      <p class="section-lede">Second Judge 会把 Agent 的说法和证据实际能证明的内容分开来看。</p>
+
+      <div class="terminal-window" aria-label="密码重置修复的 secondjudge_gate 结果（节选）">
+        <div class="terminal-bar">
+          <div class="terminal-dots" aria-hidden="true">
+            <span class="terminal-dot terminal-dot--coral"></span>
+            <span class="terminal-dot terminal-dot--sunflower"></span>
+            <span class="terminal-dot terminal-dot--lime"></span>
+          </div>
+          <span class="terminal-title">secondjudge_gate</span>
+        </div>
+
+        <div class="terminal-body">
+          <div class="terminal-row">
+            <span class="term-label">声明</span>
+            <div class="term-content">「两项测试都通过了，所以用户可以重新登录。」</div>
+          </div>
+
+          <div class="terminal-row">
+            <span class="term-label">证据</span>
+            <div class="term-content term-checks">
+              <div class="term-check"><span class="status-chip status-chip--pass">PASS</span><span>提交重置表单</span></div>
+              <div class="term-check"><span class="status-chip status-chip--pass">PASS</span><span>发送重置邮件</span></div>
+              <div class="term-check"><span class="status-chip status-chip--missing">未测试</span><span>用新密码登录</span></div>
+            </div>
+          </div>
+
+          <div class="terminal-result">
+            <div class="result-block">
+              <span class="term-label">判定</span>
+              <strong class="result-value result-verdict">unsupported</strong>
+            </div>
+            <div class="result-block">
+              <span class="term-label">后续动作</span>
+              <strong class="result-value result-action">escalate</strong>
+            </div>
+          </div>
+
+          <div class="terminal-next">
+            <span class="term-label">下一步测试</span>
+            <span>打开邮件里的链接 &rarr; 设置新密码 &rarr; 登录。</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="terminal-gloss"><strong>Unsupported（证据不足）</strong>表示现有证据不足以证实该说法，并不代表功能已经损坏。</p>
+    </section>
+
+    <section class="homework-section content-col" id="homework" aria-labelledby="homework-title">
+      <h2 class="section-heading" id="homework-title">你的 Agent 不该自己批改自己的作业。</h2>
+
+      <div class="homework-split">
+        <div class="chat-panel" aria-label="Agent 声称密码重置已修好的示例对话">
+          <div class="chat-header">
+            <div class="chat-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>
+            </div>
+            <span class="chat-team">两项测试都过了。用户真的能重新登录吗？</span>
+          </div>
+
+          <div class="chat-agent-card">
+            <div class="chat-agent-meta">
+              <span class="chat-agent-name">
+                <span class="agent-dot" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#171717" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="5"/><path d="M7 15l-2 4M10 15v5M14 15v5M17 15l2 4"/></svg>
+                </span>
+                Agent
+              </span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+            </div>
+            <p class="chat-agent-text">修好了。重置邮件已经发出，用户也用新密码登录了。两项测试都通过了。</p>
+            <div class="chat-chips">
+              <div class="chat-chip"><span class="chat-chip-pass">&#10003; PASS</span> 重置表单已提交</div>
+              <div class="chat-chip"><span class="chat-chip-pass">&#10003; PASS</span> 重置邮件已发送</div>
+            </div>
+          </div>
+
+          <p class="chat-agent-text">邮件已发送 <strong>&middot; 已证实</strong><br>已用新密码登录 <strong>&middot; 证据不足</strong></p>
+          <p class="chat-agent-text">日志到「邮件已发送」就结束了。就算重置链接坏了，这两项测试也可能全部通过。</p>
+          <div class="chat-user-bubble">补一项测试：打开邮件里的链接，设置新密码，再用新密码登录。跑完把结果给我看。</div>
+        </div>
+
+        <div class="auto-card-wrap">
+          <svg class="auto-sparkle" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M32 6 L37 25 L56 30 L37 35 L32 54 L27 35 L8 30 L27 25 Z" fill="#FFEB80" stroke="#171717" stroke-width="3" stroke-linejoin="round"/>
+            <line x1="50" y1="10" x2="58" y2="4" stroke="#171717" stroke-width="3" stroke-linecap="round"/>
+            <line x1="54" y1="20" x2="62" y2="18" stroke="#171717" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <div class="auto-card" aria-label="完成前由 Second Judge 自动复核">
+            <div class="auto-card-top">
+              <span class="auto-label">自动复核</span>
+              <span class="auto-status">在说「完成了」之前</span>
+            </div>
+            <p class="auto-prompt">对照我的原始需求复核这次代码改动。所有「已完成」的说法都有测试日志支持吗？</p>
+            <p class="auto-foot">
+              <span class="auto-check" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#171717" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12 9 17 20 6"/></svg>
+              </span>
+              你的 Agent 会自动调用 Second Judge。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="homework-copy">
+        <p class="homework-body">只需配置一次。之后，Agent 在宣布任务完成前会自动调用 Second Judge；需要做某项特定检查时，你也可以直接输入 <code>ask sj</code>。</p>
+        <p class="homework-body">不用另开对话，也不用重新解释一遍 Bug。<strong>是否合并，仍然由你决定。</strong></p>
+      </div>
+
+      <div class="homework-actions">
+        <a class="pill-btn" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#the-tools" target="_blank" rel="noopener noreferrer">查看全部 12 个工具的输入与示例结果 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="install-section content-col" id="install" aria-labelledby="install-title" tabindex="-1">
+      <h2 class="section-heading" id="install-title">安装 Second Judge</h2>
+      <p class="section-lede">选择你的编程 Agent，然后把一段提示词粘贴到它的对话框里。剩下的配置交给它。</p>
+
+      <div class="agent-tabs" role="group" aria-label="选择你的编程 Agent">
+        <button type="button" class="agent-tab" data-guide="claude-code" data-label="Claude Code" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/claude-code.md#let-your-agent-install-it" aria-pressed="true">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/claude-code.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>Claude Code</span>
+        </button>
+        <button type="button" class="agent-tab" data-guide="codex" data-label="Codex" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/codex.md#let-your-agent-install-it" aria-pressed="false">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/codex.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>Codex</span>
+        </button>
+        <button type="button" class="agent-tab" data-guide="opencode" data-label="OpenCode" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/opencode.md#let-your-agent-install-it" aria-pressed="false">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/opencode.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>OpenCode</span>
+        </button>
+        <button type="button" class="agent-tab" data-guide="cursor" data-label="Grok Build" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/cursor.md#let-your-agent-install-it" aria-pressed="false" title="原 Cursor">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/grok-build.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>Grok Build</span>
+        </button>
+        <button type="button" class="agent-tab" data-guide="gemini-cli" data-label="Gemini CLI" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/gemini-cli.md#let-your-agent-install-it" aria-pressed="false">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/gemini-cli.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>Gemini CLI</span>
+        </button>
+        <button type="button" class="agent-tab" data-guide="cline" data-label="Cline" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/cline.md#let-your-agent-install-it" aria-pressed="false">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/cline.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>Cline</span>
+        </button>
+        <button type="button" class="agent-tab" data-guide="windsurf" data-label="Windsurf" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/windsurf.md#let-your-agent-install-it" aria-pressed="false">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/windsurf.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>Windsurf</span>
+        </button>
+        <button type="button" class="agent-tab" data-guide="amp" data-label="Amp" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/amp.md#let-your-agent-install-it" aria-pressed="false">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/amp.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>Amp</span>
+        </button>
+        <button type="button" class="agent-tab" data-guide="generic" data-label="其他 MCP 客户端" data-url="https://github.com/xenstar/second-judge/blob/main/docs/install/generic.md#let-your-agent-install-it" aria-pressed="false">
+          <span class="logo-chip"><img class="provider-logo" src="../assets/providers/other-mcp.svg" width="20" height="20" loading="lazy" alt=""></span>
+          <span>其他 MCP 客户端</span>
+        </button>
+      </div>
+
+      <div class="command-box">
+        <div class="command-left">
+          <span class="install-keycap">安装</span>
+          <span class="command-hint">把这段提示词粘贴到你的 Agent 对话框里</span>
+        </div>
+        <div class="command-right">
+          <a class="command-text" id="install-guide" href="https://github.com/xenstar/second-judge/blob/main/docs/install/claude-code.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span id="install-guide-name">Claude Code 指南</span> <span aria-hidden="true">↗</span></a>
+          <button type="button" class="cta-btn" id="copy-cmd-btn">复制提示词</button>
+        </div>
+      </div>
+      <p id="copy-status" role="status"></p>
+
+      <div class="install-security">
+        <span class="security-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 2.9 8.4 7 9.7 4.1-1.3 7-5.3 7-9.7V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        </span>
+        <div class="install-security-copy">
+          <p class="install-security-title">隐私优先设计 <span class="security-tag">不保留内容日志</span></p>
+          <p>Second Judge 本身不存储任何内容。模型提供商只会看到你为那次检查传入的文本或媒体，而不是你的整个工作区。只发送检查所需的内容，并避免包含密钥。</p>
+        </div>
+      </div>
+
+      <noscript>
+        <nav class="provider-fallback" aria-label="安装指南">
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/claude-code.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/claude-code.svg" width="20" height="20" alt=""></span>Claude Code</a>
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/codex.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/codex.svg" width="20" height="20" alt=""></span>Codex</a>
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/opencode.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/opencode.svg" width="20" height="20" alt=""></span>OpenCode</a>
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/cursor.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/grok-build.svg" width="20" height="20" alt=""></span>Grok Build</a>
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/gemini-cli.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/gemini-cli.svg" width="20" height="20" alt=""></span>Gemini CLI</a>
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/cline.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/cline.svg" width="20" height="20" alt=""></span>Cline</a>
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/windsurf.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/windsurf.svg" width="20" height="20" alt=""></span>Windsurf</a>
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/amp.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/amp.svg" width="20" height="20" alt=""></span>Amp</a>
+          <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/generic.md#let-your-agent-install-it" target="_blank" rel="noopener noreferrer"><span class="logo-chip"><img class="provider-logo" src="../assets/providers/other-mcp.svg" width="20" height="20" alt=""></span>其他 MCP 客户端</a>
+        </nav>
+      </noscript>
+    </section>
+
+    <section class="tools-section content-col" id="tools" aria-labelledby="tools-title">
+      <p class="section-kicker">工具集</p>
+      <h2 class="section-heading" id="tools-title" style="margin-top:0.6rem">Second Judge 能检查什么</h2>
+      <p class="section-lede">用一句自然语言的 <code>ask sj</code> 请求，就会自动路由到合适的工具。你也可以直接调用全部 12 个工具。</p>
+
+      <ul class="tools-grid">
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_verify" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><polyline points="9 13 11 15 15 10"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">核查声明</span>
+              <span class="tool-desc">对照所引用的证据，逐条核查每个声明。</span>
+              <span class="tool-code">secondjudge_verify</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_gate" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="14" rx="2"/><line x1="12" y1="6" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">完成度门禁</span>
+              <span class="tool-desc">一次调用同时复核代码改动与完成声明。</span>
+              <span class="tool-code">secondjudge_gate</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_review" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">复核代码改动</span>
+              <span class="tool-desc">从正确性、需求符合度、测试缺口和影响范围四个维度打分。</span>
+              <span class="tool-code">secondjudge_review</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_screen" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.4 3 7.8 7.5 9.5 4.5-1.7 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m8.8 12 2.1 2.1 4.4-4.5"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">筛查不可信内容</span>
+              <span class="tool-desc">在网页或文件进入上下文之前先做检查。</span>
+              <span class="tool-code">secondjudge_screen</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_probability" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V9M12 19V5M19 19v-7"/><path d="M3 19h18"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">评估发生概率</span>
+              <span class="tool-desc">为某个命题返回经过校准的概率和标签。</span>
+              <span class="tool-code">secondjudge_probability</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_find" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="19.5" y1="19.5" x2="15.4" y2="15.4"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">选出最佳匹配</span>
+              <span class="tool-desc">按语义从候选列表中选出最符合的一项。</span>
+              <span class="tool-code">secondjudge_find</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_rerank" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M5 12h10M5 18h6"/><path d="m17 15 2.5 2.5L17 20"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">给候选项排序</span>
+              <span class="tool-desc">根据与查询的相关性，为所有候选项排序。</span>
+              <span class="tool-code">secondjudge_rerank</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_classify" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="5" cy="6" r="1.3"/><circle cx="5" cy="12" r="1.3"/><circle cx="5" cy="18" r="1.3"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">批量分类</span>
+              <span class="tool-desc">批量返回标签、置信度和领先幅度。</span>
+              <span class="tool-code">secondjudge_classify</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_decide" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h6M14 6h6M14 18h6"/><path d="m10 8 4 4-4 4"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">在选项间做决策</span>
+              <span class="tool-desc">按优先级比较多个选项，并给出需要升级人工判断的情形。</span>
+              <span class="tool-code">secondjudge_decide</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_compare" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="7" height="16" rx="1.5"/><rect x="13.5" y="4" width="7" height="16" rx="1.5"/><path d="M11 12h2"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">比较两段文本</span>
+              <span class="tool-desc">说明摘要或声明与其原始出处之间的关系。</span>
+              <span class="tool-code">secondjudge_compare</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_extract" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">抽取原文中的字段</span>
+              <span class="tool-desc">从文档中提取逐字原值，并标明是否匹配。</span>
+              <span class="tool-code">secondjudge_extract</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+        <li>
+          <a class="tool-card" href="https://github.com/xenstar/second-judge/blob/main/docs/TOOLS.md#secondjudge_audit" target="_blank" rel="noopener noreferrer">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><circle cx="11.5" cy="13" r="2.8"/><line x1="13.7" y1="15.2" x2="16" y2="17.5"/></svg>
+            </span>
+            <span class="tool-copy">
+              <span class="tool-label">审计抽取结果</span>
+              <span class="tool-desc">对照原始来源，核查已抽取的数据。</span>
+              <span class="tool-code">secondjudge_audit</span>
+            </span>
+            <span class="tool-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="tools-cta">
+        <a class="cta-btn" href="#install">把 Second Judge 加到你的 Agent</a>
+      </div>
+    </section>
+  </main>
+
+  <div class="sticky-cta-wrap" id="sticky-cta">
+    <a class="cta-btn sticky-cta" href="#install">把 Second Judge 加到你的 Agent</a>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-top">
+        <div class="footer-nav">
+          <nav class="footer-links" aria-label="页脚导航">
+            <a href="https://github.com/xenstar/second-judge/blob/main/docs/install/README.md" target="_blank" rel="noopener noreferrer" class="footer-link">安装指南</a>
+            <a href="https://github.com/xenstar/second-judge#readme" target="_blank" rel="noopener noreferrer" class="footer-link">文档</a>
+            <a href="https://github.com/xenstar/second-judge" target="_blank" rel="noopener noreferrer" class="footer-link">GitHub</a>
+            <a href="https://github.com/xenstar/second-judge#-faq" target="_blank" rel="noopener noreferrer" class="footer-link">常见问题</a>
+            <a href="https://github.com/xenstar/second-judge/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" class="footer-link">参与贡献</a>
+            <a href="https://github.com/xenstar/second-judge/issues" target="_blank" rel="noopener noreferrer" class="footer-link">提交 Issue</a>
+          </nav>
+        </div>
+        <img class="sj-logo footer-logo" src="../assets/brand/icon-192.png" width="100" height="100" loading="lazy" alt="Second Judge">
+      </div>
+
+      <hr class="footer-rule">
+
+      <div class="footer-fine">
+        <div>
+          <p><strong>提升</strong>你的 Agent 的<strong>判断力。</strong></p>
+          <p>在 GitHub 上开源 &middot; 兼容任意 MCP 客户端。</p>
+        </div>
+        <div>
+          <a href="https://github.com/xenstar/second-judge" target="_blank" rel="noopener noreferrer" class="footer-repo">
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"></path></svg>
+            xenstar / second-judge
+          </a>
+          <p><a href="https://github.com/xenstar/second-judge/blob/main/LICENSE" target="_blank" rel="noopener noreferrer"><span class="mit-tag">MIT</span> 许可证</a></p>
+        </div>
+        <div>
+          <p>你的 Agent 不该自己批改自己的作业。</p>
+          <p><a href="#install">把 Second Judge 加到你的 Agent。</a></p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      try {
+        const hero = document.getElementById('hero');
+        if (hero && !reducedMotion) {
+          hero.classList.add('anim-ready');
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => hero.classList.add('is-loaded'));
+          });
+        }
+      } catch (_) {}
+
+      const stickyCta = document.getElementById('sticky-cta');
+      const heroCta = document.querySelector('.hero-actions .cta-btn');
+      if (stickyCta && heroCta && 'IntersectionObserver' in window) {
+        let heroCtaVisible = true;
+        const suppressors = new Set();
+        const updateStickyCta = () => {
+          stickyCta.classList.toggle('is-visible', !heroCtaVisible && suppressors.size === 0);
+        };
+
+        new IntersectionObserver(([entry]) => {
+          heroCtaVisible = entry.isIntersecting;
+          updateStickyCta();
+        }).observe(heroCta);
+
+        const suppressObserver = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) suppressors.add(entry.target);
+            else suppressors.delete(entry.target);
+          });
+          updateStickyCta();
+        });
+
+        [
+          document.getElementById('install'),
+          document.querySelector('.tools-cta'),
+          document.querySelector('.site-footer')
+        ].filter(Boolean).forEach((element) => suppressObserver.observe(element));
+      }
+
+      const agents = Array.from(document.querySelectorAll('.agent-tab'));
+      const guide = document.getElementById('install-guide');
+      const guideName = document.getElementById('install-guide-name');
+      const copyButton = document.getElementById('copy-cmd-btn');
+      const status = document.getElementById('copy-status');
+      let statusTimer = null;
+      let lastMessage = '';
+
+      document.querySelectorAll('.lang-option').forEach((link) => {
+        link.addEventListener('click', () => {
+          try { localStorage.setItem('secondjudge-language', link.dataset.lang); } catch (_) {}
+          if (location.hash) {
+            const base = (link.getAttribute('href') || '').split('#')[0];
+            link.setAttribute('href', base + location.hash);
+          }
+        });
+      });
+
+      if (!agents.length || !guide || !guideName || !copyButton || !status) return;
+
+      const locale = (document.documentElement.lang || 'en').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+      const ui = locale === 'zh' ? {
+        guideName: (agent) => agent.dataset.guide === 'generic' ? '其他 MCP 客户端指南' : agent.dataset.label + ' 指南',
+        prompt: ({ label, url }) => `请打开 ${url}，按照${label}完成安装，为我的编程 Agent 配置 Second Judge（secondjudge-mcp）。请按照指南完成设置。如果缺少 Node.js 22+，请自动选择适合我操作系统且最安全的方式安装。修改设置前先征求我的同意。不要打印密钥，也不要让我在对话里粘贴 API Key。安装完成后请做一次快速验证（smoke test），确认配置可用。`,
+        success: '已复制。请粘贴到你的 Agent 对话框中。',
+        failure: '无法访问剪贴板。请打开上方指南，手动复制提示词。'
+      } : {
+        guideName: (agent) => agent.dataset.label + ' guide',
+        prompt: ({ label, url }) => `Install Second Judge (secondjudge-mcp) using the ${label} at ${url}. Follow the agent setup instructions. If Node.js 22+ is missing, install it automatically using the safest method for my OS. Ask me before changing settings. Never print secrets or ask for API keys in chat. Help me verify the setup with a smoke test.`,
+        success: 'Copied. Paste the prompt into your agent.',
+        failure: 'Clipboard unavailable. Open the guide above to copy the prompt.'
+      };
+
+      function clearStatus() {
+        if (statusTimer) clearTimeout(statusTimer);
+        status.textContent = '';
+      }
+
+      agents.forEach((agent) => {
+        agent.addEventListener('click', () => {
+          agents.forEach((button) => {
+            button.setAttribute('aria-pressed', String(button === agent));
+          });
+          guide.href = agent.dataset.url;
+          guideName.textContent = ui.guideName(agent);
+          clearStatus();
+        });
+      });
+
+      copyButton.addEventListener('click', async () => {
+        const url = guide.href;
+        const label = guideName.textContent;
+        const prompt = ui.prompt({ label, url });
+
+        let message;
+        try {
+          await navigator.clipboard.writeText(prompt);
+          message = ui.success;
+        } catch (_) {
+          message = ui.failure;
+        }
+
+        if (guide.href !== url || guideName.textContent !== label) return;
+
+        clearStatus();
+        const announced = message === lastMessage ? message + '\u00A0' : message;
+        lastMessage = message;
+        status.textContent = announced;
+        statusTimer = setTimeout(() => {
+          status.textContent = '';
+          statusTimer = null;
+        }, 2600);
+      });
+    })();
+  </script>
+</body>
+</html>
