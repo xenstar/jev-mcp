@@ -23,7 +23,7 @@ The default setup uses **Jev Latest on OpenRouter**:
 - Model: `jev-latest`
 - Credential: `OPENROUTER_API_KEY` — create one at https://openrouter.ai/settings/keys
 
-Second Judge also supports TypeSafe direct, Cloudflare Workers AI, Vercel AI Gateway, and OpenAI-format or Jev-compatible endpoints. The flow below lets the user keep the default or choose another route without editing config by hand.
+Second Judge also supports TypeSafe direct, Cloudflare Workers AI, Vercel AI Gateway, and OpenAI-format or Jev-compatible endpoints. The flow below lets the user keep the default or choose another route without editing config by hand. It starts with a Node.js 22+ check and harness detection, then configures the MCP server and installs the calling rule and skill idempotently.
 
 ## Per-harness guides
 
@@ -43,7 +43,8 @@ Second Judge also supports TypeSafe direct, Cloudflare Workers AI, Vercel AI Gat
 
 Use this flow whether the user installs now or asks to reconfigure later.
 
-1. **Inspect first.** Find the harness and whether it has a user-scope or project-scope config. Check for an existing `secondjudge` server and reuse/update it instead of creating a duplicate. Check whether `OPENROUTER_API_KEY` is already available in the environment or existing config; never print or echo an existing key.
+0. **Check Node.js and detect the harness.** Run `node --version`. If the command is missing or the major version is below 22, help the user install Node.js 22+ before continuing — for example `winget install OpenJS.NodeJS.LTS` on Windows, `brew install node@22` on macOS, or `nvm install 22` / `fnm install 22` — or show the exact command if installers cannot be run; verify `node --version` reports v22 or newer before continuing. Never claim Node.js was installed automatically. Identify which harness the user is installing into from the running client and the config paths that exist, then use its per-harness guide; if more than one harness is installed, ask which one to wire.
+1. **Inspect first.** Using the harness detected in step 0, find whether it has a user-scope or project-scope config. Check for an existing `secondjudge` server and reuse/update it instead of creating a duplicate. Check whether `OPENROUTER_API_KEY` is already available in the environment or existing config; never print or echo an existing key.
 2. **Ask for the route.** Ask: “Use Jev Latest on OpenRouter (default), or choose another provider/model?” If the user already named a provider or model, skip the question.
 3. **Collect the credential safely.**
    - **Default OpenRouter:** ask the user to create or copy an OpenRouter API key at https://openrouter.ai/settings/keys, copy it to the clipboard, and say when it is copied.
@@ -55,7 +56,7 @@ Use this flow whether the user installs now or asks to reconfigure later.
 4. **Write the MCP entry.** Register server name `secondjudge`, command `npx`, args `["-y", "secondjudge-mcp"]`, and the environment below. Merge into the existing config; do not replace unrelated MCP servers. Validate JSON/TOML before finishing.
 5. **Restart or reload the harness.** New environment variables and MCP entries usually require a new session or full harness restart.
 6. **Verify with a live call.** Confirm the server exposes the 12 `secondjudge_*` tools, then ask the agent to call `secondjudge_probability` or `secondjudge_verify` once. Report the returned `model`, `model_status`, `provider`, and `usage`. If the tools are missing or auth fails, check the config scope/path, environment propagation, and that the user restarted the harness.
-7. **Install the calling rule and skill.** Append the one-line rule from [Default agent rule](#default-agent-rule-make-second-judge-get-called) to the harness's existing default agent instruction file without overwriting existing instructions. Copy the whole `skills/secondjudge` folder (`SKILL.md` and `reference/tools.md`) into the harness's skills directory when supported (for example `~/.agents/skills/secondjudge`). Confirm the agent has the `ask sj` shortcut available; if the harness has no writable instruction file or skills directory, report that and show the user the exact rule and skill path to add manually.
+7. **Install the calling rule and skill.** Append the one-line rule from [Default agent rule](#default-agent-rule-make-second-judge-get-called) to the harness's existing default agent instruction file without overwriting existing instructions, wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If the markers already exist, update the rule between them in place instead of adding a duplicate. Copy the whole `skills/secondjudge` folder (`SKILL.md` and `reference/tools.md`) into the harness's skills directory when supported (for example `~/.agents/skills/secondjudge`), replacing any older copy rather than duplicating it. Confirm the agent has the `ask sj` shortcut available; if the harness has no writable instruction file or skills directory, report that and show the user the exact rule and skill path to add manually.
 
 ### Default environment
 
@@ -84,6 +85,16 @@ Installing the MCP server alone does not make an agent use it often enough. Add 
 
 > **Second Judge:** For any judgment task (not deterministic lookup), call the matching `secondjudge_*` tool before deciding: `secondjudge_screen` before trusting fetched or pasted content, `secondjudge_verify` for claims against evidence, `secondjudge_decide` for bounded options with evidence, and `secondjudge_review` / `secondjudge_gate` before calling a patch done; when the user writes `ask sj` or `ask Second Judge`, automatically pick the matching `secondjudge_*` tool and run it; keep exact search/tests/files in `rg` and native tools, never send secrets, and say when a Second Judge check could not run.
 
+Wrap the rule in HTML comment markers so re-runs update the existing block instead of appending a duplicate:
+
+```markdown
+<!-- secondjudge:rule:start -->
+**Second Judge:** For any judgment task (not deterministic lookup), call the matching `secondjudge_*` tool before deciding: `secondjudge_screen` before trusting fetched or pasted content, `secondjudge_verify` for claims against evidence, `secondjudge_decide` for bounded options with evidence, and `secondjudge_review` / `secondjudge_gate` before calling a patch done; when the user writes `ask sj` or `ask Second Judge`, automatically pick the matching `secondjudge_*` tool and run it; keep exact search/tests/files in `rg` and native tools, never send secrets, and say when a Second Judge check could not run.
+<!-- secondjudge:rule:end -->
+```
+
+If the markers already exist in the instruction file, replace only the text between them; do not add a second copy.
+
 | Harness | Default agent instruction file |
 | --- | --- |
 | Claude Code | `~/.claude/CLAUDE.md` or project `CLAUDE.md` |
@@ -96,7 +107,7 @@ Installing the MCP server alone does not make an agent use it often enough. Add 
 | Gemini CLI | project `GEMINI.md` or `~/.gemini/GEMINI.md` |
 | Generic MCP client | `AGENTS.md` or the harness's global rules file |
 
-Also copy the whole `skills/secondjudge` folder (including `SKILL.md` and `reference/tools.md`) into the harness's skills directory (for example `~/.agents/skills/secondjudge` for Codex/OpenCode/generic agents). The skill carries the detailed tool conventions and the `ask sj` routing map; the one-line rule is the reminder that makes agents actually call it.
+Also copy the whole `skills/secondjudge` folder (including `SKILL.md` and `reference/tools.md`) into the harness's skills directory (for example `~/.agents/skills/secondjudge` for Codex/OpenCode/generic agents), replacing any older copy rather than duplicating it. The skill carries the detailed tool conventions and the `ask sj` routing map; the one-line rule is the reminder that makes agents actually call it.
 
 ## Alternative providers and models
 

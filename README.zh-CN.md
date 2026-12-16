@@ -88,11 +88,11 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 
 ## ⚡ 快速开始
 
-需要 **Node.js 22+**。默认配置使用 **OpenRouter 上的 Jev Latest**；在 [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) 创建密钥。下方也支持其他提供方。
+需要 **Node.js 22+**。下方 agent 安装提示词会检查它，并在缺失时帮助安装。默认配置使用 **OpenRouter 上的 Jev Latest**；在 [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) 创建密钥。下方也支持其他提供方。
 
 ### 1. 让 agent 帮你安装（最简单）
 
-将这段提示词粘贴到你的编程 agent 中。它会注册 Second Judge、安全保存你的提供方密钥、在受支持时复制 skill、添加一行调用规则，并运行冒烟测试。
+将这段提示词粘贴到你的编程 agent 中。它会检查 Node.js 22+、检测你的 harness、注册 Second Judge、安全保存你的提供方密钥、在受支持时复制 skill、幂等地添加一行调用规则（重复运行不会重复添加），并运行冒烟测试。
 
 <details>
 <summary><strong>复制给 agent 的安装提示词</strong></summary>
@@ -100,11 +100,15 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 ```text
 帮我在这个环境中安装 Second Judge MCP 服务器。npm 包名是 `secondjudge-mcp`，服务器命令是 `npx -y secondjudge-mcp`；请按照 https://github.com/xenstar/second-judge/tree/main/docs/install 中针对我的 harness 的步骤，将它注册为 MCP 服务器。
 
+安装前先检查 `node --version`。如果 Node.js 缺失或低于 22，请安装 Node.js 22+（例如 Windows 上的 `winget install OpenJS.NodeJS.LTS`、macOS 上的 `brew install node@22`，或 nvm/fnm），或者告诉我确切的命令，然后先确认版本再继续。不要声称 Node.js 是自动安装的。
+
+检测我正在使用哪个 harness，以及应该安装到用户级还是项目级。使用对应 harness 的指南和实际存在的配置路径；如果安装了多个 harness，询问我要接入哪一个。合并到我的现有配置中，不要移除其他服务器。
+
 默认使用 OpenRouter 上的 Jev Latest：`OPENROUTER_API_KEY`、`SECONDJUDGE_PROVIDER=openrouter` 和 `SECONDJUDGE_MCP_MODEL=jev-latest`。先检查 `OPENROUTER_API_KEY` 是否已经可用；如果可用就直接复用，不要打印它。否则询问我想要默认配置还是其他提供方/模型。如果选择默认配置，请让我从 https://openrouter.ai/settings/keys 复制 OpenRouter API 密钥到剪贴板，然后在本地读取剪贴板且不回显内容，将其安全存储，并清空剪贴板。绝不要让我把密钥粘贴到聊天中，也不要写入会被提交的文件。如果我选择其他提供方/模型，请按照 docs/install/README.md 中的选项逐步引导我。
 
 安装完成后，提醒我重启/重新加载 harness，验证 `secondjudge_*` 工具已加载，使用 `secondjudge_probability` 运行一次冒烟测试，并展示 model、model_status、provider 和 usage。
 
-另外，将 docs/install/README.md#default-agent-rule-to-make-second-judge-get-called 中的一行 Second Judge 规则追加（不要覆盖现有内容）到我现有的默认 agent 指令文件（例如 ~/.config/opencode/AGENTS.md 或 ~/.codex/AGENTS.md），并在受支持时把整个 skills/secondjudge 文件夹复制到我的 skills 目录。
+另外，把调用规则和 skill 接入我的 harness。将 docs/install/README.md#default-agent-rule-to-make-second-judge-get-called 中的一行 Second Judge 规则追加（不要覆盖现有内容）到我现有的默认 agent 指令文件（例如 ~/.config/opencode/AGENTS.md 或 ~/.codex/AGENTS.md），并用 `<!-- secondjudge:rule:start -->` 和 `<!-- secondjudge:rule:end -->` 标记包裹。如果这些标记已经存在，就地更新标记之间的规则，不要重复添加。在受支持时把整个 skills/secondjudge 文件夹复制到我的 skills 目录，替换旧副本而不是重复复制；如果我的 harness 没有可写的指令文件或 skills 目录，请展示需要手动添加的确切规则和路径。
 ```
 
 </details>

@@ -13,6 +13,10 @@ Paste this into Claude Code:
 ```text
 Install the Second Judge MCP server for Claude Code using user scope.
 
+Before installing, check `node --version`. If Node.js is missing or older than 22, install Node.js 22+ (for example `winget install OpenJS.NodeJS.LTS` on Windows, `brew install node@22` on macOS, or nvm/fnm) or show me the exact command, then verify the version before continuing. Do not say Node.js was installed automatically.
+
+Confirm the user-scope Claude Code config can be written; if it is missing or you cannot write it, ask me before falling back to a project-scope file.
+
 Default to Jev Latest on OpenRouter: server name `secondjudge`, command `npx -y secondjudge-mcp`,
 env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and `OPENROUTER_API_KEY`.
 
@@ -26,7 +30,7 @@ https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by
 
 After updating the config, tell me to restart Claude Code, then verify the `secondjudge_*` tools load,
 run one smoke test with `secondjudge_probability`, and show me model, model_status, provider, and usage.
-Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to ~/.claude/CLAUDE.md (or project CLAUDE.md), and copy the skills/secondjudge skill into the harness's skills directory if supported.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to ~/.claude/CLAUDE.md (or project CLAUDE.md), wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If the markers already exist, update the rule between them instead of adding a duplicate. Copy the skills/secondjudge folder (SKILL.md and reference/tools.md) into the harness's skills directory if supported, replacing any older copy rather than duplicating it; if no writable instruction file or skills directory is available, show me the exact rule and path to add manually.
 ```
 
 ## Manual install
