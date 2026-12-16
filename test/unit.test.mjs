@@ -164,7 +164,7 @@ test("decide caps stay sane", () => {
   assert.ok(Object.keys(DECIDE_ESCAPE_HATCHES).length === 3);
 });
 
-// jev_rerank / jev_compare / jev_extract helpers
+// secondjudge_rerank / secondjudge_compare / secondjudge_extract helpers
 import {
   ASPECT_RELATIONS,
   COMPARE_RELATIONS,
@@ -205,7 +205,7 @@ test("COMPARE_RELATIONS and ASPECT_RELATIONS share the same three keys", () => {
   assert.match(ASPECT_RELATIONS.different_facts, /does not both|at least one/i);
 });
 
-// ── jev_review / jev_gate helpers ────────────────────────────────────────────
+// ── secondjudge_review / secondjudge_gate helpers ────────────────────────────────────────────
 
 test("resolvePolicyThresholds fills and validates the threshold pair", () => {
   assert.deepEqual(resolvePolicyThresholds(0.8), { autoAccept: 0.8, reviewAt: 0.5 });
@@ -279,7 +279,7 @@ test("worstAction picks the most severe action", () => {
   assert.equal(worstAction([]), "auto");
 });
 
-test("normalizeEvidence and hasNonEmptyEvidence match jev_verify shapes", () => {
+test("normalizeEvidence and hasNonEmptyEvidence match secondjudge_verify shapes", () => {
   assert.deepEqual(normalizeEvidence("just text"), [{ id: "evidence", text: "just text" }]);
   assert.deepEqual(normalizeEvidence({ text: "single" }), [{ id: "evidence0", text: "single" }]);
   const multi = normalizeEvidence([
@@ -324,4 +324,39 @@ test("runRegex terminates its worker when the signal aborts mid-run", async () =
   const result = await promise;
   assert.equal(result.error, "request aborted");
   assert.deepEqual(result.candidates, []);
+});
+
+test("runRegex queues concurrent requests and keeps each result separate", async () => {
+  const inputs = Array.from({ length: 12 }, (_, i) => `item${i} version 1.${i}.0 item${i}`);
+  const results = await Promise.all(inputs.map((doc) => runRegex(doc, "item[0-9]+|1\\.[0-9]+\\.0", "g")));
+  results.forEach((result, i) => {
+    assert.equal(result.error, null);
+    assert.deepEqual(result.candidates, [`item${i}`, `1.${i}.0`]);
+  });
+});
+
+test("runRegex reports an invalid pattern without poisoning the reusable worker", async () => {
+  const bad = await runRegex("alpha", "(", "g");
+  assert.match(bad.error ?? "", /Invalid regular expression/i);
+  assert.deepEqual(bad.candidates, []);
+  const good = await runRegex("alpha beta alpha", "[a-z]+", "g");
+  assert.equal(good.error, null);
+  assert.deepEqual(good.candidates, ["alpha", "beta"]);
+});
+
+test("runRegex recovers after a timeout and a mid-run abort", async () => {
+  const started = Date.now();
+  const timedOut = await runRegex("a".repeat(20_000) + "!", "^(a+)+$", "g");
+  assert.match(timedOut.error ?? "", /regex timed out after 1000ms/);
+  assert.ok(Date.now() - started < 5_000, "timeout should terminate the runaway worker promptly");
+
+  const controller = new AbortController();
+  const aborted = runRegex("a".repeat(20_000) + "!", "^(a+)+$", "g", controller.signal);
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  controller.abort();
+  assert.equal((await aborted).error, "request aborted");
+
+  const afterTimeout = await runRegex("Release v1.2.3 and v1.2.4", "\\d+\\.\\d+\\.\\d+", "g");
+  assert.equal(afterTimeout.error, null);
+  assert.deepEqual(afterTimeout.candidates, ["1.2.3", "1.2.4"]);
 });

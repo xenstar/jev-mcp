@@ -1,6 +1,6 @@
 // Pure helpers — no API access, fully unit-testable.
 
-/** Max candidates in one jev_find call. TypeSafe Choice supports up to 255 options. */
+/** Max candidates in one secondjudge_find call. TypeSafe Choice supports up to 255 options. */
 import { Worker } from "node:worker_threads";
 
 export const MAX_CANDIDATES = 250;
@@ -60,7 +60,7 @@ export function truncate(text: string, maxChars: number): string {
   return text.slice(0, maxChars) + " […truncated]";
 }
 
-/** Map a jev_verify relation answer to a verdict label (citation-check cookbook). */
+/** Map a secondjudge_verify relation answer to a verdict label (citation-check cookbook). */
 export const RELATION_TO_VERDICT: Record<string, string> = {
   supports: "verified",
   contradicts: "contradicted",
@@ -68,7 +68,7 @@ export const RELATION_TO_VERDICT: Record<string, string> = {
 };
 
 /**
- * jev_verify decomposition (docs.typesafe.ai/primitives: split a judgment into questions, combine in code): besides
+ * secondjudge_verify decomposition (docs.typesafe.ai/primitives: split a judgment into questions, combine in code): besides
  * the relation, each claim gets "does the evidence report on this claim's own subject?". A contradiction stands only
  * at or above this probability; below it the evidence is about something else and says nothing about the claim.
  */
@@ -125,10 +125,10 @@ export function rankCandidates<T extends { id: string }>(
     .map(({ candidate }) => candidate);
 }
 
-/** Max classes per jev_classify call, bounded by the Choice option limit. */
+/** Max classes per secondjudge_classify call, bounded by the Choice option limit. */
 export const MAX_CLASSES = 250;
 
-/** Max items per jev_classify call; each becomes one Choice question in one request. */
+/** Max items per secondjudge_classify call; each becomes one Choice question in one request. */
 export const MAX_ITEMS = 64;
 
 /** Item text cap; classification works on bounded excerpts, not whole documents. */
@@ -154,10 +154,10 @@ export function classificationDecision(
   return topProbability >= autoAccept && margin >= minimumMargin ? "auto" : "review";
 }
 
-/** Max candidates per jev_decide call. */
+/** Max candidates per secondjudge_decide call. */
 export const MAX_CANDIDATES_DECIDE = 6;
 
-/** Max requirements per jev_decide call. */
+/** Max requirements per secondjudge_decide call. */
 export const MAX_REQUIREMENTS = 3;
 
 /** Escape-hatch options appended to the Choice criteria so the model can decline to rank. */
@@ -181,34 +181,34 @@ export function contradictsRecommendation(
     .map((c) => c.requirement);
 }
 
-/** Max candidates for jev_rerank, bounded by the Choice option limit. */
+/** Max candidates for secondjudge_rerank, bounded by the Choice option limit. */
 export const MAX_RERANK_CANDIDATES = 250;
 
-/** Aggregate candidate-text budget for jev_rerank (characters, across all candidates). */
+/** Aggregate candidate-text budget for secondjudge_rerank (characters, across all candidates). */
 export const MAX_RERANK_TOTAL_CHARS = 100_000;
 
-/** Max propositions for jev_noul (independent Noul questions). */
+/** Max propositions for secondjudge_probability (independent Noul questions). */
 export const MAX_PROPOSITIONS = 64;
 
-/** Max characters per jev_noul proposition. */
+/** Max characters per secondjudge_probability proposition. */
 export const MAX_PROPOSITION_CHARS = 2000;
 
-/** Aggregate proposition plus context budget for jev_noul (characters). */
-export const MAX_NOUL_TOTAL_CHARS = 150_000;
+/** Aggregate proposition plus context budget for secondjudge_probability (characters). */
+export const MAX_PROBABILITY_TOTAL_CHARS = 150_000;
 
-/** Max aspects for jev_compare (independent per-aspect Choices). */
+/** Max aspects for secondjudge_compare (independent per-aspect Choices). */
 export const MAX_COMPARE_ASPECTS = 10;
 
-/** Max fields for jev_extract per call. */
+/** Max fields for secondjudge_extract per call. */
 export const MAX_EXTRACT_FIELDS = 32;
 
-/** Max records per jev_audit call, so one request stays bounded. */
+/** Max records per secondjudge_audit call, so one request stays bounded. */
 export const MAX_AUDIT_RECORDS = 32;
 
-/** Per-record request cap (characters) in jev_audit; requests are instructions, not documents. */
+/** Per-record request cap (characters) in secondjudge_audit; requests are instructions, not documents. */
 export const MAX_AUDIT_REQUEST_CHARS = 500;
 
-/** Per-record value cap (characters) in jev_audit; values are extracted atoms, not documents. */
+/** Per-record value cap (characters) in secondjudge_audit; values are extracted atoms, not documents. */
 export const MAX_AUDIT_VALUE_CHARS = 2_000;
 
 /** Max regex candidates per field before the set is flagged truncated. */
@@ -217,13 +217,13 @@ export const MAX_EXTRACT_CANDIDATES = 20;
 /** A single regex match longer than this is skipped and flagged, never silently truncated. */
 export const MAX_EXTRACT_CANDIDATE_CHARS = 2_000;
 
-/** Aggregate candidate-preview budget for jev_extract (characters, across all fields). */
+/** Aggregate candidate-preview budget for secondjudge_extract (characters, across all fields). */
 export const MAX_EXTRACT_TOTAL_CHARS = 50_000;
 
 /** Hard per-field deadline for caller-supplied regex execution in a worker. */
 export const REGEX_TIMEOUT_MS = 1_000;
 
-/** The three pairwise relations jev_compare judges overall. */
+/** The three pairwise relations secondjudge_compare judges overall. */
 export const COMPARE_RELATIONS: Record<string, string> = {
   same_fact: "Both passages state the same underlying fact or claim",
   contradicts: "The passages state opposing facts about the same subject",
@@ -254,24 +254,24 @@ export function rerankByScore<T extends object>(candidates: T[], scores: number[
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Patch review and completion gate (jev_review / jev_gate)
+// Patch review and completion gate (secondjudge_review / secondjudge_gate)
 // Question design adapted from burnigtm/jev-mcp (MIT) via PR #2 by rimusz;
 // thresholds are parameters and arithmetic stays here.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Max completion claims per jev_gate call; each claim adds one Choice question. */
+/** Max completion claims per secondjudge_gate call; each claim adds one Choice question. */
 export const MAX_GATE_CLAIMS = 16;
 
-/** Max evidence items per jev_gate call, so one request stays bounded. */
+/** Max evidence items per secondjudge_gate call, so one request stays bounded. */
 export const MAX_GATE_EVIDENCE_ITEMS = 16;
 
-/** Aggregate evidence budget (characters) per jev_gate call, before per-item truncation. */
+/** Aggregate evidence budget (characters) per secondjudge_gate call, before per-item truncation. */
 export const MAX_GATE_EVIDENCE_CHARS = 200_000;
 
 /** Per-document cap (characters) for request, diff, tests, and evidence texts. */
 export const MAX_REVIEW_DOC_CHARS = 50_000;
 
-/** Max files in one per-file review (jev_review / jev_gate files mode). */
+/** Max files in one per-file review (secondjudge_review / secondjudge_gate files mode). */
 export const MAX_REVIEW_FILES = 16;
 
 /** Combined-state budget (characters): request + tests + all file diffs for one per-file review. */
@@ -280,7 +280,7 @@ export const MAX_REVIEW_FILES_TOTAL_CHARS = 200_000;
 /** Per-file path cap (characters) in per-file review; paths are identifiers, not documents. */
 export const MAX_REVIEW_FILE_PATH_CHARS = 500;
 
-/** Per-claim cap (characters) in jev_gate; claims are bounded assertions. */
+/** Per-claim cap (characters) in secondjudge_gate; claims are bounded assertions. */
 export const MAX_CLAIM_CHARS = 2_000;
 
 /**
@@ -312,7 +312,7 @@ export const REVIEW_WEIGHTS = {
   blast_radius: 0.15,
 } as const;
 
-/** The three claim verdicts jev_gate checks, mirroring jev_verify's evidence relation. */
+/** The three claim verdicts secondjudge_gate checks, mirroring secondjudge_verify's evidence relation. */
 export const VERIFY_CLAIM_CRITERIA: Record<string, string> = {
   verified: "The evidence clearly supports the claim",
   contradicted: "The evidence contradicts the claim",
@@ -424,7 +424,7 @@ export function worstAction(actions: PolicyAction[]): PolicyAction {
 
 export type ReviewEvidenceInput = string | { id?: string; text: string } | Array<{ id?: string; text: string }>;
 
-/** Normalize evidence to {id,text} items with unique ids, same shape as jev_verify. */
+/** Normalize evidence to {id,text} items with unique ids, same shape as secondjudge_verify. */
 export function normalizeEvidence(raw: ReviewEvidenceInput): Array<{ id: string; text: string }> {
   const items =
     typeof raw === "string" ? [{ id: "evidence", text: raw }] : Array.isArray(raw) ? raw : [raw];
@@ -437,26 +437,34 @@ export function hasNonEmptyEvidence(items: Array<{ id: string; text: string }>):
 }
 
 const REGEX_WORKER_SOURCE = `
-import { parentPort, workerData } from "node:worker_threads";
-const { document, pattern, flags, maxCandidates, maxCandidateChars } = workerData;
-try {
-  const re = new RegExp(pattern, flags);
-  const seen = new Set();
-  const candidates = [];
-  let truncated = false;
-  let tooLong = 0;
-  for (const match of document.matchAll(re)) {
-    const value = match[0];
-    if (value.length === 0 || seen.has(value)) continue;
-    seen.add(value);
-    if (value.length > maxCandidateChars) { tooLong += 1; continue; }
-    if (candidates.length >= maxCandidates) { truncated = true; break; }
-    candidates.push(value);
+import { parentPort } from "node:worker_threads";
+parentPort.on("message", (job) => {
+  const { id, document, pattern, flags, maxCandidates, maxCandidateChars } = job;
+  try {
+    const re = new RegExp(pattern, flags);
+    const seen = new Set();
+    const candidates = [];
+    let truncated = false;
+    let tooLong = 0;
+    for (const match of document.matchAll(re)) {
+      const value = match[0];
+      if (value.length === 0 || seen.has(value)) continue;
+      seen.add(value);
+      if (value.length > maxCandidateChars) { tooLong += 1; continue; }
+      if (candidates.length >= maxCandidates) { truncated = true; break; }
+      candidates.push(value);
+    }
+    parentPort.postMessage({ id, candidates, truncated, tooLong });
+  } catch (error) {
+    parentPort.postMessage({
+      id,
+      candidates: [],
+      truncated: false,
+      tooLong: 0,
+      error: String(error && error.message ? error.message : error),
+    });
   }
-  parentPort.postMessage({ candidates, truncated, tooLong });
-} catch (error) {
-  parentPort.postMessage({ candidates: [], truncated: false, tooLong: 0, error: String(error && error.message ? error.message : error) });
-}
+});
 `;
 
 /** Regex result shape: candidate substrings plus how the universe was capped. */
@@ -467,10 +475,163 @@ export interface RegexResult {
   error: string | null;
 }
 
+interface RegexJob {
+  id: number;
+  document: string;
+  pattern: string;
+  flags: string;
+  signal?: AbortSignal;
+  resolve: (result: RegexResult) => void;
+  cleanup?: () => void;
+}
+
+// One reusable worker serializes jobs off the main thread. A timeout or abort
+// terminates the worker (the only reliable way to stop catastrophic
+// backtracking) and the next queued job lazily starts a fresh one.
+const REGEX_WORKER_IDLE_MS = 30_000;
+const regexQueue: RegexJob[] = [];
+let regexWorker: Worker | null = null;
+let regexCurrent: RegexJob | null = null;
+let regexIdleTimer: NodeJS.Timeout | null = null;
+let nextRegexJobId = 0;
+
+function clearRegexIdleTimer(): void {
+  if (regexIdleTimer) {
+    clearTimeout(regexIdleTimer);
+    regexIdleTimer = null;
+  }
+}
+
+function scheduleRegexWorkerIdle(worker: Worker): void {
+  clearRegexIdleTimer();
+  regexIdleTimer = setTimeout(() => {
+    regexIdleTimer = null;
+    if (worker === regexWorker && regexCurrent === null && regexQueue.length === 0) {
+      regexWorker = null;
+      void worker.terminate().catch(() => {});
+    }
+  }, REGEX_WORKER_IDLE_MS);
+  regexIdleTimer.unref?.();
+}
+
+function settleRegexJob(job: RegexJob, result: RegexResult): void {
+  job.cleanup?.();
+  job.cleanup = undefined;
+  job.resolve(result);
+}
+
+function terminateRegexWorker(worker: Worker | null): void {
+  if (!worker) return;
+  if (regexWorker === worker) regexWorker = null;
+  clearRegexIdleTimer();
+  void worker.terminate().catch(() => {});
+}
+
+function createRegexWorker(): Worker {
+  const worker = new Worker(REGEX_WORKER_SOURCE, { eval: true });
+  worker.unref();
+  worker.on("message", (message: { id?: number; candidates?: string[]; truncated?: boolean; tooLong?: number; error?: string }) => {
+    if (worker !== regexWorker || !regexCurrent || message?.id !== regexCurrent.id) return;
+    const result: RegexResult = {
+      candidates: Array.isArray(message.candidates) ? message.candidates : [],
+      truncated: Boolean(message.truncated),
+      tooLong: typeof message.tooLong === "number" ? message.tooLong : 0,
+      error: typeof message.error === "string" ? message.error : null,
+    };
+    const job = regexCurrent;
+    regexCurrent = null;
+    settleRegexJob(job, result);
+    pumpRegexQueue();
+    if (regexWorker === worker && regexCurrent === null) {
+      worker.unref();
+      if (regexQueue.length === 0) scheduleRegexWorkerIdle(worker);
+    }
+  });
+  worker.on("error", (error) => {
+    if (worker !== regexWorker) return;
+    const job = regexCurrent;
+    regexCurrent = null;
+    if (job) settleRegexJob(job, { candidates: [], truncated: false, tooLong: 0, error: error.message });
+    terminateRegexWorker(worker);
+    pumpRegexQueue();
+  });
+  worker.on("exit", () => {
+    if (worker !== regexWorker) return;
+    const job = regexCurrent;
+    regexCurrent = null;
+    if (job) settleRegexJob(job, { candidates: [], truncated: false, tooLong: 0, error: "regex worker exited unexpectedly" });
+    terminateRegexWorker(worker);
+    pumpRegexQueue();
+  });
+  return worker;
+}
+
+function failRegexCurrent(result: RegexResult): void {
+  const job = regexCurrent;
+  if (!job) return;
+  regexCurrent = null;
+  settleRegexJob(job, result);
+  const worker = regexWorker;
+  regexWorker = null;
+  terminateRegexWorker(worker);
+  pumpRegexQueue();
+}
+
+function pumpRegexQueue(): void {
+  if (regexCurrent) return;
+  while (regexQueue.length > 0) {
+    const job = regexQueue.shift()!;
+    if (job.signal?.aborted) {
+      settleRegexJob(job, { candidates: [], truncated: false, tooLong: 0, error: "request aborted" });
+      continue;
+    }
+    clearRegexIdleTimer();
+    const worker = regexWorker ?? createRegexWorker();
+    regexWorker = worker;
+    regexCurrent = job;
+    worker.ref();
+    const timer = setTimeout(
+      () => failRegexCurrent({
+        candidates: [],
+        truncated: false,
+        tooLong: 0,
+        error: `regex timed out after ${REGEX_TIMEOUT_MS}ms; simplify the pattern`,
+      }),
+      REGEX_TIMEOUT_MS,
+    );
+    const onAbort = () => failRegexCurrent({ candidates: [], truncated: false, tooLong: 0, error: "request aborted" });
+    job.cleanup = () => {
+      clearTimeout(timer);
+      job.signal?.removeEventListener("abort", onAbort);
+    };
+    job.signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      worker.postMessage({
+        id: job.id,
+        document: job.document,
+        pattern: job.pattern,
+        flags: job.flags,
+        maxCandidates: MAX_EXTRACT_CANDIDATES,
+        maxCandidateChars: MAX_EXTRACT_CANDIDATE_CHARS,
+      });
+    } catch (error) {
+      failRegexCurrent({
+        candidates: [],
+        truncated: false,
+        tooLong: 0,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    return;
+  }
+}
+
 /**
  * Run a regex in an isolated worker so hostile patterns cannot hang the server.
- * An abort signal (the MCP request's cancellation) terminates the worker and
- * settles immediately instead of burning CPU on a request nobody awaits.
+ * Jobs reuse one worker serially; an abort signal (the MCP request's
+ * cancellation) or timeout terminates that worker and settles immediately
+ * instead of burning CPU on a request nobody awaits, and the next job starts a
+ * fresh worker. Idle workers are terminated after a short grace period.
  */
 export function runRegex(
   document: string,
@@ -478,34 +639,11 @@ export function runRegex(
   flags: string,
   signal?: AbortSignal,
 ): Promise<RegexResult> {
+  if (signal?.aborted) {
+    return Promise.resolve({ candidates: [], truncated: false, tooLong: 0, error: "request aborted" });
+  }
   return new Promise((resolve) => {
-    let settled = false;
-    const worker = new Worker(REGEX_WORKER_SOURCE, {
-      eval: true,
-      workerData: { document, pattern, flags, maxCandidates: MAX_EXTRACT_CANDIDATES, maxCandidateChars: MAX_EXTRACT_CANDIDATE_CHARS },
-    });
-    const finish = (value: RegexResult) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbort);
-      void worker.terminate();
-      resolve(value);
-    };
-    const timer = setTimeout(
-      () =>
-        finish({
-          candidates: [],
-          truncated: false,
-          tooLong: 0,
-          error: `regex timed out after ${REGEX_TIMEOUT_MS}ms; simplify the pattern`,
-        }),
-      REGEX_TIMEOUT_MS,
-    );
-    const onAbort = () => finish({ candidates: [], truncated: false, tooLong: 0, error: "request aborted" });
-    signal?.addEventListener("abort", onAbort, { once: true });
-    if (signal?.aborted) onAbort();
-    worker.on("message", (message) => finish({ error: null, ...message }));
-    worker.on("error", (error) => finish({ candidates: [], truncated: false, tooLong: 0, error: error.message }));
+    regexQueue.push({ id: ++nextRegexJobId, document, pattern, flags, signal, resolve });
+    pumpRegexQueue();
   });
 }

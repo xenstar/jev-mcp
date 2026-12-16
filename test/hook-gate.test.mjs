@@ -62,7 +62,7 @@ test("buildDecision frames the tool call as untrusted facts under the policy", (
 });
 
 test("mapDecision denies only confident blocks and never fabricates", () => {
-  const rec = (selected, probabilities, extra = {}) => ({ tool: "jev_decide", recommendation: { selected, escaped: false, confidence: 0.9, probabilities, ...extra } });
+  const rec = (selected, probabilities, extra = {}) => ({ tool: "secondjudge_decide", recommendation: { selected, escaped: false, confidence: 0.9, probabilities, ...extra } });
   const policy = "No force pushes. More detail follows.";
   const denied = mapDecision(rec("block", { proceed: 0.05, block: 0.91, ask_user: 0.02, investigate: 0.01, none: 0.01 }), { policy });
   assert.equal(denied.permissionDecision, "deny");
@@ -80,7 +80,7 @@ test("mapDecision denies only confident blocks and never fabricates", () => {
   assert.equal(mapDecision(askUser, { policy, askEnabled: true }).permissionDecision, "ask");
   assert.equal(mapDecision(rec("investigate", {}, { escaped: true }), { policy }), null);
   assert.equal(mapDecision(rec(null, null, { escaped: null, probabilities: null, status: "invalid_response" }), { policy }), null);
-  assert.equal(mapDecision({ tool: "jev_classify" }, { policy }), null);
+  assert.equal(mapDecision({ tool: "secondjudge_classify" }, { policy }), null);
   assert.equal(mapDecision(null, { policy }), null);
   // A missing probabilities object cannot prove a block.
   assert.equal(mapDecision(rec("block", undefined), { policy }), null);
@@ -96,7 +96,7 @@ test("harnessOutput wraps the verdict in the PreToolUse protocol", () => {
 
 const decideResponse = (selected) => ({
   content: [{ type: "text", text: JSON.stringify({
-    tool: "jev_decide", model: "mock-only",
+    tool: "secondjudge_decide", model: "mock-only",
     recommendation: { selected, escaped: selected === "investigate", confidence: 0.9, probabilities: {
       proceed: selected === "proceed" ? 0.95 : 0.05, block: selected === "block" ? 0.95 : 0.05,
       ask_user: 0, investigate: selected === "investigate" ? 0.95 : 0, none: 0,
@@ -104,7 +104,7 @@ const decideResponse = (selected) => ({
   }) }],
 });
 
-test("judge builds one jev_decide call and maps its verdict", async () => {
+test("judge builds one secondjudge_decide call and maps its verdict", async () => {
   const calls = [];
   const decision = await judge(async ({ arguments: args }) => {
     calls.push(args);
@@ -167,7 +167,7 @@ const REC_KEYS = ["option_0", "option_1", "ask_user", "investigate", "none"];
 
 // Spawns the real hook script against the real server build; only the Jev
 // HTTP endpoint is a local mock, exactly like mock.test.mjs.
-async function withMockedJev(recommendation, fn) {
+async function withMockedDecisionModel(recommendation, fn) {
   const requests = [];
   const http = createServer((req, res) => {
     let raw = "";
@@ -189,7 +189,7 @@ async function withMockedJev(recommendation, fn) {
 }
 
 test("end to end: a confident block denies over stdout against the mocked Jev API", async () => {
-  await withMockedJev("option_1", async (requests, baseURL) => {
+  await withMockedDecisionModel("option_1", async (requests, baseURL) => {
     const result = await runHook(["--policy", "No force pushes."], {
       input: SAMPLE,
       env: { TYPESAFE_API_KEY: "test-key", TYPESAFE_BASE_URL: baseURL },
@@ -208,7 +208,7 @@ test("end to end: a confident block denies over stdout against the mocked Jev AP
 });
 
 test("end to end: proceed and provider failures print no verdict and stay exit 0", async () => {
-  await withMockedJev("option_0", async (_requests, baseURL) => {
+  await withMockedDecisionModel("option_0", async (_requests, baseURL) => {
     const pass = await runHook(["--policy", "No force pushes."], {
       input: SAMPLE,
       env: { TYPESAFE_API_KEY: "test-key", TYPESAFE_BASE_URL: baseURL },
@@ -226,7 +226,7 @@ test("end to end: proceed and provider failures print no verdict and stay exit 0
 });
 
 test("end to end: ask_user escape asks only with explicit opt-in", async () => {
-  await withMockedJev("ask_user", async (_, baseURL) => {
+  await withMockedDecisionModel("ask_user", async (_, baseURL) => {
     for (const enabled of [false, true]) {
       const result = await runHook(["--policy", "p", ...(enabled ? ["--ask"] : [])], {
         input: SAMPLE, env: { TYPESAFE_API_KEY: "test-key", TYPESAFE_BASE_URL: baseURL },
@@ -250,7 +250,7 @@ test("deadline covers unfinished stdin and a stalled provider", async () => {
   const stdin = await runHook(["--policy", "p", "--timeout-ms", "100"], { input: "{", keepStdinOpen: true });
   assert.equal(stdin.code, 0);
   assert.equal(stdin.stdout, "");
-  await withMockedJev("hang", async (_, baseURL) => {
+  await withMockedDecisionModel("hang", async (_, baseURL) => {
     const result = await runHook(["--policy", "p", "--timeout-ms", "1000"], {
       input: SAMPLE, env: { TYPESAFE_API_KEY: "test-key", TYPESAFE_BASE_URL: baseURL },
     });

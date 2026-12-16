@@ -1,22 +1,30 @@
-// Jev transport: TypeSafe direct (default), OpenRouter Decisions, Cloudflare
-// Workers AI, or a caller-supplied Jev-compatible System One endpoint. All
-// speak the {state, questions} / answers contract; URL, auth, and model slugs
-// differ. Proxies add hops, so direct TypeSafe remains the recommended default.
+// Decision-model transport: TypeSafe direct (default), OpenRouter Decisions,
+// Cloudflare Workers AI, or a caller-supplied Jev-compatible System One endpoint.
+// All speak the {state, questions} / answers contract; URL, auth, and model
+// slugs differ. Proxies add hops, so direct TypeSafe remains the recommended default.
 
-import { ask, openrouterJevModel, resolveTransport, type JevTransport, type JevTransportReply } from "@jkudish/jev-agent-tools";
+import { ask, resolveTransport, type JevTransport, type JevTransportReply } from "@jkudish/jev-agent-tools";
+import { cloudflareModelSlug, openrouterModelSlug } from "./models.js";
+import {
+  normalizeOpenAIDecisionsResponse,
+  OpenAIDecisionsResponseError,
+  openaiDecisionsUrl,
+  toOpenAIDecisionsRequest,
+} from "./openai-decisions.js";
 import { isRecord } from "./lib.js";
+import { hasMediaParts } from "./media.js";
 
-export type JevProvider = "typesafe" | "openrouter" | "cloudflare" | "vercel" | "compatible";
+export type DecisionProvider = "typesafe" | "openrouter" | "cloudflare" | "vercel" | "openai-decisions" | "compatible";
 
 export interface AskResult {
   answers: Record<string, any>;
   usage: { input_tokens: number; output_tokens: number };
-  provider: JevProvider;
+  provider: DecisionProvider;
   model: string;
 }
 
-const X_TITLE = "jev-mcp";
-const REFERER = "https://github.com/jkudish/jev-mcp";
+const X_TITLE = "secondjudge-mcp";
+const REFERER = "https://github.com/xenstar/second-judge";
 
 // Replace every occurrence of the secret so a reflecting endpoint cannot leak
 // it into MCP-visible error text; covering the bare form also covers the
@@ -37,9 +45,9 @@ const positiveIntFromEnv = (name: string, fallback: number): number => {
 };
 
 /** Whole-request deadline (all attempts), overridable for tests and tight hosts. */
-const REQUEST_TIMEOUT_MS = positiveIntFromEnv("JEV_MCP_REQUEST_TIMEOUT_MS", 60_000);
+const REQUEST_TIMEOUT_MS = positiveIntFromEnv("SECONDJUDGE_MCP_REQUEST_TIMEOUT_MS", 60_000);
 /** Total attempts per request, including the first; clamped to 1..6. */
-const MAX_ATTEMPTS = Math.min(6, Math.max(1, positiveIntFromEnv("JEV_MCP_MAX_ATTEMPTS", 3)));
+const MAX_ATTEMPTS = Math.min(6, Math.max(1, positiveIntFromEnv("SECONDJUDGE_MCP_MAX_ATTEMPTS", 3)));
 const BASE_RETRY_DELAY_MS = 500;
 const MAX_RETRY_DELAY_MS = 4_000;
 /** Stream-checked ceiling for success and error bodies alike. */
@@ -49,7 +57,7 @@ const SAFE_OPENROUTER_ERROR_TYPES = new Set(["max_tokens_exceeded"]);
 
 /**
  * OpenRouter's Decisions envelope is { error: { code, message } }. For an
- * oversized Jev request, live responses wrap TypeSafe's typed body inside the
+ * oversized decision request, live responses wrap the provider's typed body inside the
  * message as `HTTP 400: {"detail":{"error_type":"max_tokens_exceeded"}}`.
  * Expose only allow-listed constants; never return upstream text.
  */
@@ -120,7 +128,7 @@ function backoffDelay(attempt: number, deadline: Deadline): Promise<void> {
       cleanup();
       reject(
         deadline.timedOut()
-          ? new Error(`Jev request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline.`)
+          ? new Error(`Decision request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline.`)
           : deadline.signal.reason,
       );
     };
@@ -151,7 +159,7 @@ async function readBodyBounded(response: Response, deadline: Deadline): Promise<
     onAbort = () =>
       reject(
         deadline.timedOut()
-          ? new Error(`Jev request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline while reading the response.`)
+          ? new Error(`Decision request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline while reading the response.`)
           : deadline.signal.reason,
       );
   });
@@ -174,7 +182,7 @@ async function readBodyBounded(response: Response, deadline: Deadline): Promise<
     // does, so deadline expiry reads as a deadline, not "operation aborted".
     if (deadline.signal.aborted) {
       throw deadline.timedOut()
-        ? new Error(`Jev request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline while reading the response.`)
+        ? new Error(`Decision request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline while reading the response.`)
         : deadline.signal.reason;
     }
     throw error;
@@ -223,7 +231,7 @@ async function fetchWithResilience(url: string, init: RequestInit, deadline: Dea
       response = await fetch(url, { ...init, signal: deadline.signal });
     } catch (error) {
       if (deadline.timedOut()) {
-        throw new Error(`Jev request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline.`);
+        throw new Error(`Decision request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline.`);
       }
       throw error; // caller cancellation or network failure: never re-sent
     }
@@ -237,15 +245,61 @@ async function fetchWithResilience(url: string, init: RequestInit, deadline: Dea
   }
 }
 
-function resolve(env: NodeJS.ProcessEnv): JevProvider {
-  const explicit = (env.JEV_PROVIDER ?? "auto").toLowerCase();
-  const hasCompatible = Boolean(env.JEV_API_KEY && env.JEV_API_BASE_URL);
-  if (explicit === "compatible") {
-    const missing = ["JEV_API_KEY", "JEV_API_BASE_URL"].filter((name) => !env[name]);
+const UPSTREAM_ENV_NAMES = ["JEV_PROVIDER", "JEV_CLOUDFLARE_API_TOKEN", "JEV_VERCEL_ZERO_DATA_RETENTION"] as const;
+
+// The upstream @jkudish/jev-agent-tools package still reads JEV_* variable
+// names. Translate our neutral SECONDJUDGE_* configuration at this boundary and
+// drop any old JEV_* variables so the hard rename does not silently fall back.
+function upstreamEnv(env: NodeJS.ProcessEnv, explicit?: string): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { ...env };
+  for (const key of Object.keys(out)) {
+    if (key.startsWith("JEV_")) delete out[key];
+  }
+  out.JEV_PROVIDER = explicit ?? env.SECONDJUDGE_PROVIDER ?? "auto";
+  if (env.SECONDJUDGE_CLOUDFLARE_API_TOKEN !== undefined) out.JEV_CLOUDFLARE_API_TOKEN = env.SECONDJUDGE_CLOUDFLARE_API_TOKEN;
+  if (env.SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION !== undefined) out.JEV_VERCEL_ZERO_DATA_RETENTION = env.SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION;
+  return out;
+}
+
+// Keep upstream configuration errors on the public SECONDJUDGE_* vocabulary.
+function resolveUpstreamTransport(env: NodeJS.ProcessEnv, explicit?: string) {
+  try {
+    return resolveTransport(upstreamEnv(env, explicit));
+  } catch (error) {
+    if (error instanceof Error) {
+      error.message = error.message
+        .replaceAll("JEV_PROVIDER", "SECONDJUDGE_PROVIDER")
+        .replaceAll("JEV_CLOUDFLARE_API_TOKEN", "SECONDJUDGE_CLOUDFLARE_API_TOKEN")
+        .replaceAll("JEV_VERCEL_ZERO_DATA_RETENTION", "SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION");
+    }
+    throw error;
+  }
+}
+
+function resolve(env: NodeJS.ProcessEnv): DecisionProvider {
+  const explicit = (env.SECONDJUDGE_PROVIDER ?? "auto").toLowerCase();
+  const hasCompatible = Boolean(env.SECONDJUDGE_API_KEY && env.SECONDJUDGE_API_BASE_URL);
+  if (explicit === "openai-decisions") {
+    const missing = ["SECONDJUDGE_API_KEY", "SECONDJUDGE_API_BASE_URL"].filter((name) => !env[name]);
     if (missing.length > 0) {
       throw new Error(
-        `JEV_PROVIDER=compatible but ${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set. ` +
-          "JEV_MCP_MODEL is optional and defaults to jev-latest.",
+        `SECONDJUDGE_PROVIDER=openai-decisions but ${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set. ` +
+          "SECONDJUDGE_MCP_MODEL is required (for example gpt-6-luna).",
+      );
+    }
+    if (!env.SECONDJUDGE_MCP_MODEL?.trim()) {
+      throw new Error(
+        "SECONDJUDGE_PROVIDER=openai-decisions but SECONDJUDGE_MCP_MODEL is not set. Set it to the model name the endpoint serves (e.g. gpt-6-luna).",
+      );
+    }
+    return "openai-decisions";
+  }
+  if (explicit === "compatible") {
+    const missing = ["SECONDJUDGE_API_KEY", "SECONDJUDGE_API_BASE_URL"].filter((name) => !env[name]);
+    if (missing.length > 0) {
+      throw new Error(
+        `SECONDJUDGE_PROVIDER=compatible but ${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set. ` +
+          "SECONDJUDGE_MCP_MODEL is optional and defaults to jev-latest.",
       );
     }
     return "compatible";
@@ -253,23 +307,28 @@ function resolve(env: NodeJS.ProcessEnv): JevProvider {
   // The published package owns the four built-in credential rules and order.
   if ((explicit === "auto" || explicit === "") && hasCompatible &&
       !env.TYPESAFE_API_KEY && !/^sk-or-/.test(env.OPENROUTER_API_KEY ?? "") &&
-      !((env.JEV_CLOUDFLARE_API_TOKEN || env.CLOUDFLARE_API_TOKEN) && env.CLOUDFLARE_ACCOUNT_ID) &&
+      !((env.SECONDJUDGE_CLOUDFLARE_API_TOKEN || env.CLOUDFLARE_API_TOKEN) && env.CLOUDFLARE_ACCOUNT_ID) &&
       !env.AI_GATEWAY_API_KEY) return "compatible";
-  return resolveTransport({ ...env, JEV_PROVIDER: explicit || "auto" }).name as JevProvider;
+  return resolveUpstreamTransport(env, explicit || "auto").name as DecisionProvider;
 }
 
-export async function askJev(
+export async function askDecisionModel(
   state: unknown,
   questions: Record<string, unknown>,
   model: string,
   signal?: AbortSignal,
 ): Promise<AskResult> {
   const provider = resolve(process.env);
+  if (hasMediaParts(state) && provider !== "openrouter" && provider !== "compatible") {
+    throw new Error(
+      `Media attachments are not supported with the "${provider}" provider; use OpenRouter or a compatible endpoint that accepts multimodal state parts.`,
+    );
+  }
 
   if (provider === "typesafe" || provider === "vercel") {
     // Keep the raw envelope for MCP's per-judgment invalid_response behavior:
     // the shared package rejects a whole batch if even one answer is invalid.
-    const builtin = resolveTransport({ ...process.env, JEV_PROVIDER: process.env.JEV_PROVIDER || "auto" });
+    const builtin = resolveUpstreamTransport(process.env, process.env.SECONDJUDGE_PROVIDER || "auto");
     let reply: JevTransportReply | undefined;
     const transport: JevTransport = {
       name: builtin.name,
@@ -313,12 +372,13 @@ export async function askJev(
   }
 
   if (provider === "openrouter") {
-    // The shared package owns Jev model names; this local path keeps MCP's
-    // deadline, retry, body-size, and base-URL behavior.
-    const slug = openrouterJevModel(model);
+    // The local model registry maps only bare Jev aliases; provider-qualified
+    // slugs pass through unchanged. This local path keeps MCP's deadline,
+    // retry, body-size, and base-URL behavior.
+    const slug = openrouterModelSlug(model);
     const deadline = deadlineSignal(signal, REQUEST_TIMEOUT_MS);
     try {
-      const response = await fetchWithResilience(apiUrl(process.env.JEV_OPENROUTER_BASE_URL || "https://openrouter.ai/api", "/alpha/decisions"), {
+      const response = await fetchWithResilience(apiUrl(process.env.SECONDJUDGE_OPENROUTER_BASE_URL || "https://openrouter.ai/api", "/alpha/decisions"), {
         method: "POST",
         headers: {
           Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
@@ -357,13 +417,54 @@ export async function askJev(
     }
   }
 
+  if (provider === "openai-decisions") {
+    const request = toOpenAIDecisionsRequest(state, questions);
+    const deadline = deadlineSignal(signal, REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetchWithResilience(openaiDecisionsUrl(process.env.SECONDJUDGE_API_BASE_URL!), {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.SECONDJUDGE_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ model, input: request.input, questions: request.questions }),
+      }, deadline);
+      const bodyText = await readBodyBounded(response, deadline);
+      if (!response.ok) {
+        throw new Error(`OpenAI decisions API ${response.status}`);
+      }
+      let body: unknown;
+      try {
+        body = JSON.parse(bodyText);
+      } catch {
+        throw new Error(`OpenAI decisions API ${response.status} returned an unparseable response`);
+      }
+      try {
+        const normalized = normalizeOpenAIDecisionsResponse(body, request.keys);
+        return {
+          answers: normalized.answers,
+          usage: normalized.usage,
+          provider,
+          model: normalized.model ?? model,
+        };
+      } catch (error) {
+        if (error instanceof OpenAIDecisionsResponseError) {
+          throw new Error(`OpenAI decisions API ${response.status} returned an invalid response: ${error.message}`);
+        }
+        throw error;
+      }
+    } finally {
+      deadline.dispose();
+    }
+  }
+
   if (provider === "compatible") {
     const deadline = deadlineSignal(signal, REQUEST_TIMEOUT_MS);
     try {
-      const response = await fetchWithResilience(process.env.JEV_API_BASE_URL!, {
+      const response = await fetchWithResilience(process.env.SECONDJUDGE_API_BASE_URL!, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${process.env.JEV_API_KEY}`,
+          Authorization: `Bearer ${process.env.SECONDJUDGE_API_KEY}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ model, state, questions }),
@@ -411,10 +512,11 @@ export async function askJev(
   }
 
   // Cloudflare Workers AI wraps the same contract in {model, input} and the
-  // v4 {result, success} envelope. Single alias; no version pinning.
-  const cfSlug = model.startsWith("typesafe/") ? model : `typesafe/${model === "jev-latest" ? "jev" : model}`;
-  const cfToken = process.env.JEV_CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || "";
-  const cfBase = process.env.JEV_CLOUDFLARE_BASE_URL || "https://api.cloudflare.com/client/v4";
+  // v4 {result, success} envelope. Jev keeps its existing alias mapping; Clef
+  // models map to Cloudflare's native @cf namespace; no version pinning.
+  const cfSlug = cloudflareModelSlug(model);
+  const cfToken = process.env.SECONDJUDGE_CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || "";
+  const cfBase = process.env.SECONDJUDGE_CLOUDFLARE_BASE_URL || "https://api.cloudflare.com/client/v4";
   const cfDeadline = deadlineSignal(signal, REQUEST_TIMEOUT_MS);
   let cfBody: Record<string, any>;
   let cfStatus = 0;
@@ -422,7 +524,7 @@ export async function askJev(
     const cfResponse = await fetchWithResilience(apiUrl(cfBase, `/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run`), {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${process.env.JEV_CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN}`,
+        Authorization: `Bearer ${process.env.SECONDJUDGE_CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ model: cfSlug, input: { state, questions } }),
