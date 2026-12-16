@@ -141,7 +141,10 @@ Your agent calls `secondjudge_verify` and gets back `contradicted` with a confid
 
 ### 4. Shortcut: `ask sj`
 
-When you do not want to remember tool names, start a request with **`ask sj`** (or **`ask Second Judge`**) and say what you want judged. Your agent reads the bundled skill, picks the matching one of the 12 tools, fills the arguments from your message, and calls it.
+You do not need to remember any of the 12 tool names. Start a request with **`ask sj`** (or **`ask Second Judge`**) and describe what you want judged. Your agent reads the bundled skill, picks the right MCP tool automatically, fills the arguments from your message and context, and calls it.
+
+<details>
+<summary><strong>See all 12 <code>ask sj</code> examples</strong></summary>
 
 | Say this | Agent calls | What you get |
 | --- | --- | --- |
@@ -157,6 +160,8 @@ When you do not want to remember tool names, start a request with **`ask sj`** (
 | `ask sj audit these extracted values against <source>` | `secondjudge_audit` | Pass/wrong/unknown per value against its source |
 | `ask sj review this diff before I call it done: <diff>` | `secondjudge_review` | Composite scores, `safe_to_apply`, and action |
 | `ask sj gate this patch and the claim "tests pass" using <log>` | `secondjudge_gate` | Patch review plus completion-claim verification in one call |
+
+</details>
 
 `ask sj` is a routing shortcut, not a thirteenth tool: it maps your request to one of the twelve `secondjudge_*` tools, keeping the same typed output and fail-closed behavior. If a required input is missing, your agent asks one concise question instead of guessing. It requires the bundled skill (installed automatically by the agent install prompt, or copy `skills/secondjudge` manually).
 
