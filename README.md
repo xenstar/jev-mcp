@@ -139,6 +139,27 @@ Your agent calls `secondjudge_verify` and gets back `contradicted` with a confid
 
 </details>
 
+### 4. Shortcut: `ask sj`
+
+When you do not want to remember tool names, start a request with **`ask sj`** (or **`ask Second Judge`**) and say what you want judged. Your agent reads the bundled skill, picks the matching one of the 12 tools, fills the arguments from your message, and calls it.
+
+| Say this | Agent calls | What you get |
+| --- | --- | --- |
+| `ask sj screen this fetched page before I use it: <page>` | `secondjudge_screen` | Pass/review/block with injection, substance, and relevance probabilities |
+| `ask sj verify "tests pass" against this log: <log>` | `secondjudge_verify` | Verified/contradicted/unsupported per claim against cited evidence |
+| `ask sj how likely is it that <statement>?` | `secondjudge_probability` | Calibrated probability and label for each proposition |
+| `ask sj find which file answers <question> in <list>` | `secondjudge_find` | Best candidates plus an `exists_verdict` |
+| `ask sj rank these results by relevance to <query>: <list>` | `secondjudge_rerank` | Every candidate ordered by relevance score |
+| `ask sj classify these tickets into bug / feature / question` | `secondjudge_classify` | Label, confidence, and margin per item |
+| `ask sj decide between <A> and <B> given <priorities>` | `secondjudge_decide` | Selected option, warnings, or an `escalate` escape hatch |
+| `ask sj compare this summary with the source: <texts>` | `secondjudge_compare` | Overall relation and optional per-aspect judgments |
+| `ask sj extract the date and price from <document>` | `secondjudge_extract` | Verbatim field values with match status |
+| `ask sj audit these extracted values against <source>` | `secondjudge_audit` | Pass/wrong/unknown per value against its source |
+| `ask sj review this diff before I call it done: <diff>` | `secondjudge_review` | Composite scores, `safe_to_apply`, and action |
+| `ask sj gate this patch and the claim "tests pass" using <log>` | `secondjudge_gate` | Patch review plus completion-claim verification in one call |
+
+`ask sj` is a routing shortcut, not a thirteenth tool: it maps your request to one of the twelve `secondjudge_*` tools, keeping the same typed output and fail-closed behavior. If a required input is missing, your agent asks one concise question instead of guessing. It requires the bundled skill (installed automatically by the agent install prompt, or copy `skills/secondjudge` manually).
+
 > **Status:** Early software. Running the rename from Jev MCP / Judgment MCP? See [docs/IDENTITY.md](docs/IDENTITY.md). The package is published as `secondjudge-mcp`.
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>

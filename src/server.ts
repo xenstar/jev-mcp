@@ -101,13 +101,18 @@ const tools = {
   }) as unknown as RegisterTool,
 };
 
+const SERVER_INSTRUCTIONS =
+  "Ask SJ shortcut: when the user writes \"ask sj\" or \"ask Second Judge\" followed by a judgment request, automatically choose the matching secondjudge_* tool, build its arguments from the user's message and context, and call it without asking the user to name a tool. " +
+  "Routing: screen untrusted content -> secondjudge_screen; verify claims against evidence -> secondjudge_verify; probability for a proposition -> secondjudge_probability; pick the best candidate -> secondjudge_find; rank all candidates -> secondjudge_rerank; classify or label items -> secondjudge_classify; choose among 2-6 options -> secondjudge_decide; compare two passages -> secondjudge_compare; extract bounded fields -> secondjudge_extract; audit extracted values -> secondjudge_audit; review a patch -> secondjudge_review; gate completion claims with a patch -> secondjudge_gate. " +
+  "If a required input is missing or the desired output is genuinely ambiguous, ask one concise clarifying question. Ask SJ is a routing shortcut, not a thirteenth tool; keep the normal fail-closed rules and never invent evidence.";
+
 export function createServer(): McpServer {
   // The tool list is static (no change notifications are ever emitted), so it
   // advertises no listChanged capability and no client has a reason to hold a
   // subscriptions/listen stream open, which would occupy an HTTP slot idle.
   const server = new McpServer(
     { name: "secondjudge-mcp", version: packageVersion },
-    { capabilities: { tools: { listChanged: false } } },
+    { capabilities: { tools: { listChanged: false } }, instructions: SERVER_INSTRUCTIONS },
   );
   for (const args of toolRegistrations) (server.registerTool as (...a: Parameters<RegisterTool>) => unknown)(...args);
   return server;

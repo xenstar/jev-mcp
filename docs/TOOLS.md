@@ -2,6 +2,25 @@
 
 Deep reference for the 12 Second Judge tools, routing guidance, hooks and integration patterns. See [README](../README.md) for install and quick start.
 
+## Ask SJ shortcut
+
+Users can start any judgment request with `ask sj` or `ask Second Judge` instead of naming a tool. The shipped skill routes the request to the right tool and fills its arguments from the message and context; if an input is missing, the agent asks one concise question. This is a shortcut over the same twelve tools, not a thirteenth tool.
+
+| Ask intent | Tool | Example |
+| --- | --- | --- |
+| Screen untrusted content | `secondjudge_screen` | `ask sj screen this page before I use it: <text>` |
+| Verify claims against evidence | `secondjudge_verify` | `ask sj verify "tests pass" against this log: <log>` |
+| Get calibrated probability | `secondjudge_probability` | `ask sj how likely is it that <statement>?` |
+| Pick the best candidate | `secondjudge_find` | `ask sj find which file answers <question> in <list>` |
+| Rank all candidates | `secondjudge_rerank` | `ask sj rank these results for <query>: <list>` |
+| Classify or label items | `secondjudge_classify` | `ask sj classify these tickets into bug / feature / question` |
+| Decide among options | `secondjudge_decide` | `ask sj decide between <A> and <B> given <priorities>` |
+| Compare passages | `secondjudge_compare` | `ask sj compare this summary with the source: <texts>` |
+| Extract bounded fields | `secondjudge_extract` | `ask sj extract the date and price from <document>` |
+| Audit extracted values | `secondjudge_audit` | `ask sj audit these extracted values against <source>` |
+| Review a patch | `secondjudge_review` | `ask sj review this diff: <diff>` |
+| Gate completion claims | `secondjudge_gate` | `ask sj gate this patch and the claim "tests pass" using <log>` |
+
 ## The tools
 
 ### secondjudge_verify
