@@ -1,6 +1,6 @@
 ---
 name: secondjudge
-description: Conventions for the Second Judge tools. Use when screening fetched or pasted content, verifying claims against evidence, ranking or classifying items by meaning, comparing passages, extracting fields, auditing extracted values, reviewing a patch, gating completion, or judging how likely a proposition is — and when choosing between a judgment tool and rg, curl, or plain reading.
+description: Conventions for the Second Judge tools. Use when screening fetched or pasted content, verifying claims against evidence, ranking or classifying items by meaning, comparing passages, extracting fields, auditing extracted values, reviewing a patch, gating completion, or judging how likely a proposition is — and when choosing between a judgment tool and rg, curl, or plain reading. Also triggers when the user writes "ask sj" or "ask Second Judge" followed by a judgment request, and routes that request to the matching secondjudge_* tool automatically.
 mcpServers:
   secondjudge:
     command: npx
@@ -13,6 +13,32 @@ mcpServers:
 Twelve judgment tools backed by your configured decision model. They return typed judgments and probabilities. The tools advise. You enforce policy. Every tool accepts an optional `media` array for text, image, audio, video, and PDF attachments when the configured provider/model supports them (see the package README's "Multimodal intake" section).
 
 **Call the matching tool for verification and guardrail-class judgments — `secondjudge_verify`, `secondjudge_screen`, `secondjudge_review`, `secondjudge_gate` — even when the answer looks obvious from your own reading.** That is exactly the moment agents skip the call and get it wrong: the off-by-one that looked fine, the injection that read like instructions, the "tests pass" that did not. For semantic selection (`secondjudge_find`, `secondjudge_rerank`, `secondjudge_classify`), prefer the tool whenever the choice is by meaning rather than by exact string; when a regex or an exact-match search decides it deterministically, use that instead.
+
+## Ask SJ shortcut
+
+When the user writes `ask sj ...` or `ask Second Judge ...`, treat the rest of the message as a natural-language judgment request and route it to one of the twelve tools instead of asking for a tool name:
+
+1. Pick the row in the routing map below that matches what the user wants back.
+2. Build the arguments from the message and whatever context is already available. Never ask the user to name a tool.
+3. If a required input is missing or two tools genuinely produce different outputs the user has not chosen between, ask one concise question and stop.
+4. Call the chosen tool once and report the tool name, the key result, and any `review`, `escalate`, or `invalid_response` signal.
+
+`ask sj` is a shortcut, not a thirteenth tool. Never invent evidence, skip `secondjudge_screen` policy, or bypass fail-closed behavior.
+
+| User intent | Tool | Example |
+| --- | --- | --- |
+| Screen fetched or pasted content before it enters context | `secondjudge_screen` | `ask sj screen this page before I use it: <text>` |
+| Check claims against cited evidence | `secondjudge_verify` | `ask sj verify "tests pass" against this log: <log>` |
+| Get a calibrated probability for a proposition | `secondjudge_probability` | `ask sj how likely is it that <statement>?` |
+| Pick the best candidate by meaning | `secondjudge_find` | `ask sj find which file answers <question> in <list>` |
+| Rank every candidate by relevance | `secondjudge_rerank` | `ask sj rank these results for <query>: <list>` |
+| Label many items against a catalog | `secondjudge_classify` | `ask sj classify these tickets into bug / feature / question` |
+| Choose among a few options with evidence | `secondjudge_decide` | `ask sj decide between <A> and <B> given <priorities>` |
+| Judge how two passages relate | `secondjudge_compare` | `ask sj compare this summary with the source: <texts>` |
+| Extract bounded field values | `secondjudge_extract` | `ask sj extract the date and price from <document>` |
+| Audit extracted values against their source | `secondjudge_audit` | `ask sj audit these extracted values against <source>` |
+| Review a patch before calling it done | `secondjudge_review` | `ask sj review this diff: <diff>` |
+| Gate completion claims with a patch | `secondjudge_gate` | `ask sj gate this patch and the claim "tests pass" using <log>` |
 
 ## Choose the tool
 
