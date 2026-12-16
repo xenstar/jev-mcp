@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="README.zh-CN.md">简体中文</a> ·
   <a href="docs/install/README.md">Documents</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://github.com/xenstar/second-judge/issues/new/choose">Report Bug</a> ·
