@@ -1,0 +1,61 @@
+# Gemini CLI
+
+## Config location
+
+- **User:** `~/.gemini/settings.json`
+- **Project:** `.gemini/settings.json`
+
+Gemini CLI uses `mcpServers` and expands `${VAR_NAME}` (or `$VAR_NAME`) in the `env` block on all platforms.
+
+## Let your agent install it
+
+Paste this into Gemini CLI:
+
+```text
+Install the Second Judge MCP server in my user Gemini CLI settings at `~/.gemini/settings.json`.
+
+Default to Jev Latest on OpenRouter: `mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and
+`OPENROUTER_API_KEY=${OPENROUTER_API_KEY}`.
+
+Merge into my existing `mcpServers` object without removing other servers. First check whether
+OPENROUTER_API_KEY is already available; if not, ask whether I want the default or another provider/model.
+For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my
+clipboard. Read the clipboard locally without echoing it, store it in my user environment, and clear the
+clipboard afterward. Never ask me to paste the key into chat or commit it. If I choose another
+provider/model, follow https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by step.
+
+Restart Gemini CLI, then verify the secondjudge_* tools load and run one smoke test with
+secondjudge_probability, showing model, model_status, provider, and usage.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to GEMINI.md or ~/.gemini/GEMINI.md, and copy the skills/secondjudge skill into the harness's skills directory if supported.
+```
+
+## Manual install
+
+Set `OPENROUTER_API_KEY` in the environment Gemini CLI launches from, then merge this into `~/.gemini/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "secondjudge": {
+      "command": "npx",
+      "args": ["-y", "secondjudge-mcp"],
+      "env": {
+        "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
+        "SECONDJUDGE_PROVIDER": "openrouter",
+        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+      }
+    }
+  }
+}
+```
+
+On Windows, `%OPENROUTER_API_KEY%` is also accepted in the env block, or use the literal key in the user-scoped settings file only. Try `npx.cmd` if `npx` cannot be resolved.
+
+## Verify
+
+Start a new Gemini CLI session and inspect the MCP server/tool list. Ask Gemini to call `secondjudge_probability`; confirm `provider: "openrouter"`, `model`, `model_status`, and usage.
+
+## Change later
+
+Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later), start a new Gemini CLI session, and rerun the smoke test.

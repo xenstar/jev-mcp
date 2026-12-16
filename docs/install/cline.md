@@ -1,0 +1,61 @@
+# Cline
+
+## Config location
+
+- **Cline CLI:** `~/.cline/data/settings/cline_mcp_settings.json`
+- **Cline IDE extension:** open **Cline → MCP Servers → Configure MCP Servers** to edit the extension’s active `cline_mcp_settings.json` (usually under VS Code’s `globalStorage/saoudrizwan.claude-dev/settings/`).
+
+Cline uses `mcpServers` and supports `${VAR_NAME}` environment references in `env` values.
+
+## Let your agent install it
+
+Paste this into Cline:
+
+```text
+Install the Second Judge MCP server in Cline's active MCP settings (`~/.cline/data/settings/cline_mcp_settings.json` for the CLI, or the file opened by MCP Servers > Configure MCP Servers in the IDE).
+
+Default to Jev Latest on OpenRouter: `mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and
+`OPENROUTER_API_KEY=${OPENROUTER_API_KEY}`.
+
+Merge into my existing `mcpServers` object without removing other servers. First check whether
+OPENROUTER_API_KEY is already available; if not, ask whether I want the default or another provider/model.
+For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my
+clipboard. Read the clipboard locally without echoing it, store it in my user environment, and clear the
+clipboard afterward. Never ask me to paste the key into chat or commit it. If I choose another
+provider/model, follow https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by step.
+
+Refresh/restart Cline, then verify the MCP server shows the secondjudge_* tools and run one smoke test
+with secondjudge_probability, showing model, model_status, provider, and usage.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to AGENTS.md, .clinerules/, or ~/.cline/rules/, and copy the skills/secondjudge skill into the harness's skills directory if supported.
+```
+
+## Manual install
+
+Set `OPENROUTER_API_KEY` in the environment Cline launches from, then merge this into the active `cline_mcp_settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "secondjudge": {
+      "command": "npx",
+      "args": ["-y", "secondjudge-mcp"],
+      "env": {
+        "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
+        "SECONDJUDGE_PROVIDER": "openrouter",
+        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+      }
+    }
+  }
+}
+```
+
+If environment references are not propagated, put the literal key in the user-scoped MCP settings file only. On Windows, try `npx.cmd` if `npx` cannot be resolved.
+
+## Verify
+
+Refresh the MCP server list or restart Cline. Confirm the server is enabled and ask Cline to call `secondjudge_probability`; check `provider: "openrouter"`, `model`, `model_status`, and usage.
+
+## Change later
+
+Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later), refresh/restart Cline’s MCP servers, and rerun the smoke test.

@@ -1,0 +1,61 @@
+# Generic MCP client
+
+Any MCP client can launch Second Judge as a local stdio server using `npx -y secondjudge-mcp`.
+
+## Let your agent install it
+
+Paste this into your agent:
+
+```text
+Install the Second Judge MCP server in this harness's MCP configuration.
+
+Default to Jev Latest on OpenRouter: server name `secondjudge`, command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and `OPENROUTER_API_KEY`.
+
+First check whether OPENROUTER_API_KEY is already available; if not, ask whether I want the default or
+another provider/model. For the default, ask me to copy an OpenRouter API key from
+https://openrouter.ai/settings/keys to my clipboard. Read the clipboard locally without echoing it, store
+it safely, and clear the clipboard afterward. Never ask me to paste the key into chat or commit it.
+If I choose another provider/model, follow
+https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by step.
+
+Reload the harness, verify the secondjudge_* tools load, and run one smoke test with
+secondjudge_probability, showing model, model_status, provider, and usage.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to AGENTS.md or the harness global rules file, and copy the skills/secondjudge skill into the harness's skills directory if supported.
+```
+
+## Standard config block
+
+Use the root key your client expects (`mcpServers` for most clients; `mcp` for OpenCode; `amp.mcpServers` for Amp):
+
+```json
+{
+  "mcpServers": {
+    "secondjudge": {
+      "command": "npx",
+      "args": ["-y", "secondjudge-mcp"],
+      "env": {
+        "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
+        "SECONDJUDGE_PROVIDER": "openrouter",
+        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+      }
+    }
+  }
+}
+```
+
+Replace `${OPENROUTER_API_KEY}` with the client’s own environment-reference syntax, or set `OPENROUTER_API_KEY` in the server environment explicitly (some clients filter inherited environment variables). Keep any literal key in a user-scoped file that cannot be committed.
+
+On Windows, if the client fails to spawn `npx`, use `npx.cmd` as the command (or run `npx` through `cmd /c`).
+
+## Shared HTTP alternative
+
+If your client supports Streamable HTTP and you want one shared process, run `npx -y secondjudge-mcp --http` with the default environment variables above, then register `http://127.0.0.1:8080/mcp` as a remote MCP server. For a non-loopback bind, set `HOST` and `SECONDJUDGE_MCP_AUTH_TOKEN`. See [docs/CONFIGURATION.md](../CONFIGURATION.md) and the [install overview](README.md#optional-shared-http-server).
+
+## Verify
+
+Reload the harness so it reads the new config, confirm the `secondjudge_*` tools are exposed, and ask the agent to call `secondjudge_probability`. The result should include `provider: "openrouter"`, `model`, `model_status`, and token usage.
+
+## Change later
+
+Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later), reload the MCP server, and rerun the smoke test.

@@ -6,20 +6,20 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 export const DEFAULT_BLOCK_THRESHOLD = 0.85;
 export const DEFAULT_TIMEOUT_MS = 15_000;
-// The jev_decide evidence bound is 12,000 characters; stay well under it so the
+// The secondjudge_decide evidence bound is 12,000 characters; stay well under it so the
 // policy and framing always fit and the judgment stays fast.
 export const MAX_TOOL_INPUT_CHARS = 4_000;
 export const MAX_POLICY_CHARS = 2_000;
 export const MAX_STDIN_BYTES = 32_768;
 export const MAX_EVIDENCE_CHARS = 6_000;
 
-// Only the Jev settings the server subprocess needs are forwarded; the policy
+// Only the judgment settings the server subprocess needs are forwarded; the policy
 // file's contents and every other hook environment variable are not.
 export const FORWARDED_ENV_KEYS = [
-  "JEV_PROVIDER", "JEV_MCP_MODEL",
+  "SECONDJUDGE_PROVIDER", "SECONDJUDGE_MCP_MODEL",
   "TYPESAFE_API_KEY", "TYPESAFE_BASE_URL",
   "OPENROUTER_API_KEY", "AI_GATEWAY_API_KEY",
-  "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "JEV_CLOUDFLARE_API_TOKEN",
+  "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "SECONDJUDGE_CLOUDFLARE_API_TOKEN",
 ];
 
 export const CANDIDATES = [
@@ -96,7 +96,7 @@ export function policyExcerpt(policy) {
 // invalid responses, and below-threshold probabilities all defer to the
 // harness's own permission flow by returning null.
 export function mapDecision(result, { blockThreshold = DEFAULT_BLOCK_THRESHOLD, askEnabled = false, policy = "" } = {}) {
-  if (!result || result.tool !== "jev_decide") return null;
+  if (!result || result.tool !== "secondjudge_decide") return null;
   const rec = result.recommendation;
   if (!rec || rec.selected === null || rec.status === "invalid_response") return null;
   const probabilities = rec.probabilities && typeof rec.probabilities === "object" ? rec.probabilities : {};
@@ -106,14 +106,14 @@ export function mapDecision(result, { blockThreshold = DEFAULT_BLOCK_THRESHOLD, 
     return {
       permissionDecision: "deny",
       permissionDecisionReason:
-        `Jev gate denied this tool call: block probability ${prob("block").toFixed(2)} at threshold ${blockThreshold}. ` +
+        `Judgment gate denied this tool call: block probability ${prob("block").toFixed(2)} at threshold ${blockThreshold}. ` +
         `Policy: ${excerpt}. Propose a different action that complies with the policy, or ask the user.`,
     };
   }
   if (askEnabled && rec.selected === "ask_user") {
     return {
       permissionDecision: "ask",
-      permissionDecisionReason: `Jev gate: the judgment escaped to ask_user, so it could not clear this call against the policy. Policy: ${excerpt}`,
+      permissionDecisionReason: `Judgment gate: the judgment escaped to ask_user, so it could not clear this call against the policy. Policy: ${excerpt}`,
     };
   }
   return null;
@@ -125,10 +125,10 @@ export function harnessOutput({ permissionDecision, permissionDecisionReason }) 
 
 // One judgment over an injected callTool so tests can stub the MCP round trip.
 export async function judge(callTool, payload, options) {
-  const response = await callTool({ name: "jev_decide", arguments: buildDecision(payload, options.policy) });
-  if (response.isError) throw new Error("jev_decide returned a tool error");
+  const response = await callTool({ name: "secondjudge_decide", arguments: buildDecision(payload, options.policy) });
+  if (response.isError) throw new Error("secondjudge_decide returned a tool error");
   const block = response.content?.find((item) => item.type === "text");
-  if (!block) throw new Error("jev_decide returned no text payload");
+  if (!block) throw new Error("secondjudge_decide returned no text payload");
   return mapDecision(JSON.parse(block.text), options);
 }
 
@@ -205,7 +205,7 @@ async function main() {
   try {
   const policy = options.policyFile ? await readFile(options.policyFile, "utf8") : options.policy;
   if (!policy.trim()) throw new Error("The policy is empty");
-  if (policy.length > MAX_POLICY_CHARS) throw new Error(`The policy is ${policy.length} characters; jev_decide priorities are capped at ${MAX_POLICY_CHARS}`);
+  if (policy.length > MAX_POLICY_CHARS) throw new Error(`The policy is ${policy.length} characters; secondjudge_decide priorities are capped at ${MAX_POLICY_CHARS}`);
 
   let raw = "";
   let bytes = 0;
@@ -228,9 +228,9 @@ async function main() {
     return;
   }
 
-  const provider = process.env.JEV_PROVIDER ?? "typesafe";
+  const provider = process.env.SECONDJUDGE_PROVIDER ?? "typesafe";
   if (provider === "typesafe" && !process.env.TYPESAFE_API_KEY) {
-    throw new Error("Set TYPESAFE_API_KEY (or configure JEV_PROVIDER), or use --dry-run to inspect the judgment inputs without Jev");
+    throw new Error("Set TYPESAFE_API_KEY (or configure SECONDJUDGE_PROVIDER), or use --dry-run to inspect the judgment inputs without a decision model");
   }
 
   const client = new Client({ name: "hook-gate-example", version: "1.0.0" });

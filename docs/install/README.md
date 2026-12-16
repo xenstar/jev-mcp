@@ -1,0 +1,149 @@
+<a id="install-second-judge"></a>
+<h1 align="center">Install Second Judge</h1>
+
+<p align="center"><strong>Boost your agent's judgment.</strong><br/>Your agent shouldn't grade its own homework.</p>
+
+<p align="center">
+  <a href="../../README.md">← Back to Second Judge</a> ·
+  <a href="https://github.com/xenstar/second-judge/blob/main/CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/xenstar/second-judge/issues/new/choose">Report Bug</a> ·
+  <a href="https://github.com/xenstar/second-judge/issues/new/choose">Request Feature</a>
+</p>
+
+<p align="center">
+  [![][npm-shield]][npm-link]
+  [![][license-shield]][license-link]
+  [![][node-shield]][node-link]
+</p>
+
+The default setup uses **Jev Latest on OpenRouter**:
+
+- MCP command: `npx -y secondjudge-mcp`
+- Provider: `openrouter`
+- Model: `jev-latest`
+- Credential: `OPENROUTER_API_KEY` — create one at https://openrouter.ai/settings/keys
+
+Second Judge also supports TypeSafe direct, Cloudflare Workers AI, Vercel AI Gateway, and OpenAI-format or Jev-compatible endpoints. The flow below lets the user keep the default or choose another route without editing config by hand.
+
+## Per-harness guides
+
+| Harness | Guide | Default config location |
+| --- | --- | --- |
+| Claude Code | [claude-code.md](claude-code.md) | `~/.claude.json` (user scope) or `.mcp.json` (project) |
+| OpenAI Codex | [codex.md](codex.md) | `~/.codex/config.toml` |
+| OpenCode | [opencode.md](opencode.md) | `~/.config/opencode/opencode.json` or project `opencode.json` |
+| Cursor | [cursor.md](cursor.md) | `~/.cursor/mcp.json` or `.cursor/mcp.json` |
+| Amp | [amp.md](amp.md) | `~/.config/amp/settings.json` or `.amp/settings.json` |
+| Cline | [cline.md](cline.md) | `~/.cline/data/settings/cline_mcp_settings.json` or IDE MCP settings |
+| Windsurf | [windsurf.md](windsurf.md) | current Devin/Windsurf `mcp_config.json` or legacy `~/.codeium/windsurf/mcp_config.json` |
+| Gemini CLI | [gemini-cli.md](gemini-cli.md) | `~/.gemini/settings.json` or `.gemini/settings.json` |
+| Generic MCP client | [generic.md](generic.md) | any standard MCP configuration file |
+
+## Onboarding flow (for agents and installers)
+
+Use this flow whether the user installs now or asks to reconfigure later.
+
+1. **Inspect first.** Find the harness and whether it has a user-scope or project-scope config. Check for an existing `secondjudge` server and reuse/update it instead of creating a duplicate. Check whether `OPENROUTER_API_KEY` is already available in the environment or existing config; never print or echo an existing key.
+2. **Ask for the route.** Ask: “Use Jev Latest on OpenRouter (default), or choose another provider/model?” If the user already named a provider or model, skip the question.
+3. **Collect the credential safely.**
+   - **Default OpenRouter:** ask the user to create or copy an OpenRouter API key at https://openrouter.ai/settings/keys, copy it to the clipboard, and say when it is copied.
+   - Read the clipboard locally inside the tool/process that writes the config. Do not ask the user to paste a key into chat, and do not print it, log it, or put it in shell history.
+   - Validate the value (`sk-or-` prefix for OpenRouter) before saving.
+   - Prefer storing the key once as a user environment variable and referencing it from the harness config when that harness supports environment references. Otherwise write it only to a user-scoped config with user-only file permissions; never write keys to a project file that can be committed.
+   - Clear the clipboard after saving when convenient.
+   - If clipboard reading is unavailable or denied, ask the user to set `OPENROUTER_API_KEY` themselves through their OS or harness secret UI, then tell you when it is set. Never fall back to asking for the key in chat.
+4. **Write the MCP entry.** Register server name `secondjudge`, command `npx`, args `["-y", "secondjudge-mcp"]`, and the environment below. Merge into the existing config; do not replace unrelated MCP servers. Validate JSON/TOML before finishing.
+5. **Restart or reload the harness.** New environment variables and MCP entries usually require a new session or full harness restart.
+6. **Verify with a live call.** Confirm the server exposes the 12 `secondjudge_*` tools, then ask the agent to call `secondjudge_probability` or `secondjudge_verify` once. Report the returned `model`, `model_status`, `provider`, and `usage`. If the tools are missing or auth fails, check the config scope/path, environment propagation, and that the user restarted the harness.
+
+### Default environment
+
+```text
+OPENROUTER_API_KEY=<your key>
+SECONDJUDGE_PROVIDER=openrouter
+SECONDJUDGE_MCP_MODEL=jev-latest
+```
+
+Setting `SECONDJUDGE_PROVIDER=openrouter` explicitly matters when other provider keys (for example `TYPESAFE_API_KEY`) are also present; otherwise auto-selection can choose another carrier.
+
+### Clipboard helpers
+
+| Platform | Local clipboard read |
+| --- | --- |
+| Windows PowerShell | `Get-Clipboard -Raw` |
+| macOS | `pbpaste` |
+| Linux (Wayland) | `wl-paste --no-newline` |
+| Linux (X11) | `xclip -selection clipboard -out` |
+
+Only use these inside a local script or command that immediately stores the value; do not echo the result.
+
+## Default agent rule (make Second Judge get called)
+
+Installing the MCP server alone does not make an agent use it often enough. Add this one-line rule to the harness's default agent instruction/memory file so the agent knows when to call Second Judge:
+
+> **Second Judge:** For any judgment task (not deterministic lookup), call the matching `secondjudge_*` tool before deciding: `secondjudge_screen` before trusting fetched or pasted content, `secondjudge_verify` for claims against evidence, `secondjudge_decide` for bounded options with evidence, and `secondjudge_review` / `secondjudge_gate` before calling a patch done; keep exact search/tests/files in `rg` and native tools, never send secrets, and say when a Second Judge check could not run.
+
+| Harness | Default agent instruction file |
+| --- | --- |
+| Claude Code | `~/.claude/CLAUDE.md` or project `CLAUDE.md` |
+| OpenAI Codex | `~/.codex/AGENTS.md` or project `AGENTS.md` |
+| OpenCode | `~/.config/opencode/AGENTS.md` or project `AGENTS.md` |
+| Cursor | `AGENTS.md` or `.cursor/rules/secondjudge.mdc` |
+| Amp | `AGENT.md` / `AGENTS.md` (workspace or user config) |
+| Cline | `AGENTS.md`, `.clinerules/`, or `~/.cline/rules/` |
+| Windsurf | `AGENTS.md`, `.windsurf/rules/*.md`, or `.devin/rules/*.md` |
+| Gemini CLI | project `GEMINI.md` or `~/.gemini/GEMINI.md` |
+| Generic MCP client | `AGENTS.md` or the harness's global rules file |
+
+Also copy the `skills/secondjudge` skill into the harness's skills directory (for example `~/.agents/skills/secondjudge` for Codex/OpenCode/generic agents). The skill carries the detailed tool conventions; the one-line rule is the reminder that makes agents actually call it.
+
+## Alternative providers and models
+
+If the user chooses something other than Jev Latest on OpenRouter, walk through the matching row step by step, ask for the missing values, then continue at step 4 above.
+
+| Choice | `SECONDJUDGE_PROVIDER` | Credentials / endpoint | `SECONDJUDGE_MCP_MODEL` |
+| --- | --- | --- | --- |
+| Jev Latest on OpenRouter (default) | `openrouter` | `OPENROUTER_API_KEY` | `jev-latest` (or pin e.g. `typesafe/jev-1.13`) |
+| Another OpenRouter Decisions model | `openrouter` | `OPENROUTER_API_KEY` | provider-qualified slug, e.g. `google/gemini-decision-2` |
+| TypeSafe direct | `typesafe` | `TYPESAFE_API_KEY` from https://console.typesafe.ai/settings/keys | `jev-latest` or a pinned `jev-*` alias |
+| Cloudflare Workers AI | `cloudflare` | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` (or `SECONDJUDGE_CLOUDFLARE_API_TOKEN`) | `clef-flash` or `clef` |
+| Vercel AI Gateway | `vercel` | `AI_GATEWAY_API_KEY` | leave the package default unless you have a documented Gateway model override; see [CONFIGURATION.md](../CONFIGURATION.md#vercel) |
+| OpenAI-format Decisions endpoint | `openai-decisions` | `SECONDJUDGE_API_BASE_URL` + `SECONDJUDGE_API_KEY` | required; use the provider’s model ID |
+| Jev-compatible System One endpoint | `compatible` | `SECONDJUDGE_API_BASE_URL` (full URL ending in `/v1/systemone`) + `SECONDJUDGE_API_KEY` | model ID supported by that endpoint |
+
+See [docs/CONFIGURATION.md](../CONFIGURATION.md) for full provider details, model statuses, and timeout/retry settings.
+
+## Changing provider, model, or key later
+
+Users can ask their agent to “change Second Judge to `<provider/model>`” at any time:
+
+1. Open the same harness config entry and update `SECONDJUDGE_PROVIDER`, `SECONDJUDGE_MCP_MODEL`, and the provider’s credential variables. Remove stale provider variables only if they are no longer used.
+2. If the new credential is a key, use the same clipboard flow and keep it out of chat, logs, and committed files.
+3. Restart the harness session (or restart the shared HTTP server if one is used). `SECONDJUDGE_MCP_MODEL` is resolved once at startup.
+4. Run the smoke test again and confirm the new `provider`, `model`, and `model_status` in the result. Thresholds are tuned to Jev defaults, so re-tune them when changing models.
+
+## Optional shared HTTP server
+
+For one shared process across multiple harnesses, start the server with the same environment variables:
+
+```bash
+# Set OPENROUTER_API_KEY, SECONDJUDGE_PROVIDER=openrouter, and
+# SECONDJUDGE_MCP_MODEL=jev-latest in the environment first.
+npx -y secondjudge-mcp --http
+```
+
+It serves MCP at `http://127.0.0.1:8080/mcp` with `PORT` defaulting to `8080` and exposes `/health`. To bind beyond localhost, set `HOST` explicitly and set `SECONDJUDGE_MCP_AUTH_TOKEN`; see [docs/CONFIGURATION.md](../CONFIGURATION.md) for transport details. Then configure the harness to use the remote URL instead of the stdio command.
+
+---
+
+<p align="center"><a href="#install-second-judge">[![][back-to-top]][back-to-top-link]</a></p>
+
+<!-- Reference-style links (kept grouped at bottom, Lobe README style) -->
+[back-to-top]: https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square
+[back-to-top-link]: #install-second-judge
+[license-link]: ../../LICENSE
+[license-shield]: https://img.shields.io/badge/license-MIT-black?style=flat-square
+[node-link]: https://nodejs.org
+[node-shield]: https://img.shields.io/badge/node-%3E%3D22-black?style=flat-square
+[npm-link]: https://www.npmjs.com/package/secondjudge-mcp
+[npm-shield]: https://img.shields.io/npm/v/secondjudge-mcp?label=npm&color=black&style=flat-square

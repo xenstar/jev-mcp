@@ -1,0 +1,61 @@
+# Amp
+
+## Config location
+
+- **User:** `~/.config/amp/settings.json`
+- **Workspace:** `.amp/settings.json`
+
+Amp stores local MCP servers under the top-level `amp.mcpServers` key and expands `${VAR_NAME}` environment references.
+
+## Let your agent install it
+
+Paste this into Amp:
+
+```text
+Install the Second Judge MCP server in my user Amp settings at `~/.config/amp/settings.json`.
+
+Default to Jev Latest on OpenRouter: `amp.mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and
+`OPENROUTER_API_KEY=${OPENROUTER_API_KEY}`.
+
+Merge into my existing settings without removing other keys. First check whether OPENROUTER_API_KEY is
+already available; if not, ask whether I want the default or another provider/model. For the default,
+ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my clipboard. Read the
+clipboard locally without echoing it, store it in my user environment, and clear the clipboard afterward.
+Never ask me to paste the key into chat or commit it. If I choose another provider/model, follow
+https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by step.
+
+Reload configuration or restart Amp, then verify the secondjudge_* tools load and run one smoke test
+with secondjudge_probability, showing model, model_status, provider, and usage.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to AGENT.md / AGENTS.md (workspace or user config), and copy the skills/secondjudge skill into the harness's skills directory if supported.
+```
+
+## Manual install
+
+Set `OPENROUTER_API_KEY` in the environment Amp launches from, then merge this into `~/.config/amp/settings.json`:
+
+```json
+{
+  "amp.mcpServers": {
+    "secondjudge": {
+      "command": "npx",
+      "args": ["-y", "secondjudge-mcp"],
+      "env": {
+        "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
+        "SECONDJUDGE_PROVIDER": "openrouter",
+        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+      }
+    }
+  }
+}
+```
+
+`amp mcp add secondjudge -- npx -y secondjudge-mcp` creates the basic entry, but you still need the environment variables above in the settings file or inherited environment.
+
+## Verify
+
+Reload configuration or restart Amp. Ask Amp to call `secondjudge_probability`; confirm `provider: "openrouter"`, `model`, `model_status`, and usage. If the tools are absent, check that `amp.mcpServers` is at the top level and that Amp was restarted after setting the environment variable.
+
+## Change later
+
+Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later), reload Amp’s configuration, and rerun the smoke test.

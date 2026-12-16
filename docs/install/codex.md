@@ -1,0 +1,64 @@
+# OpenAI Codex
+
+## Config location
+
+`~/.codex/config.toml` (user-wide). On Windows this is `C:\Users\<you>\.codex\config.toml`.
+
+Codex supports `env_vars` on stdio MCP servers to forward named variables from the Codex process environment without storing the secret in `config.toml`.
+
+## Let your agent install it
+
+Paste this into Codex:
+
+```text
+Install the Second Judge MCP server in ~/.codex/config.toml.
+
+Default to Jev Latest on OpenRouter: `[mcp_servers.secondjudge]` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter` and `SECONDJUDGE_MCP_MODEL=jev-latest`, plus `OPENROUTER_API_KEY`.
+
+First check whether OPENROUTER_API_KEY is already available in my process or user environment; if so, wire it
+with `env_vars = ["OPENROUTER_API_KEY"]` and never print it. Otherwise ask whether I want the default or another
+provider/model. For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys
+to my clipboard. Read the clipboard locally without echoing it, store it in my user environment, and add
+`env_vars = ["OPENROUTER_API_KEY"]` to the server entry. If you cannot persist a user environment variable,
+use the local user-only config env table and never write the key to a project file. Never ask me to paste the
+key into chat. If I choose another provider/model, follow the options in
+https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by step.
+
+Tell me to restart Codex so the new environment and MCP entry load, then verify the `secondjudge_*` tools and
+run one smoke test with `secondjudge_probability`, showing model, model_status, provider, and usage.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to ~/.codex/AGENTS.md (or project AGENTS.md), and copy the skills/secondjudge skill into the harness's skills directory if supported.
+```
+
+## Manual install
+
+Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.secondjudge]
+command = "npx"
+args = ["-y", "secondjudge-mcp"]
+env_vars = ["OPENROUTER_API_KEY"]
+
+[mcp_servers.secondjudge.env]
+SECONDJUDGE_PROVIDER = "openrouter"
+SECONDJUDGE_MCP_MODEL = "jev-latest"
+```
+
+Set `OPENROUTER_API_KEY` in your user environment before starting Codex. If you cannot set an environment variable, put `OPENROUTER_API_KEY = "sk-or-..."` in the `env` table of this user-only config instead (never commit it).
+
+The direct CLI equivalent for the entry is:
+
+```bash
+codex mcp add secondjudge --env SECONDJUDGE_PROVIDER=openrouter --env SECONDJUDGE_MCP_MODEL=jev-latest -- npx -y secondjudge-mcp
+```
+
+After using the CLI, add `env_vars = ["OPENROUTER_API_KEY"]` to the generated entry if Codex does not automatically inherit it.
+
+## Verify
+
+Fully restart Codex (new processes pick up new user environment variables). Confirm the server is listed with `codex mcp list` or your MCP status UI, then ask Codex to call `secondjudge_probability`; check `model`, `model_status`, `provider`, and usage.
+
+## Change later
+
+Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later). Update the `[mcp_servers.secondjudge.env]` table and `env_vars`/credentials, restart Codex, and rerun the smoke test.

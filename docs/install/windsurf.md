@@ -1,0 +1,64 @@
+# Windsurf
+
+## Config location
+
+Windsurf / Cascade configuration location changed with the Devin Desktop transition:
+
+- **Current Devin Desktop / Windsurf docs:** `~/.config/devin/mcp_config.json` (macOS/Linux) or `%APPDATA%\devin\mcp_config.json` (Windows).
+- **Legacy Windsurf / Cascade path:** `~/.codeium/windsurf/mcp_config.json` (still imported by some Windsurf-branded installs).
+- You can also open the active MCP config from **Settings → Tools → Windsurf Settings → Add Server / MCP config**.
+
+The schema is the same `mcpServers` block, and `${env:VAR_NAME}` interpolation is supported in `command`, `args`, and `env`.
+
+## Let your agent install it
+
+Paste this into Windsurf/Cascade:
+
+```text
+Install the Second Judge MCP server in Windsurf's active MCP config. Find the config Windsurf/Cascade actually reads; prefer `~/.config/devin/mcp_config.json` (or `%APPDATA%\devin\mcp_config.json` on Windows) when present, otherwise use `~/.codeium/windsurf/mcp_config.json` if that is my active layout.
+
+Default to Jev Latest on OpenRouter: `mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and
+`OPENROUTER_API_KEY=${env:OPENROUTER_API_KEY}`.
+
+Merge into my existing `mcpServers` object without removing other servers. First check whether
+OPENROUTER_API_KEY is already available; if not, ask whether I want the default or another provider/model.
+For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my
+clipboard. Read the clipboard locally without echoing it, store it in my user environment, and clear the
+clipboard afterward. Never ask me to paste the key into chat or commit it. If I choose another
+provider/model, follow https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by step.
+
+Refresh MCP servers or restart Windsurf, then verify the secondjudge_* tools load and run one smoke
+test with secondjudge_probability, showing model, model_status, provider, and usage.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to AGENTS.md, .windsurf/rules/*.md, or .devin/rules/*.md, and copy the skills/secondjudge skill into the harness's skills directory if supported.
+```
+
+## Manual install
+
+Set `OPENROUTER_API_KEY` in the environment Windsurf launches from, then merge this into the active `mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "secondjudge": {
+      "command": "npx",
+      "args": ["-y", "secondjudge-mcp"],
+      "env": {
+        "OPENROUTER_API_KEY": "${env:OPENROUTER_API_KEY}",
+        "SECONDJUDGE_PROVIDER": "openrouter",
+        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+      }
+    }
+  }
+}
+```
+
+If interpolation is unavailable, use the literal key in the user-scoped config only. On Windows, use `npx.cmd` if `npx` is not found.
+
+## Verify
+
+Refresh the MCP list from the Cascade/MCP panel or restart the app. Ask the agent to call `secondjudge_probability`; confirm `provider: "openrouter"`, `model`, `model_status`, and usage.
+
+## Change later
+
+Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later), reload the MCP config, and rerun the smoke test.

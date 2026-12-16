@@ -1,0 +1,62 @@
+# OpenCode
+
+## Config location
+
+- **Global:** `~/.config/opencode/opencode.json` (Windows: `C:\Users\<you>\.config\opencode\opencode.json`).
+- **Project:** `opencode.json` in the project root.
+
+OpenCode lives under the `mcp` key and expands environment references written as `{env:VAR_NAME}` inside JSON strings.
+
+## Let your agent install it
+
+Paste this into OpenCode:
+
+```text
+Install the Second Judge MCP server in my OpenCode config (global `~/.config/opencode/opencode.json` unless I ask for the project config).
+
+Default to Jev Latest on OpenRouter: `mcp.secondjudge` with `"type": "local"`, command `["npx", "-y", "secondjudge-mcp"]`,
+and environment `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and
+`OPENROUTER_API_KEY={env:OPENROUTER_API_KEY}`.
+
+Merge into my existing `mcp` object without removing other servers. First check whether OPENROUTER_API_KEY
+is already available; if not, ask whether I want the default or another provider/model. For the default,
+ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my clipboard. Read it
+locally without echoing it, store it in my user environment, and clear the clipboard afterward. Never ask
+me to paste the key into chat or commit it. If I choose another provider/model, follow
+https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by step.
+
+Tell me to reload OpenCode / open a new session, then verify the secondjudge_* tools load and run one
+smoke test with secondjudge_probability, showing model, model_status, provider, and usage.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to ~/.config/opencode/AGENTS.md (or project AGENTS.md), and copy the skills/secondjudge skill into the harness's skills directory if supported.
+```
+
+## Manual install
+
+Merge this into your `opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "secondjudge": {
+      "type": "local",
+      "command": ["npx", "-y", "secondjudge-mcp"],
+      "environment": {
+        "OPENROUTER_API_KEY": "{env:OPENROUTER_API_KEY}",
+        "SECONDJUDGE_PROVIDER": "openrouter",
+        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+      }
+    }
+  }
+}
+```
+
+Set `OPENROUTER_API_KEY` in the environment OpenCode launches from. If you prefer a literal key, put it only in your user-scoped config, never in a project file.
+
+## Verify
+
+Reload OpenCode or start a new session. The server should appear in MCP/tool discovery with the `secondjudge_` tools. Ask the agent to call `secondjudge_probability`; confirm `provider: "openrouter"`, `model`, `model_status`, and usage. If the tools are missing, check that the entry is under `mcp` (not nested under another server) and that you restarted OpenCode after setting the key.
+
+## Change later
+
+Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later). Update `mcp.secondjudge.environment` (or add a new key) and restart OpenCode or open a new session.
