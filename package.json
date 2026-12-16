@@ -1,16 +1,20 @@
 {
-  "name": "@jkudish/jev-mcp",
-  "version": "0.15.0",
-  "description": "MCP server exposing TypeSafe Jev as purpose-built judgment tools: verify claims, screen for injection, find, rerank, classify, decide, compare passages, extract fields, review patches, and gate completion claims, each with typed probabilities.",
+  "name": "secondjudge-mcp",
+  "version": "0.16.0",
+  "description": "MCP server exposing a configurable decision model as purpose-built judgment tools: verify claims, screen for injection, find, rerank, classify, decide, compare passages, extract fields, review patches, and gate completion claims, each with typed probabilities.",
   "type": "module",
   "license": "MIT",
   "author": "Joey Kudish",
+  "homepage": "https://github.com/xenstar/second-judge#readme",
+  "bugs": {
+    "url": "https://github.com/xenstar/second-judge/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jkudish/jev-mcp.git"
+    "url": "git+https://github.com/xenstar/second-judge.git"
   },
   "bin": {
-    "jev-mcp": "dist/index.js"
+    "secondjudge-mcp": "dist/index.js"
   },
   "exports": {
     ".": "./dist/server.js",
@@ -31,25 +35,28 @@
     "build": "tsc",
     "prepare": "npm run build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/unit.test.mjs test/mock.test.mjs test/provider.test.mjs test/typesafe-abort-regression.test.mjs test/http.test.mjs test/exa-example.test.mjs test/server.test.mjs test/hook-gate.test.mjs",
-    "test:e2e": "node --test test/e2e.test.mjs"
+    "eval:phase3": "node eval/run.mjs",
+    "test": "node --test test/unit.test.mjs test/models.test.mjs test/openai-decisions.test.mjs test/media.test.mjs test/mock.test.mjs test/provider.test.mjs test/typesafe-abort-regression.test.mjs test/http.test.mjs test/exa-example.test.mjs test/server.test.mjs test/hook-gate.test.mjs",
+    "test:e2e": "node --test test/e2e.test.mjs",
+    "bench": "node bench/run.mjs"
   },
   "keywords": [
     "mcp",
     "model-context-protocol",
-    "typesafe",
-    "jev",
-    "system-one",
+    "judgment",
+    "decisions",
+    "probabilities",
     "ai",
     "verification",
     "guardrails",
-    "semantic-search"
+    "semantic-search",
+    "rerank",
+    "classification"
   ],
   "dependencies": {
     "@jkudish/jev-agent-tools": "^0.2.1",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",
-    "@typesafe-ai/sdk": "^0.7.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
