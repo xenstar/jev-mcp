@@ -1,28 +1,39 @@
 <h1 align="center">Second Judge</h1>
 
-<p align="center"><strong>Boost your agent's judgment.</strong><br/>Your agent shouldn't grade its own homework.</p>
+<p align="center">
+  <strong>Boost your agent's judgment.</strong><br/>
+  Your agent shouldn't grade its own homework.
+</p>
+
+<br/>
 
 <p align="center">
   <a href="docs/install/README.md">Documents</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/xenstar/secondjudge-mcp/issues/new/choose">Report Bug</a> ·
-  <a href="https://github.com/xenstar/secondjudge-mcp/issues/new/choose">Request Feature</a>
+  <a href="https://github.com/xenstar/second-judge/issues/new/choose">Report Bug</a> ·
+  <a href="https://github.com/xenstar/second-judge/issues/new/choose">Request Feature</a>
 </p>
 
-<p align="center">
-  [![][npm-shield]][npm-link]
-  [![][ci-shield]][ci-link]
-  [![][license-shield]][license-link]
-  [![][node-shield]][node-link]
-  [![][stars-shield]][stars-link]
-  [![][forks-shield]][forks-link]
-  [![][issues-shield]][issues-link]
-  [![][contributors-shield]][contributors-link]
-</p>
+<br/>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/secondjudge-mcp"><img src="docs/assets/secondjudge-banner-1280x320.png" alt="Second Judge: Boost your agent's judgment. Your agent shouldn't grade its own homework." width="900" /></a>
+  <a href="https://www.npmjs.com/package/secondjudge-mcp"><img src="https://img.shields.io/npm/v/secondjudge-mcp?label=npm&amp;color=black&amp;style=flat-square" alt="npm version" /></a>&nbsp;
+  <a href="https://github.com/xenstar/second-judge/actions/workflows/ci.yml"><img src="https://github.com/xenstar/second-judge/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>&nbsp;
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="MIT license" /></a>&nbsp;
+  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%3E%3D22-black?style=flat-square" alt="Node.js 22+" /></a>&nbsp;
+  <a href="https://github.com/xenstar/second-judge/stargazers"><img src="https://img.shields.io/github/stars/xenstar/second-judge?style=flat-square&amp;color=black" alt="GitHub stars" /></a>&nbsp;
+  <a href="https://github.com/xenstar/second-judge/forks"><img src="https://img.shields.io/github/forks/xenstar/second-judge?style=flat-square&amp;color=black" alt="GitHub forks" /></a>&nbsp;
+  <a href="https://github.com/xenstar/second-judge/issues"><img src="https://img.shields.io/github/issues/xenstar/second-judge?style=flat-square&amp;color=black" alt="GitHub issues" /></a>&nbsp;
+  <a href="https://github.com/xenstar/second-judge/graphs/contributors"><img src="https://img.shields.io/github/contributors/xenstar/second-judge?style=flat-square&amp;color=black" alt="Contributors" /></a>
 </p>
+
+<br/>
+
+<p align="center">
+  <a href="https://github.com/xenstar/second-judge"><img src="docs/assets/secondjudge-banner-1280x320.png" alt="Second Judge: Boost your agent's judgment. Your agent shouldn't grade its own homework." width="900" /></a>
+</p>
+
+<br/>
 
 Second Judge is an independent judgment layer for coding agents: **12 typed MCP tools** that check claims against evidence, screen untrusted content before it enters context, and review the work before your agent says "done".
 
@@ -91,7 +102,7 @@ Paste this prompt into your coding agent. It registers Second Judge, stores your
 <summary><strong>Copy the install prompt for your agent</strong></summary>
 
 ```text
-Install the Second Judge MCP server for me. The package is `secondjudge-mcp` on npm and the server command is `npx -y secondjudge-mcp`; register it as an MCP server with my client using the steps for my harness at https://github.com/xenstar/secondjudge-mcp/tree/main/docs/install.
+Install the Second Judge MCP server for me. The package is `secondjudge-mcp` on npm and the server command is `npx -y secondjudge-mcp`; register it as an MCP server with my client using the steps for my harness at https://github.com/xenstar/second-judge/tree/main/docs/install.
 
 Default to Jev Latest on OpenRouter: `OPENROUTER_API_KEY`, `SECONDJUDGE_PROVIDER=openrouter`, and `SECONDJUDGE_MCP_MODEL=jev-latest`. First check whether OPENROUTER_API_KEY is already available and reuse it without printing it. Otherwise ask whether I want the default or another provider/model. For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my clipboard, then read the clipboard locally without echoing it, store it safely, and clear the clipboard. Never ask me to paste the key into chat or write it to a committed file. If I choose another provider/model, walk me through the options in docs/install/README.md step by step.
 
@@ -130,7 +141,7 @@ Your agent calls `secondjudge_verify` and gets back `contradicted` with a confid
 
 > **Status:** Early software. Running the rename from Jev MCP / Judgment MCP? See [docs/IDENTITY.md](docs/IDENTITY.md). The package is published as `secondjudge-mcp`.
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## 🔌 Install by harness
 
@@ -189,7 +200,7 @@ It listens on `PORT` (default `8080`), serves MCP at `/mcp` (default `http://127
 
 </details>
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## 🧰 The 12 tools
 
@@ -219,7 +230,7 @@ Every tool accepts optional multimodal `media` attachments (text, images, audio,
 
 Full schema, thresholds, and routing guidance: [docs/TOOLS.md](docs/TOOLS.md).
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## 🛡️ Example: when your agent says "done"
 
@@ -253,7 +264,7 @@ Second Judge returns an `escalate` action with the failing claim marked `contrad
 
 More patterns in [examples/](examples/): gate harness tool calls with hooks, or classify a feed with Exa search.
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## 📊 Performance and proof
 
@@ -262,7 +273,7 @@ More patterns in [examples/](examples/): gate harness tool calls with hooks, or 
 - **Node.js 22+**, stdio or stateless HTTP; `npm test` runs without an API key.
 - **MIT licensed**.
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## ⚙️ Configuration
 
@@ -294,7 +305,7 @@ Keys and model IDs keep their upstream names. Results report `model_status` as `
 
 </details>
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## ❓ FAQ
 
@@ -316,7 +327,7 @@ Yes. The server is MIT-licensed; you pay only your provider for usage. Bring you
 **Does it support images, PDFs, audio, and video?**
 Yes, as optional `media` attachments through OpenRouter or compatible endpoints when the model supports that modality. Providers without support return a clear error. Screen media before trusting it, and verify high-consequence facts against the original source.
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## 🔒 Security and limits
 
@@ -327,11 +338,11 @@ Yes, as optional `media` attachments through OpenRouter or compatible endpoints 
 
 Report vulnerabilities per [SECURITY.md](SECURITY.md).
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## 🤝 Contributing
 
-Contributions are welcome: bug reports, harness configs, docs fixes, or a recipe showing Second Judge catching a bad "done" claim. Check [Issues][issues-link] and [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome: bug reports, harness configs, docs fixes, or a recipe showing Second Judge catching a bad "done" claim. Check [Issues](https://github.com/xenstar/second-judge/issues) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 npm install
@@ -340,10 +351,12 @@ npm test            # unit tests, no API key needed
 npm run test:e2e    # live API tests; requires TYPESAFE_API_KEY
 ```
 
-[![][pr-welcome-shield]][pr-welcome-link]
-[![][contributors-shield]][contributors-link]
+<p align="center">
+  <a href="https://github.com/xenstar/second-judge/pulls"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square" alt="PRs welcome" /></a>&nbsp;
+  <a href="https://github.com/xenstar/second-judge/graphs/contributors"><img src="https://img.shields.io/github/contributors/xenstar/second-judge?style=flat-square&amp;color=black" alt="Contributors" /></a>
+</p>
 
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## 🔗 Links, credits and license
 
@@ -355,26 +368,4 @@ npm run test:e2e    # live API tests; requires TYPESAFE_API_KEY
 
 ---
 
-<p align="center"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></p>
-
-<!-- Reference-style links (kept grouped at bottom, Lobe README style) -->
-[back-to-top]: https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square
-[back-to-top-link]: #second-judge
-[ci-shield]: https://github.com/xenstar/secondjudge-mcp/actions/workflows/ci.yml/badge.svg
-[ci-link]: https://github.com/xenstar/secondjudge-mcp/actions/workflows/ci.yml
-[contributors-link]: https://github.com/xenstar/secondjudge-mcp/graphs/contributors
-[contributors-shield]: https://img.shields.io/github/contributors/xenstar/secondjudge-mcp?style=flat-square&color=black
-[forks-link]: https://github.com/xenstar/secondjudge-mcp/forks
-[forks-shield]: https://img.shields.io/github/forks/xenstar/secondjudge-mcp?style=flat-square&color=black
-[issues-link]: https://github.com/xenstar/secondjudge-mcp/issues
-[issues-shield]: https://img.shields.io/github/issues/xenstar/secondjudge-mcp?style=flat-square&color=black
-[license-link]: ./LICENSE
-[license-shield]: https://img.shields.io/badge/license-MIT-black?style=flat-square
-[node-link]: https://nodejs.org
-[node-shield]: https://img.shields.io/badge/node-%3E%3D22-black?style=flat-square
-[npm-link]: https://www.npmjs.com/package/secondjudge-mcp
-[npm-shield]: https://img.shields.io/npm/v/secondjudge-mcp?label=npm&color=black&style=flat-square
-[pr-welcome-link]: https://github.com/xenstar/secondjudge-mcp/pulls
-[pr-welcome-shield]: https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square
-[stars-link]: https://github.com/xenstar/secondjudge-mcp/stargazers
-[stars-shield]: https://img.shields.io/github/stars/xenstar/secondjudge-mcp?style=flat-square&color=black
+<p align="center"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></p>
