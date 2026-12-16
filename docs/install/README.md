@@ -32,7 +32,7 @@ Second Judge also supports TypeSafe direct, Cloudflare Workers AI, Vercel AI Gat
 | Claude Code | [claude-code.md](claude-code.md) | `~/.claude.json` (user scope) or `.mcp.json` (project) |
 | OpenAI Codex | [codex.md](codex.md) | `~/.codex/config.toml` |
 | OpenCode | [opencode.md](opencode.md) | `~/.config/opencode/opencode.json` or project `opencode.json` |
-| Cursor | [cursor.md](cursor.md) | `~/.cursor/mcp.json` or `.cursor/mcp.json` |
+| Grok Build (formerly Cursor) | [cursor.md](cursor.md) | `~/.cursor/mcp.json` or `.cursor/mcp.json` |
 | Amp | [amp.md](amp.md) | `~/.config/amp/settings.json` or `.amp/settings.json` |
 | Cline | [cline.md](cline.md) | `~/.cline/data/settings/cline_mcp_settings.json` or IDE MCP settings |
 | Windsurf | [windsurf.md](windsurf.md) | current Devin/Windsurf `mcp_config.json` or legacy `~/.codeium/windsurf/mcp_config.json` |
@@ -55,6 +55,7 @@ Use this flow whether the user installs now or asks to reconfigure later.
 4. **Write the MCP entry.** Register server name `secondjudge`, command `npx`, args `["-y", "secondjudge-mcp"]`, and the environment below. Merge into the existing config; do not replace unrelated MCP servers. Validate JSON/TOML before finishing.
 5. **Restart or reload the harness.** New environment variables and MCP entries usually require a new session or full harness restart.
 6. **Verify with a live call.** Confirm the server exposes the 12 `secondjudge_*` tools, then ask the agent to call `secondjudge_probability` or `secondjudge_verify` once. Report the returned `model`, `model_status`, `provider`, and `usage`. If the tools are missing or auth fails, check the config scope/path, environment propagation, and that the user restarted the harness.
+7. **Install the calling rule and skill.** Append the one-line rule from [Default agent rule](#default-agent-rule-make-second-judge-get-called) to the harness's existing default agent instruction file without overwriting existing instructions. Copy the whole `skills/secondjudge` folder (`SKILL.md` and `reference/tools.md`) into the harness's skills directory when supported (for example `~/.agents/skills/secondjudge`). Confirm the agent has the `ask sj` shortcut available; if the harness has no writable instruction file or skills directory, report that and show the user the exact rule and skill path to add manually.
 
 ### Default environment
 
@@ -81,7 +82,7 @@ Only use these inside a local script or command that immediately stores the valu
 
 Installing the MCP server alone does not make an agent use it often enough. Add this one-line rule to the harness's default agent instruction/memory file so the agent knows when to call Second Judge:
 
-> **Second Judge:** For any judgment task (not deterministic lookup), call the matching `secondjudge_*` tool before deciding: `secondjudge_screen` before trusting fetched or pasted content, `secondjudge_verify` for claims against evidence, `secondjudge_decide` for bounded options with evidence, and `secondjudge_review` / `secondjudge_gate` before calling a patch done; keep exact search/tests/files in `rg` and native tools, never send secrets, and say when a Second Judge check could not run.
+> **Second Judge:** For any judgment task (not deterministic lookup), call the matching `secondjudge_*` tool before deciding: `secondjudge_screen` before trusting fetched or pasted content, `secondjudge_verify` for claims against evidence, `secondjudge_decide` for bounded options with evidence, and `secondjudge_review` / `secondjudge_gate` before calling a patch done; when the user writes `ask sj` or `ask Second Judge`, automatically pick the matching `secondjudge_*` tool and run it; keep exact search/tests/files in `rg` and native tools, never send secrets, and say when a Second Judge check could not run.
 
 | Harness | Default agent instruction file |
 | --- | --- |
@@ -95,7 +96,7 @@ Installing the MCP server alone does not make an agent use it often enough. Add 
 | Gemini CLI | project `GEMINI.md` or `~/.gemini/GEMINI.md` |
 | Generic MCP client | `AGENTS.md` or the harness's global rules file |
 
-Also copy the `skills/secondjudge` skill into the harness's skills directory (for example `~/.agents/skills/secondjudge` for Codex/OpenCode/generic agents). The skill carries the detailed tool conventions; the one-line rule is the reminder that makes agents actually call it.
+Also copy the whole `skills/secondjudge` folder (including `SKILL.md` and `reference/tools.md`) into the harness's skills directory (for example `~/.agents/skills/secondjudge` for Codex/OpenCode/generic agents). The skill carries the detailed tool conventions and the `ask sj` routing map; the one-line rule is the reminder that makes agents actually call it.
 
 ## Alternative providers and models
 

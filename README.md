@@ -75,7 +75,7 @@ Second Judge gives your agent a second opinion from a separate decision model bu
 
 Before your agent says "done", Second Judge checks each claim against the evidence you supply, screens untrusted pages and files before they enter context, and reviews the diff for correctness, spec match, test gaps, and blast radius. You get a verdict with a probability distribution and confidence score. Low-confidence or malformed answers fail closed as `review` or `escalate` instead of passing quietly.
 
-It runs in roughly **150–500 ms** for a **fraction of a cent** per check, using decision models purpose-built for calibrated, typed answers rather than general chat. Your code still owns the policy: thresholds, retries, blocks, and enforcement stay in your harness.
+It typically runs in roughly **400–600 ms** on live OpenRouter calls, with about **5 ms** of local server overhead, for a **fraction of a cent** per check, using decision models purpose-built for calibrated, typed answers rather than general chat. Your code still owns the policy: thresholds, retries, blocks, and enforcement stay in your harness.
 
 The payoff: when your agent says "done", you can trust the evidence behind it and ship work you would sign your name to.
 
@@ -83,11 +83,11 @@ The payoff: when your agent says "done", you can trust the evidence behind it an
 
 - [x] 🧑‍⚖️ **12 typed judgment tools**: verification, screening, review, gating, search by meaning, classification, extraction, audit, comparison, decisions, and probability in one MCP server.
 - [x] 🎯 **Calibrated, fail-closed answers**: probability distributions, verdicts, confidence scores, and `auto` / `review` / `escalate` labels. Low-confidence or malformed answers never pass silently.
-- [x] ⚡ **Fast and cheap**: ~150–500 ms per judgment for a fraction of a cent ([benchmarks](docs/BENCHMARKS.md)), so you can check claims a frontier model is too slow or too expensive to re-check.
+- [x] ⚡ **Fast and cheap**: ~5 ms of local server overhead, with live OpenRouter calls typically 400–600 ms, for a fraction of a cent per check ([benchmarks](docs/BENCHMARKS.md)); cheap enough to re-check claims a frontier model is too slow or too expensive to verify.
 - [x] 🖼️ **Multimodal inputs**: attach text, images, audio, video, and PDFs (up to 16 media items per call) through OpenRouter or a compatible endpoint when your model supports that modality.
 - [x] 🔑 **Your key, your model**: use TypeSafe direct, any provider-qualified OpenRouter Decisions model, Cloudflare Workers AI, Vercel AI Gateway, OpenAI-format Decisions endpoints, or a Jev/System One-compatible endpoint. Each result reports `model_status` as `verified`, `available`, or `unverified`.
 - [x] 🧰 **Any MCP harness**: Claude Code, Codex, Grok Build (formerly Cursor), OpenCode, Gemini CLI, Cline, Windsurf, Amp, and any standard MCP client.
-- [x] 📦 **Skill included**: the agent-assisted install copies `skills/secondjudge/SKILL.md` into your skills directory when supported, so your agent knows when to call each tool.
+- [x] 📦 **Skill included**: the agent-assisted install copies the `skills/secondjudge/` folder (`SKILL.md` and `reference/tools.md`) into your skills directory when supported, so your agent knows when and how to call each tool and can route `ask sj` requests automatically.
 - [x] 🆓 **Free and open source**: MIT licensed, no paid tier or license keys. You pay only your decision-model provider.
 
 ## ⚡ Quick start
@@ -108,7 +108,7 @@ Default to Jev Latest on OpenRouter: `OPENROUTER_API_KEY`, `SECONDJUDGE_PROVIDER
 
 After installing, tell me to restart/reload my harness, verify the `secondjudge_*` tools load, run one smoke test with `secondjudge_probability`, and show me model, model_status, provider, and usage.
 
-Also add the one-line Second Judge rule from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), and copy skills/secondjudge into my skills directory if supported.
+Also append (without overwriting existing notes) the one-line Second Judge rule from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my existing default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), and copy the whole skills/secondjudge folder into my skills directory if supported.
 ```
 
 </details>
@@ -163,9 +163,9 @@ You do not need to remember any of the 12 tool names. Start a request with **`as
 
 </details>
 
-`ask sj` is a routing shortcut, not a thirteenth tool: it maps your request to one of the twelve `secondjudge_*` tools, keeping the same typed output and fail-closed behavior. If a required input is missing, your agent asks one concise question instead of guessing. It requires the bundled skill (installed automatically by the agent install prompt, or copy `skills/secondjudge` manually).
+`ask sj` is a routing shortcut, not a thirteenth tool: it maps your request to one of the twelve `secondjudge_*` tools, keeping the same typed output and fail-closed behavior. If a required input is missing, your agent asks one concise question instead of guessing. The bundled skill (installed automatically by the agent install prompt, or copy `skills/secondjudge` manually) teaches the routing, and the server also advertises it in its initialize instructions.
 
-> **Status:** Early software. Running the rename from Jev MCP / Judgment MCP? See [docs/IDENTITY.md](docs/IDENTITY.md). The package is published as `secondjudge-mcp`.
+> **Status:** Early software. Product identity and naming: [docs/IDENTITY.md](docs/IDENTITY.md). The npm package is `secondjudge-mcp`.
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
@@ -189,7 +189,7 @@ Each guide includes a tailored agent prompt, manual config, verification, and pr
 
 The install prompt copies `skills/secondjudge` into your skills directory when supported. The skill ships in the npm package and repo, so skip this step when using the agent install.
 
-For manual setups, copy [`skills/secondjudge/SKILL.md`](skills/secondjudge/SKILL.md) into `.claude/skills`, `.opencode/skills`, `.agents/skills` (Codex and generic agents), or your harness's skills directory. In Amp, the skill's frontmatter bundles the MCP server.
+For manual setups, copy the [`skills/secondjudge/`](skills/secondjudge/) folder (including `SKILL.md` and `reference/tools.md`) into `.claude/skills`, `.opencode/skills`, `.agents/skills` (Codex and generic agents), or your harness's skills directory. In Amp, the skill's frontmatter bundles the MCP server.
 
 <details>
 <summary><strong>Show the default stdio config and shared HTTP server setup</strong></summary>
