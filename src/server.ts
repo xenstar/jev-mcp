@@ -1494,7 +1494,7 @@ tools.registerTool(
 
 // ─────────────────────────────────────────────────────────────────────────────
 // secondjudge_review / secondjudge_gate
-// Question design adapted from burnigtm/jev-mcp (MIT) via PR #2 by rimusz.
+// Question design adapted from the upstream MIT project via PR #2 by rimusz.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Anti-injection framing: the state is evidence to evaluate, never

@@ -452,7 +452,7 @@ Score a proposed diff against the request before the task is called done. The mo
 - One request must fit the combined budget: `request` + `tests` + all file diffs together stay under 200,000 characters.
 - Truncation is per-file: only the file whose own diff (or the shared request/tests context) was truncated is demoted to `review`; an intact file is never demoted for a truncated sibling.
 
-<sub>Question design follows TypeSafe's [How to build with System One](https://docs.typesafe.ai/concepts/how-to-build-with-system-one) guidance. Adapted from [burnigtm/jev-mcp](https://github.com/burnigtm/jev-mcp) (MIT), via [PR #2](https://github.com/jkudish/jev-mcp/pull/2) by rimusz.</sub>
+<sub>Question design follows TypeSafe's [How to build with System One](https://docs.typesafe.ai/concepts/how-to-build-with-system-one) guidance. Adapted from [upstream MIT project](https://github.com/burnigtm/jev-mcp) (MIT), via [PR #2](https://github.com/jkudish/jev-mcp/pull/2) by rimusz.</sub>
 
 ### secondjudge_gate
 
@@ -507,7 +507,7 @@ The completion gate: the same patch review as `secondjudge_review`, plus your co
 - Truncation is per-file: only a file with its own truncated diff is demoted; claim actions stay fail-closed on any truncation.
 - Use `secondjudge_verify` for claims without a patch review, and `secondjudge_review` for a patch without claims.
 
-<sub>Adapted from [burnigtm/jev-mcp](https://github.com/burnigtm/jev-mcp) (MIT), via [PR #2](https://github.com/jkudish/jev-mcp/pull/2) by rimusz.</sub>
+<sub>Adapted from [upstream MIT project](https://github.com/burnigtm/jev-mcp) (MIT), via [PR #2](https://github.com/jkudish/jev-mcp/pull/2) by rimusz.</sub>
 
 ## When to call which tool
 

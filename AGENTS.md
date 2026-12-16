@@ -11,7 +11,7 @@ For any judgment task (not deterministic lookup), call the matching `secondjudge
 - Keep existing task IDs durable (`JM-*` is the inherited prefix; do not rename completed task files).
 
 ## One task, one branch, one worktree
-- Create a worktree outside the repo root: `git worktree add ../JevMCP-task-<ID> -b task-<ID>`.
+- Create a worktree outside the repo root: `git worktree add ../SecondJudge-task-<ID> -b task-<ID>`.
 - Work only inside the task worktree; install dependencies per worktree and use distinct dev-server ports.
 - Commit on the task branch, then merge sequentially into `main` with `git merge --no-ff task-<ID>`; run checks and remove the worktree only after verification.
 - Parallel work: 2–3 tasks max, split by subsystem/file ownership.

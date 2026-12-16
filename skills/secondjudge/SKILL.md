@@ -63,7 +63,7 @@ Twelve judgment tools backed by your configured decision model. They return type
 - [`reference/tools.md`](reference/tools.md) — per-tool arguments, output shapes, verdict enums, defaults, limits, failure modes, and the classification-catalog checklist. Read a tool's block before first use.
 - The package README — server setup, provider configuration, and how to copy this skill into your client.
 
-## Migrating from `judgment_*` / `jev_*`
+## Configuration
 
-- Old `judgment_*` names map directly to `secondjudge_*` (`judgment_verify` → `secondjudge_verify`, and so on). The original `jev_verify`, `jev_screen`, `jev_noul`, `jev_find`, `jev_rerank`, `jev_classify`, `jev_decide`, `jev_compare`, `jev_extract`, `jev_audit`, `jev_review`, and `jev_gate` calls map to `secondjudge_verify`, `secondjudge_screen`, `secondjudge_probability`, `secondjudge_find`, `secondjudge_rerank`, `secondjudge_classify`, `secondjudge_decide`, `secondjudge_compare`, `secondjudge_extract`, `secondjudge_audit`, `secondjudge_review`, and `secondjudge_gate`. Only the new names are registered.
-- Rename `JUDGMENT_*` (or original `JEV_*`) environment variables to `SECONDJUDGE_*` (for example `JUDGMENT_PROVIDER` / `JEV_PROVIDER` → `SECONDJUDGE_PROVIDER`, `JUDGMENT_MCP_MODEL` / `JEV_MCP_MODEL` → `SECONDJUDGE_MCP_MODEL`); see the package README or `docs/IDENTITY.md` in the source repository for the full mapping.
+- Tools are registered under `secondjudge_*` and product settings use `SECONDJUDGE_*`. Earlier prefixes are not registered as aliases.
+- Provider-owned model slugs and API keys remain unchanged.

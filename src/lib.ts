@@ -255,7 +255,7 @@ export function rerankByScore<T extends object>(candidates: T[], scores: number[
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Patch review and completion gate (secondjudge_review / secondjudge_gate)
-// Question design adapted from burnigtm/jev-mcp (MIT) via PR #2 by rimusz;
+// Question design adapted from the upstream MIT project via PR #2 by rimusz;
 // thresholds are parameters and arithmetic stays here.
 // ─────────────────────────────────────────────────────────────────────────────
 

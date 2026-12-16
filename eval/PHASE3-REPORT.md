@@ -72,11 +72,11 @@ Brier counts are "better / equal / worse for the candidate vs Jev". Per-item win
 
 | Tool | Jev 1.14 | Clef 2 | Drex v2.0 | Liquid d1.3 Ultra | Mean ms (Jev / Clef / Drex / Liquid) |
 |---|---|---|---|---|---|
-| `jev_noul` | 12/12 | 12/12 | 12/12 | 12/12 | 2,898 / 2,965 / 3,016 / 2,891 (cold start) |
-| `jev_verify` | 12/12 | 12/12 | 12/12 | 12/12 | 464 / 686 / 636 / 639 |
-| `jev_classify` | 18/18 | 18/18 | 18/18 | 18/18 | 496 / 538 / 647 / 523 |
-| `jev_decide` | 3/3 | 3/3 | 3/3 | 3/3 | 463 / 565 / 723 / 517 |
-| `jev_extract` | 6/6 | 6/6 | 6/6 | 6/6 | 540 / 645 / 692 / 564 |
+| `secondjudge_probability` | 12/12 | 12/12 | 12/12 | 12/12 | 2,898 / 2,965 / 3,016 / 2,891 (cold start) |
+| `secondjudge_verify` | 12/12 | 12/12 | 12/12 | 12/12 | 464 / 686 / 636 / 639 |
+| `secondjudge_classify` | 18/18 | 18/18 | 18/18 | 18/18 | 496 / 538 / 647 / 523 |
+| `secondjudge_decide` | 3/3 | 3/3 | 3/3 | 3/3 | 463 / 565 / 723 / 517 |
+| `secondjudge_extract` | 6/6 | 6/6 | 6/6 | 6/6 | 540 / 645 / 692 / 564 |
 | **Total** | **51/51** | **51/51** | **51/51** | **51/51** | mean 972 / 1,080 / 1,143 / 1,027; median 500 / 596 / 666 / 550 |
 
 - All four models: **0 tool errors, 0 invalid responses** across all 15 tool runs each.
@@ -90,7 +90,7 @@ Brier counts are "better / equal / worse for the candidate vs Jev". Per-item win
 - **Clef 2 is a mixed specialist:** perfect noul/choice accuracy and the best choice Brier, but worse score calibration than Jev and 5.2× Jev's cost, about 30% slower median direct latency. Keep it `available`; use only if predicate/classification accuracy is worth the cost.
 - **Jev 1.14** remains tied for best choice accuracy and has better score calibration than Clef 2/Drex, but it is no longer the best overall option.
 
-To use Liquid d1.3 Ultra now: set `JEV_MCP_MODEL=liquid/d1.3-ultra` (with `JEV_PROVIDER=openrouter` and `OPENROUTER_API_KEY`). The default model is still Jev pending an explicit decision.
+To use Liquid d1.3 Ultra: set `SECONDJUDGE_MCP_MODEL=liquid/d1.3-ultra` (with `SECONDJUDGE_PROVIDER=openrouter` and `OPENROUTER_API_KEY`).
 
 ## Caveats
 
