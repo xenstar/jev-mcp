@@ -5,32 +5,26 @@
   Your agent shouldn't grade its own homework.
 </p>
 
-<br/>
+<p align="center">
+  <a href="https://github.com/xenstar/second-judge"><img src="docs/assets/secondjudge-banner-1280x320.png" alt="Second Judge: Boost your agent's judgment. Your agent shouldn't grade its own homework." width="900" /></a>
+</p>
 
 <p align="center">
   <a href="docs/install/README.md">Documents</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://github.com/xenstar/second-judge/issues/new/choose">Report Bug</a> ·
-  <a href="https://github.com/xenstar/second-judge/issues/new/choose">Request Feature</a>
+  <a href="https://github.com/xenstar/second-judge/issues/new/choose">Request Feature</a> ·
+  <a href="https://t.me/secondjudge">Community</a> ·
+  <a href="https://ko-fi.com/hishadman">Support</a>
 </p>
 
-<br/>
-
 <p align="center">
-  <a href="https://www.npmjs.com/package/secondjudge-mcp"><img src="https://img.shields.io/npm/v/secondjudge-mcp?label=npm&amp;color=black&amp;style=flat-square" alt="npm version" /></a>&nbsp;
+  <a href="https://www.npmjs.com/package/secondjudge-mcp"><img src="https://img.shields.io/npm/v/secondjudge-mcp?label=npm&amp;color=4059FF&amp;labelColor=171717&amp;style=flat-square" alt="npm version" /></a>&nbsp;
   <a href="https://github.com/xenstar/second-judge/actions/workflows/ci.yml"><img src="https://github.com/xenstar/second-judge/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>&nbsp;
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="MIT license" /></a>&nbsp;
-  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%3E%3D22-black?style=flat-square" alt="Node.js 22+" /></a>&nbsp;
-  <a href="https://github.com/xenstar/second-judge/stargazers"><img src="https://img.shields.io/github/stars/xenstar/second-judge?style=flat-square&amp;color=black" alt="GitHub stars" /></a>&nbsp;
-  <a href="https://github.com/xenstar/second-judge/forks"><img src="https://img.shields.io/github/forks/xenstar/second-judge?style=flat-square&amp;color=black" alt="GitHub forks" /></a>&nbsp;
-  <a href="https://github.com/xenstar/second-judge/issues"><img src="https://img.shields.io/github/issues/xenstar/second-judge?style=flat-square&amp;color=black" alt="GitHub issues" /></a>&nbsp;
-  <a href="https://github.com/xenstar/second-judge/graphs/contributors"><img src="https://img.shields.io/github/contributors/xenstar/second-judge?style=flat-square&amp;color=black" alt="Contributors" /></a>
-</p>
-
-<br/>
-
-<p align="center">
-  <a href="https://github.com/xenstar/second-judge"><img src="docs/assets/secondjudge-banner-1280x320.png" alt="Second Judge: Boost your agent's judgment. Your agent shouldn't grade its own homework." width="900" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFD447?style=flat-square&amp;labelColor=171717" alt="MIT license" /></a>&nbsp;
+  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%3E%3D22-C7FF4A?style=flat-square&amp;labelColor=171717" alt="Node.js 22+" /></a>&nbsp;
+  <a href="https://t.me/secondjudge"><img src="https://img.shields.io/badge/Telegram-community-26A5E4?logo=telegram&amp;logoColor=white&amp;style=flat-square" alt="Telegram community" /></a>&nbsp;
+  <a href="https://ko-fi.com/hishadman"><img src="https://img.shields.io/badge/Ko--fi-support-ff5f5f?logo=kofi&amp;style=flat-square" alt="Ko-fi support" /></a>
 </p>
 
 <br/>
@@ -52,6 +46,7 @@ Works with **Claude Code · Codex · Grok Build (formerly Cursor) · OpenCode ·
 - ⚙️ [Configuration](#-configuration)
 - ❓ [FAQ](#-faq)
 - 🔒 [Security and limits](#-security-and-limits)
+- 💬 [Community and support](#-community-and-support)
 - 🤝 [Contributing](#-contributing)
 - 🔗 [Links, credits and license](#-links-credits-and-license)
 
@@ -366,6 +361,17 @@ Report vulnerabilities per [SECURITY.md](SECURITY.md).
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
+## 💬 Community and support
+
+Second Judge is free and open source under the MIT license — there is no paid tier. Join the [Telegram community][telegram-link] to share harness configs, hooks, and catches, or leave an optional tip on [Ko-fi][kofi-link] to support maintenance, docs, benchmarks, and provider testing.
+
+- 💬 [Telegram community][telegram-link] — ask questions, share configs, and show what Second Judge caught.
+- ☕ [Ko-fi support][kofi-link] — optional tip jar; the server stays free for everyone, with no exclusive perks.
+
+For bugs and feature requests, please use [GitHub Issues](https://github.com/xenstar/second-judge/issues) and [SUPPORT.md](SUPPORT.md).
+
+<div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
+
 ## 🤝 Contributing
 
 Contributions are welcome: bug reports, harness configs, docs fixes, or a recipe showing Second Judge catching a bad "done" claim. Check [Issues](https://github.com/xenstar/second-judge/issues) and [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -395,3 +401,9 @@ npm run test:e2e    # live API tests; requires TYPESAFE_API_KEY
 ---
 
 <p align="center"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></p>
+
+<!-- Reference-style community links -->
+[telegram-shield]: https://img.shields.io/badge/Telegram-community-26A5E4?logo=telegram&logoColor=white&style=flat-square
+[telegram-link]: https://t.me/secondjudge
+[kofi-shield]: https://img.shields.io/badge/Ko--fi-support-ff5f5f?logo=kofi&style=flat-square
+[kofi-link]: https://ko-fi.com/hishadman

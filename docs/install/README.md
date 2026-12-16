@@ -135,6 +135,8 @@ npx -y secondjudge-mcp --http
 
 It serves MCP at `http://127.0.0.1:8080/mcp` with `PORT` defaulting to `8080` and exposes `/health`. To bind beyond localhost, set `HOST` explicitly and set `SECONDJUDGE_MCP_AUTH_TOKEN`; see [docs/CONFIGURATION.md](../CONFIGURATION.md) for transport details. Then configure the harness to use the remote URL instead of the stdio command.
 
+**Community and support:** join the [Second Judge Telegram group](https://t.me/secondjudge) or see [SUPPORT.md](../../SUPPORT.md) for optional Ko-fi support. Second Judge is free MIT with no paid tier.
+
 ---
 
 <p align="center"><a href="#install-second-judge">[![][back-to-top]][back-to-top-link]</a></p>
