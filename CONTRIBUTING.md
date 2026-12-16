@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for considering a contribution. This is a small server with a narrow scope: twelve MCP tools over TypeSafe's Jev, with question design kept in the server so every caller gets well-formed judgments.
+Thanks for considering a contribution. This is a small server with a narrow scope: twelve MCP tools over a configurable decision model (TypeSafe's Jev by default), with question design kept in the server so every caller gets well-formed judgments.
 
 ## Development
 
@@ -10,7 +10,7 @@ npm run build
 npm run typecheck
 ```
 
-Node.js 22 or newer. TypeScript, ESM; runtime dependencies include the MCP SDK, TypeSafe SDK, Jev agent tools, and zod.
+Node.js 22 or newer. TypeScript, ESM; runtime dependencies include the MCP SDK, TypeSafe SDK, the upstream Jev agent-tools wire package, and zod.
 
 ## Tests
 
@@ -19,7 +19,7 @@ npm test            # unit tests, offline
 npm run test:e2e    # live API tests, requires TYPESAFE_API_KEY
 ```
 
-Unit tests cover the pure helpers in `src/lib.ts` and run everywhere, including CI. End-to-end tests spawn the built server over stdio and call the tools against the live TypeSafe API. They run in CI only when a `TYPESAFE_API_KEY` secret is configured, and locally only when the variable is set.
+Unit tests cover the pure helpers in `src/lib.ts` and the mocked provider paths, and run everywhere, including CI. End-to-end tests spawn the built server over stdio and call the tools against the live TypeSafe API. They run in CI only when a `TYPESAFE_API_KEY` secret is configured, and locally only when the variable is set.
 
 Both suites must pass before a pull request can merge. If you add behavior, add the test that would have caught its absence.
 
