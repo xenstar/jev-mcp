@@ -30,9 +30,9 @@
 
 <br/>
 
-Second Judge is an independent judgment layer for coding agents: **12 typed MCP tools** that check claims against evidence, screen untrusted content before it enters context, and review the work before your agent says "done".
+Boost your AI agent's judgment so it makes better decisions and delivers work you can trust. Bring your own decision model (Jev, Gemini, Perplexity…), feed it text, images, PDFs and more, and get fast, low-cost checks.
 
-Works with **Claude Code · Codex · Grok Build (formerly Cursor) · OpenCode · Gemini CLI · Cline · Windsurf · Amp · any MCP client**.
+Works with **Claude Code · Codex · Grok Build (formerly Cursor) · OpenCode · Gemini CLI · Cline · any MCP client**.
 
 ## Table of contents
 
