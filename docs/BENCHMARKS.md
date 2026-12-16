@@ -1,0 +1,117 @@
+# Performance baseline — 2026-12-16 (T21)
+
+Measured build: commit `b3ec18b` (Second Judge after T18-T20 rename and neutral docs).
+Environment: Windows 11 x64, Node `v24.23.0`, local loopback mock for local suites; OpenRouter Decisions API for live calls.
+Raw JSON: [`bench/results/2026-12-16-baseline.json`](../bench/results/2026-12-16-baseline.json). Harness: [`bench/run.mjs`](../bench/run.mjs).
+
+The T21 benchmark adds no runtime optimization, so the tool behavior and the Phase 3 quality battery are unchanged from the pre-benchmark build. Re-run `npm run eval:phase3` after T22/T23 runtime changes before adopting them.
+
+## Startup
+
+Five fresh processes per transport. "Cold" is the first run; the median is warm-OS-cache.
+
+| Transport | Metric | Cold / first run | Warm median |
+| --- | --- | ---: | ---: |
+| stdio | spawn + MCP handshake | 183.2 ms | 181.4 ms |
+| stdio | `tools/list` | 10.7 ms | 9.6 ms |
+| stdio | process start to tools listed | 193.9 ms | 190.4 ms |
+| HTTP | server boot to reported URL/health | 205.7 ms | 189.8 ms |
+| HTTP | MCP connect | 60.9 ms | 39.5 ms |
+| HTTP | `tools/list` | 34.3 ms | 24.7 ms |
+| HTTP | boot + connect + tools listed | 300.9 ms | 255.8 ms |
+
+Server RSS immediately after stdio startup: **75.8 MB**.
+
+## Local tool latency
+
+60 sequential calls per tool over warm stdio against a zero-delay loopback compatible endpoint (all times in ms):
+
+| Tool | p50 | p90 | p99 | mean |
+| --- | ---: | ---: | ---: | ---: |
+| `secondjudge_probability` | 5.50 | 6.24 | 6.89 | 5.55 |
+| `secondjudge_verify` | 5.54 | 6.22 | 7.56 | 5.63 |
+| `secondjudge_screen` | 5.56 | 6.99 | 8.03 | 5.80 |
+| `secondjudge_classify` | 5.09 | 5.76 | 7.10 | 5.17 |
+| `secondjudge_extract` | 25.82 | 30.08 | 42.21 | 27.02 |
+| `secondjudge_decide` | 5.99 | 6.87 | 7.87 | 6.03 |
+| `secondjudge_review` | 5.39 | 7.03 | 8.73 | 5.72 |
+| `secondjudge_gate` | 5.84 | 7.39 | 8.85 | 6.08 |
+
+### Where local time goes
+
+For `secondjudge_verify` over stdio with the loopback mock:
+
+| Component | p50 |
+| --- | ---: |
+| Full tool call | 5.54 ms |
+| Direct provider HTTP round trip (no MCP) | 0.44 ms |
+| Server overhead attributed to MCP/validation/translation | **5.10 ms** |
+| Same call with a synthetic 50 ms provider delay | 62.41 ms (delta +56.87 ms) |
+
+- **Provider/network time dominates live calls.** Live OpenRouter calls are 400-600 ms; the local non-provider overhead is about 5 ms (roughly 1-2%).
+- **`secondjudge_extract` is the outlier locally**: ~20 ms slower than every other tool, consistent with spawning the regex worker for a call. It is a clear T22 candidate for worker reuse/lazy loading.
+- **HTTP costs about 8.2 ms more p50 than stdio** for the same tool: stdio 5.65 ms vs HTTP 13.71 ms (mock provider delay 0).
+
+## Transport overhead and throughput
+
+Throughput uses a synthetic 30 ms provider delay, 32 calls per measurement:
+
+| Transport | c=1 | c=4 | c=8 | c=16 |
+| --- | ---: | ---: | ---: | ---: |
+| HTTP (calls/s) | 20.3 | 68.6 | 126.2 | 194.6 |
+| stdio (calls/s) | 21.7 | — | — | 331.6 |
+
+HTTP concurrency scales 9.6x from c=1 to c=16; stdio reaches 331.6 calls/s at c=16. The server's default max concurrency is 16.
+
+RSS after transport load: stdio **93.4 MB**, HTTP **111.1 MB**; RSS after the longer tool-latency loop ranged **75.4 → 118.7 MB** without a forced GC. These are baseline numbers for the T22 footprint audit.
+
+## Live provider latency, tokens, and cost
+
+Warm stdio server, `SECONDJUDGE_PROVIDER=openrouter`, 8 measured calls per model (5 `secondjudge_probability`, 3 `secondjudge_classify`) after one warmup call:
+
+| Requested model | Resolved model | Status | p50 | p90 | Mean input tokens/call | Output tokens | Est. cost (8 calls) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `google/gemini-decision-2` | `google/gemini-decision-2-20261215` | `verified` | 513.2 ms | 595.2 ms | 187.3 | 0 | $0.000150 (~$0.0188/1k calls) |
+| `liquid/d1.3-ultra` | `liquid/d1.3-ultra-20261130` | `verified` | 415.8 ms | 443.8 ms | 194.3 | 0 | $0.000065 (~$0.0081/1k calls) |
+
+Cost is estimated from the prompt-token rates derived from OpenRouter `usage.cost` in `eval/results/phase3-latest.json` ($0 completion cost there); this run's small sample is directional, not a pricing guarantee. RSS after live calls: ~90.9 MB (Gemini) / ~90.6 MB (Liquid).
+
+## Addendum — post-optimization (T23, 2026-12-16)
+
+After adopting the reusable regex worker in `src/lib.ts`, the local benchmark was re-run with the same harness (local suites, 60 samples/tool) and saved to [`bench/results/2026-12-16-post-regex-worker.json`](../bench/results/2026-12-16-post-regex-worker.json):
+
+| Metric | T21 baseline | Post-worker |
+| --- | ---: | ---: |
+| `secondjudge_extract` local p50 / p90 / p99 | 25.82 / 30.08 / 42.21 ms | **4.94 / 5.61 / 6.20 ms** |
+| Other seven tools local p50 range | 5.09-5.99 ms | 4.52-5.36 ms |
+| stdio startup cold / warm median | 193.9 / 190.4 ms | 180.5 / 176.4 ms |
+| HTTP boot + connect + list median | 255.8 ms | 243.7 ms |
+| HTTP / stdio transport p50 | 13.71 / 5.65 ms | 14.56 / 5.89 ms |
+| HTTP throughput c16 (30 ms provider) | 194.6 calls/s | 207.7 calls/s |
+
+`secondjudge_extract` now sits with the other local tools (~5 ms); the ~20 ms local outlier is gone. Live provider latency (hundreds of ms) still dominates end-to-end calls.
+
+Quality regression check: Phase 3 battery re-run on this build (`npm run eval:phase3`) produced the same direct metrics as the 2026-12-16 baseline report for every available model: Jev 1.14, Clef 2, Liquid d1.3 Ultra and Gemini Decision Latest all 240/240 valid; MCP strict results Jev 48/51 (baseline), Clef/Liquid/Gemini 51/51; Drex v2.0 remained blocked at 404 as before.
+
+## Takeaways for T22
+
+1. Provider latency is ~98% of an end-to-end live call; local optimization cannot move live latency much beyond a few milliseconds per call.
+2. `secondjudge_extract`'s ~20 ms regex-worker overhead is the largest local optimization target.
+3. HTTP adds ~8 ms p50 per call but scales cleanly with concurrency; stdio is faster for single-call throughput.
+4. The server footprint baseline is ~76 MB idle RSS; after-load spikes to ~119 MB warrant a lazy-loading / dependency audit in T22.
+
+## Addendum — runtime efficiency and distribution (JM-30, 2026-12-16)
+
+Raw JSON: [`bench/results/2026-12-16-jm30-baseline.json`](../bench/results/2026-12-16-jm30-baseline.json) and [`bench/results/2026-12-16-jm30-post.json`](../bench/results/2026-12-16-jm30-post.json). Analysis: [`docs/RUNTIME-EFFICIENCY.md`](RUNTIME-EFFICIENCY.md).
+
+After moving to local question constructors (removing `@typesafe-ai/sdk` from production), lazy-loading provider transports, enabling Node's compile cache, and adding explicit `stdio`/`http` CLI modes:
+
+| Metric | JM-30 baseline | JM-30 post |
+| --- | ---: | ---: |
+| stdio cold / warm median total | 201.9 / 184.3 ms | 186.0 / 178.8 ms |
+| HTTP boot / total median | 183.8 / 255.5 ms | 169.0 / 250.4 ms |
+| stdio / HTTP startup RSS | 82.1 / 92.8 MB | 83.1 / 93.3 MB |
+| local tool p50 range | 4.45–5.48 ms | 4.83–5.90 ms (noise) |
+| HTTP throughput c=16 | 236 calls/s | 230 calls/s (noise) |
+
+A minimal Rust stdio probe measured 11.3 ms handshake + `tools/list` at 4.3 MB RSS versus Node's 182.5 ms / 83.4 MB, but Node's local tool overhead is only ~5 ms against 400–600 ms provider calls. Rust was evaluated and rejected for now; Bun 1.4.5 still connected slower than Node (338.9 ms vs 161.6 ms).
