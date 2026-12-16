@@ -88,7 +88,7 @@ Installing the MCP server alone does not make an agent use it often enough. Add 
 | Claude Code | `~/.claude/CLAUDE.md` or project `CLAUDE.md` |
 | OpenAI Codex | `~/.codex/AGENTS.md` or project `AGENTS.md` |
 | OpenCode | `~/.config/opencode/AGENTS.md` or project `AGENTS.md` |
-| Cursor | `AGENTS.md` or `.cursor/rules/secondjudge.mdc` |
+| Grok Build (formerly Cursor) | `AGENTS.md` or `.cursor/rules/secondjudge.mdc` |
 | Amp | `AGENT.md` / `AGENTS.md` (workspace or user config) |
 | Cline | `AGENTS.md`, `.clinerules/`, or `~/.cline/rules/` |
 | Windsurf | `AGENTS.md`, `.windsurf/rules/*.md`, or `.devin/rules/*.md` |

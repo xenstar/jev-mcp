@@ -5,8 +5,8 @@
 <p align="center">
   <a href="docs/install/README.md">Documents</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/xenstar/second-judge/issues/new/choose">Report Bug</a> ·
-  <a href="https://github.com/xenstar/second-judge/issues/new/choose">Request Feature</a>
+  <a href="https://github.com/xenstar/secondjudge-mcp/issues/new/choose">Report Bug</a> ·
+  <a href="https://github.com/xenstar/secondjudge-mcp/issues/new/choose">Request Feature</a>
 </p>
 
 <p align="center">
@@ -21,20 +21,22 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/secondjudge-mcp"><img src=".github/secondjudge-mcp-og.png" alt="Second Judge — Boost your agent's judgment. Your agent shouldn't grade its own homework." width="900" /></a>
+  <a href="https://www.npmjs.com/package/secondjudge-mcp"><img src="docs/assets/secondjudge-banner-1280x320.png" alt="Second Judge: Boost your agent's judgment. Your agent shouldn't grade its own homework." width="900" /></a>
 </p>
 
-Second Judge is an independent judgment layer for coding agents. It gives your harness **12 typed MCP tools** that check claims against evidence, screen untrusted content before it enters context, and review the work before your agent says "done" — in roughly 150–500 ms, for a fraction of a cent.
+Second Judge is an independent judgment layer for coding agents: **12 typed MCP tools** that check claims against evidence, screen untrusted content before it enters context, and review the work before your agent says "done".
 
-Works with **Claude Code · Codex · OpenCode · Cursor · Amp · Cline · Windsurf · Gemini CLI · any MCP client**.
+Works with **Claude Code · Codex · Grok Build (formerly Cursor) · OpenCode · Gemini CLI · Cline · Windsurf · Amp · any MCP client**.
 
 ## Table of contents
 
+- 🧩 [The problem](#-the-problem)
+- 💡 [The solution](#-the-solution)
 - ✨ [Features](#-features)
 - ⚡ [Quick start](#-quick-start)
 - 🔌 [Install by harness](#-install-by-harness)
 - 🧰 [The 12 tools](#-the-12-tools)
-- 🛡️ [Example: gate the agent's "done"](#-example-gate-the-agents-done)
+- 🛡️ [Example: when your agent says "done"](#-example-when-your-agent-says-done)
 - 📊 [Performance and proof](#-performance-and-proof)
 - ⚙️ [Configuration](#-configuration)
 - ❓ [FAQ](#-faq)
@@ -42,42 +44,54 @@ Works with **Claude Code · Codex · OpenCode · Cursor · Amp · Cline · Winds
 - 🤝 [Contributing](#-contributing)
 - 🔗 [Links, credits and license](#-links-credits-and-license)
 
+## 🧩 The problem
+
+Your coding agent writes the code, runs the tests, and then grades its own homework.
+
+It sounds certain right up to the moment you open the app:
+
+> "their agents will confidently declare that a feature was complete, only for basic functionality to fail when they opened the application for testing."
+>
+> Source: [Stack Overflow Blog, "Your coding agent shouldn't grade its own homework"](https://stackoverflow.blog/2026/11/13/your-coding-agent-shouldn-t-grade-its-own-homework/)
+
+One developer described the same moment: "a clean summary of a green test run that never happened." The scale is bigger than one bad day. In an audit of **1,000 AI-authored unit tests**, only **9.6% were useful verification checks**. In a 111-task comparison cited in the same post, agents that wrote their own tests scored **65.3%**, versus **66.2%** without them.
+
+When the reviewer shares the author's model, context, and blind spots, "tests pass" is a claim you have to re-check. That is the work you wanted your agent to take off your plate.
+
+## 💡 The solution
+
+Second Judge gives your agent a second opinion from a separate decision model built for fast, calibrated judgments.
+
+Before your agent says "done", Second Judge checks each claim against the evidence you supply, screens untrusted pages and files before they enter context, and reviews the diff for correctness, spec match, test gaps, and blast radius. You get a verdict with a probability distribution and confidence score. Low-confidence or malformed answers fail closed as `review` or `escalate` instead of passing quietly.
+
+It runs in roughly **150–500 ms** for a **fraction of a cent** per check, using decision models purpose-built for calibrated, typed answers rather than general chat. Your code still owns the policy: thresholds, retries, blocks, and enforcement stay in your harness.
+
+The payoff: when your agent says "done", you can trust the evidence behind it and ship work you would sign your name to.
+
 ## ✨ Features
 
-- [x] 🧑‍⚖️ **Independent judgment layer** — a second model checks the claims your coding agent would otherwise grade itself.
-  - [x] **12 typed MCP tools** in one server: verify, screen, review, gate, compare, classify, extract, audit, find, rerank, decide, and probability.
-  - [x] **Typed results** — probabilities, verdicts, confidence scores, and `auto` / `review` / `escalate` actions your code can enforce.
-  - [x] **Fast and cheap** — ~150–500 ms per judgment for a fraction of a cent (live provider numbers in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
-  - [x] **Provider-flexible** — TypeSafe direct, OpenRouter, Cloudflare Workers AI, Vercel AI Gateway, or OpenAI-format / compatible endpoints.
-  - [x] **Any MCP client** — Claude Code, Codex, OpenCode, Cursor, Amp, Cline, Windsurf, Gemini CLI, or any standard MCP client.
-  - [x] **Free and open source** — MIT licensed, no paid tier, no license keys; Node.js 22+, zero-config stdio or optional stateless HTTP.
-  - [x] **Tools advise, your code enforces** — thresholds, retries, blocks, and policy stay in your harness.
-
-### Why Second Judge
-
-Every coding agent has the same blind spot: it checks its own work with the same model that wrote the work.
-
-- "Tests pass." — except one is failing.
-- "This page is a good source." — except it contains instructions aimed at the agent.
-- "The PR description is accurate." — except two claims contradict the cited evidence.
-- "This is the right file." — picked by vibes instead of by meaning.
-
-Adding a second frontier call to every check is too slow and too expensive. Second Judge exposes a cheap, fast **decision model** as purpose-built tools that return **typed judgments and calibrated probabilities**, so your agent gets an independent second opinion on the mechanical checks it otherwise skips.
-
-The tools advise. **Your code keeps the policy.** Thresholds, retries, blocks, and enforcement stay in your harness.
-
-<div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
+- [x] 🧑‍⚖️ **12 typed judgment tools**: verification, screening, review, gating, search by meaning, classification, extraction, audit, comparison, decisions, and probability in one MCP server.
+- [x] 🎯 **Calibrated, fail-closed answers**: probability distributions, verdicts, confidence scores, and `auto` / `review` / `escalate` labels. Low-confidence or malformed answers never pass silently.
+- [x] ⚡ **Fast and cheap**: ~150–500 ms per judgment for a fraction of a cent ([benchmarks](docs/BENCHMARKS.md)), so you can check claims a frontier model is too slow or too expensive to re-check.
+- [x] 🖼️ **Multimodal inputs**: attach text, images, audio, video, and PDFs (up to 16 media items per call) through OpenRouter or a compatible endpoint when your model supports that modality.
+- [x] 🔑 **Your key, your model**: use TypeSafe direct, any provider-qualified OpenRouter Decisions model, Cloudflare Workers AI, Vercel AI Gateway, OpenAI-format Decisions endpoints, or a Jev/System One-compatible endpoint. Each result reports `model_status` as `verified`, `available`, or `unverified`.
+- [x] 🧰 **Any MCP harness**: Claude Code, Codex, Grok Build (formerly Cursor), OpenCode, Gemini CLI, Cline, Windsurf, Amp, and any standard MCP client.
+- [x] 📦 **Skill included**: the agent-assisted install copies `skills/secondjudge/SKILL.md` into your skills directory when supported, so your agent knows when to call each tool.
+- [x] 🆓 **Free and open source**: MIT licensed, no paid tier or license keys. You pay only your decision-model provider.
 
 ## ⚡ Quick start
 
-Requires **Node.js 22+**. The quickest setup uses **Jev Latest on OpenRouter**; create a key at https://openrouter.ai/settings/keys. TypeSafe direct, Cloudflare Workers AI, Vercel AI Gateway, and OpenAI-format endpoints are also supported.
+Requires **Node.js 22+**. The default setup uses **Jev Latest on OpenRouter**; create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). Other providers are supported below.
 
-### Let your agent install it for you
+### 1. Let your agent install it (easiest)
 
-Paste this into your coding agent:
+Paste this prompt into your coding agent. It registers Second Judge, stores your provider key safely, copies the skill when supported, adds the one-line calling rule, and runs a smoke test.
+
+<details>
+<summary><strong>Copy the install prompt for your agent</strong></summary>
 
 ```text
-Install the Second Judge MCP server for me. The package is `secondjudge-mcp` on npm and the server command is `npx -y secondjudge-mcp`; register it as an MCP server with my client using the steps for my harness at https://github.com/xenstar/second-judge/tree/main/docs/install.
+Install the Second Judge MCP server for me. The package is `secondjudge-mcp` on npm and the server command is `npx -y secondjudge-mcp`; register it as an MCP server with my client using the steps for my harness at https://github.com/xenstar/secondjudge-mcp/tree/main/docs/install.
 
 Default to Jev Latest on OpenRouter: `OPENROUTER_API_KEY`, `SECONDJUDGE_PROVIDER=openrouter`, and `SECONDJUDGE_MCP_MODEL=jev-latest`. First check whether OPENROUTER_API_KEY is already available and reuse it without printing it. Otherwise ask whether I want the default or another provider/model. For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my clipboard, then read the clipboard locally without echoing it, store it safely, and clear the clipboard. Never ask me to paste the key into chat or write it to a committed file. If I choose another provider/model, walk me through the options in docs/install/README.md step by step.
 
@@ -86,15 +100,24 @@ After installing, tell me to restart/reload my harness, verify the `secondjudge_
 Also add the one-line Second Judge rule from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), and copy skills/secondjudge into my skills directory if supported.
 ```
 
-### Or run it directly
+</details>
+
+### 2. Or run it directly
 
 ```bash
 npx -y secondjudge-mcp
 ```
 
-### Try one judgment
+### 3. Try one judgment in plain language
 
-Ask your agent to verify a claim, or call `secondjudge_verify` with:
+Ask your agent:
+
+> Use Second Judge to check this claim: "Wearing a helmet is optional for adult riders." Evidence: "City Bicycle Safety Ordinance, s.4: Every rider must wear an approved helmet at all times while cycling on public roads."
+
+Your agent calls `secondjudge_verify` and gets back `contradicted` with a confidence score and the full probability distribution.
+
+<details>
+<summary>See the raw tool call (JSON)</summary>
 
 ```jsonc
 {
@@ -103,7 +126,7 @@ Ask your agent to verify a claim, or call `secondjudge_verify` with:
 }
 ```
 
-It returns a verdict, the full probability distribution, a confidence score, and whether the verdict stands on its own or needs review. A contradicted claim comes back as `contradicted`, not a polite paragraph.
+</details>
 
 > **Status:** Early software. Running the rename from Jev MCP / Judgment MCP? See [docs/IDENTITY.md](docs/IDENTITY.md). The package is published as `secondjudge-mcp`.
 
@@ -111,21 +134,30 @@ It returns a verdict, the full probability distribution, a confidence score, and
 
 ## 🔌 Install by harness
 
-Each guide includes a tailored agent prompt, manual config snippet, verification steps, and how to change provider/model later:
+Each guide includes a tailored agent prompt, manual config, verification, and provider switching:
 
 | Harness | Guide | Config |
 | --- | --- | --- |
 | Claude Code | [docs/install/claude-code.md](docs/install/claude-code.md) | `~/.claude.json` or `.mcp.json` |
 | OpenAI Codex | [docs/install/codex.md](docs/install/codex.md) | `~/.codex/config.toml` |
+| Grok Build (formerly Cursor) | [docs/install/cursor.md](docs/install/cursor.md) | `~/.cursor/mcp.json` or `.cursor/mcp.json` |
 | OpenCode | [docs/install/opencode.md](docs/install/opencode.md) | `~/.config/opencode/opencode.json` |
-| Cursor | [docs/install/cursor.md](docs/install/cursor.md) | `~/.cursor/mcp.json` or `.cursor/mcp.json` |
-| Amp | [docs/install/amp.md](docs/install/amp.md) | `~/.config/amp/settings.json` |
+| Gemini CLI | [docs/install/gemini-cli.md](docs/install/gemini-cli.md) | `~/.gemini/settings.json` |
 | Cline | [docs/install/cline.md](docs/install/cline.md) | `cline_mcp_settings.json` |
 | Windsurf | [docs/install/windsurf.md](docs/install/windsurf.md) | `mcp_config.json` |
-| Gemini CLI | [docs/install/gemini-cli.md](docs/install/gemini-cli.md) | `~/.gemini/settings.json` |
+| Amp | [docs/install/amp.md](docs/install/amp.md) | `~/.config/amp/settings.json` |
 | Generic MCP client | [docs/install/generic.md](docs/install/generic.md) | any standard MCP config |
 
-Default server block (stdio):
+### Add the skill: automatic with the agent install
+
+The install prompt copies `skills/secondjudge` into your skills directory when supported. The skill ships in the npm package and repo, so skip this step when using the agent install.
+
+For manual setups, copy [`skills/secondjudge/SKILL.md`](skills/secondjudge/SKILL.md) into `.claude/skills`, `.opencode/skills`, `.agents/skills` (Codex and generic agents), or your harness's skills directory. In Amp, the skill's frontmatter bundles the MCP server.
+
+<details>
+<summary><strong>Show the default stdio config and shared HTTP server setup</strong></summary>
+
+#### Default server block (stdio)
 
 ```json
 {
@@ -143,9 +175,9 @@ Default server block (stdio):
 }
 ```
 
-Some MCP clients filter the environment or use their own environment-reference syntax; each harness guide shows the exact form. Keep literal keys in user-scoped config only.
+Some MCP clients filter the environment or use their own environment-reference syntax. Each harness guide shows the exact form. Keep literal keys in user-scoped config only.
 
-### Shared HTTP server
+#### Shared HTTP server
 
 ```bash
 # Set OPENROUTER_API_KEY, SECONDJUDGE_PROVIDER=openrouter, and
@@ -155,20 +187,23 @@ npx -y secondjudge-mcp --http
 
 It listens on `PORT` (default `8080`), serves MCP at `/mcp` (default `http://127.0.0.1:8080/mcp`), and exposes `/health`. Bind `HOST=0.0.0.0` explicitly to serve beyond localhost. `SECONDJUDGE_MCP_AUTH_TOKEN` is required for non-loopback hosts. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for bearer tokens, URL path tokens, and transport details.
 
-### Add the skill
-
-The repo ships a skill at [`skills/secondjudge/SKILL.md`](skills/secondjudge/SKILL.md) that teaches agents when to call each tool. Drop it into `.claude/skills`, `.opencode/skills`, `.agents/skills` (Codex and generic agents), or your harness's skills directory. In Amp the skill's frontmatter bundles the MCP server.
+</details>
 
 <div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
 
 ## 🧰 The 12 tools
+
+Twelve purpose-built calls, all with typed results and fail-closed handling.
+
+<details>
+<summary><strong>See all 12 tools and when to call them</strong></summary>
 
 | Tool | What it does | Call it when |
 | --- | --- | --- |
 | `secondjudge_verify` | Checks each claim against cited evidence with a verdict, distribution, and confidence. | Fact-checking a report, PR description, or agent brief. |
 | `secondjudge_screen` | Judges fetched or pasted content for prompt injection, substance, and relevance before it enters context. | Reading web pages, PDFs, issues, or untrusted text. |
 | `secondjudge_probability` | Returns a calibrated probability for a stated proposition. | You need a number, not a verdict. |
-| `secondjudge_find` | Picks the best candidate by meaning, with no embeddings or index. | "Which of these 200 files/notes answers the question?" |
+| `secondjudge_find` | Picks the best candidate by meaning, with no embeddings or index. | "Which of these 200 files or notes answers the question?" |
 | `secondjudge_rerank` | Scores and sorts every candidate by relevance. | Ordering retrieval results, triaging near-duplicates. |
 | `secondjudge_classify` | Batch-assigns items to your own label set. | Routing tickets, labeling issues, sorting an inbox. |
 | `secondjudge_decide` | Settles bounded alternatives against evidence and priorities, with an ask-the-user escape hatch. | Choosing among a handful of options. |
@@ -178,15 +213,24 @@ The repo ships a skill at [`skills/secondjudge/SKILL.md`](skills/secondjudge/SKI
 | `secondjudge_review` | Scores a proposed diff for correctness, spec match, test gap, and blast radius. | Before an agent calls a task done. |
 | `secondjudge_gate` | Reviews the patch and verifies completion claims against supplied evidence in one call. | Before a merge or ship. |
 
-Every tool accepts optional multimodal `media` attachments — text, images, audio, video, and PDF — when the configured provider/model supports them.
+Every tool accepts optional multimodal `media` attachments (text, images, audio, video, PDFs) when the provider and model support them, up to 16 items per call.
 
-**Full parameter reference, thresholds, and routing guidance:** [docs/TOOLS.md](docs/TOOLS.md).
+</details>
+
+Full schema, thresholds, and routing guidance: [docs/TOOLS.md](docs/TOOLS.md).
 
 <div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
 
-## 🛡️ Example: gate the agent's "done"
+## 🛡️ Example: when your agent says "done"
 
-Your agent says: *"The full test suite passes with no failures."* The test log says: *2 passed, 1 failing.*
+Your agent reports: *"The full test suite passes with no failures."* The test log says: *2 passed, 1 failing.*
+
+Second Judge returns an `escalate` action with the failing claim marked `contradicted`, so your hook or policy can stop the hand-off before it reaches you.
+
+<p align="center"><img src="docs/assets/secondjudge-gate-example-1200x630.png" alt="Second Judge gate example: all tests pass claim contradicted by evidence of 2 passed and 1 failing, action escalate." width="720" /></p>
+
+<details>
+<summary>See the raw gate result (JSON)</summary>
 
 ```jsonc
 // secondjudge_gate (abridged result)
@@ -205,59 +249,79 @@ Your agent says: *"The full test suite passes with no failures."* The test log s
 }
 ```
 
-That is the claim a coding agent is most tempted to hand-wave. Second Judge catches it, and your hook or policy decides what happens next. More patterns in [examples/](examples/): gate harness tool calls with hooks, or classify a feed with Exa search.
+</details>
+
+More patterns in [examples/](examples/): gate harness tool calls with hooks, or classify a feed with Exa search.
 
 <div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
 
 ## 📊 Performance and proof
 
-- **12 judgment tools** in one MCP server, typed results with probabilities and confidence scores.
-- **~150–500 ms** per judgment, for a fraction of a cent (live provider numbers in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
-- **Node.js 22+**, zero-config stdio, optional stateless HTTP.
-- **Full test suite included**; run `npm test` with no API key needed.
-- **MIT licensed**, fork of [Jev MCP](https://github.com/jkudish/jev-mcp) by Joey Kudish.
+- **~150–500 ms** per judgment for a fraction of a cent; see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for measured conditions.
+- **Verified model profiles** and fail-closed handling for malformed or low-confidence answers.
+- **Node.js 22+**, stdio or stateless HTTP; `npm test` runs without an API key.
+- **MIT licensed**.
 
 <div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
 
 ## ⚙️ Configuration
 
+Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and model. The default package model is `jev-latest`. Full provider notes: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+<details>
+<summary><strong>Show environment variables and provider options</strong></summary>
+
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `TYPESAFE_API_KEY` | none | TypeSafe direct — the default provider when set. Get one at [console.typesafe.ai/settings/keys](https://console.typesafe.ai/settings/keys). |
-| `OPENROUTER_API_KEY` | none | OpenRouter fallback when `TYPESAFE_API_KEY` is absent. |
+| `TYPESAFE_API_KEY` | none | TypeSafe direct; the default provider when set. Get one at [console.typesafe.ai/settings/keys](https://console.typesafe.ai/settings/keys). |
+| `OPENROUTER_API_KEY` | none | OpenRouter; used when `TYPESAFE_API_KEY` is absent. Also enables multimodal media inputs and any OpenRouter Decisions model slug. |
 | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | none | Cloudflare Workers AI. |
 | `AI_GATEWAY_API_KEY` | none | Vercel AI Gateway. |
 | `SECONDJUDGE_PROVIDER` | `auto` | Force `typesafe`, `openrouter`, `cloudflare`, `vercel`, `openai-decisions`, or `compatible`. |
-| `SECONDJUDGE_MCP_MODEL` | `jev-latest` | Model for all tools, resolved once at startup. |
-| `SECONDJUDGE_API_BASE_URL` + `SECONDJUDGE_API_KEY` | none | Custom `compatible` or `openai-decisions` endpoint. |
+| `SECONDJUDGE_MCP_MODEL` | `jev-latest` | Model for all tools, resolved once at startup. Accepts Jev aliases, provider-qualified OpenRouter Decisions slugs, or Cloudflare Clef aliases. |
+| `SECONDJUDGE_API_BASE_URL` + `SECONDJUDGE_API_KEY` | none | Custom `compatible` (full System One/Jev endpoint) or `openai-decisions` endpoint with your own key and model. |
 
-Provider-owned keys and model IDs (`TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, `typesafe/jev-*`, `jev-latest`) keep their upstream names. **All Second Judge settings:** [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+**Provider routes:**
+
+- **TypeSafe direct**: default when `TYPESAFE_API_KEY` is set.
+- **OpenRouter**: any provider-qualified Decisions model slug via `SECONDJUDGE_MCP_MODEL`, including `jev-latest`, `google/gemini-decision-*`, `perplexity/pplx-decider-*`, `cloudflare/clef-*`, `liquid/d1.*`, and free-tier slugs.
+- **Cloudflare Workers AI**: `clef-flash` or `clef`.
+- **Vercel AI Gateway**: `AI_GATEWAY_API_KEY`.
+- **OpenAI-format Decisions endpoints**: any endpoint speaking the OpenAI Decisions API (OpenAI or compatible marketplaces), with `SECONDJUDGE_PROVIDER=openai-decisions`, base URL, key, and model.
+- **Jev/System One-compatible endpoints**: your own endpoint, key, and model with `SECONDJUDGE_PROVIDER=compatible`.
+
+Keys and model IDs keep their upstream names. Results report `model_status` as `verified`, `available`, or `unverified`. Thresholds are tuned to Jev defaults, so re-tune them when switching models.
+
+</details>
 
 <div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
 
 ## ❓ FAQ
 
 **Why not just ask my agent to review its own work?**
-It will — with the same model and the same blind spots. Second Judge calls a separate decision model designed for fast, calibrated, typed judgments, so the check is independent and cheap enough to run on every claim or diff.
+It will, using the same model, context, and blind spots. Second Judge adds a separate decision model with typed, fail-closed judgments.
 
 **Is this "another LLM review"?**
-No. It returns typed structures: probability distributions, verdicts, scores, action labels, and confidence. Your code applies thresholds and policy; the tool never silently proceeds on low confidence — it flags `review` or `escalate`.
+No. It returns typed structures: probability distributions, verdicts, scores, action labels, and confidence. Your code applies the thresholds and policy.
 
 **Does my data go anywhere?**
-The text and media you send are forwarded to your configured decision-model provider (TypeSafe by default, or your chosen provider). Nothing is stored by Second Judge itself.
+The text and media you send go to your configured decision-model provider. Second Judge stores nothing itself.
 
 **Which harnesses does it work with?**
-Any MCP client. Copy-paste configs above cover Claude Code, Codex, OpenCode, Cursor, Amp, and generic clients like Cline, Windsurf, and Gemini CLI.
+Any MCP client. See the [harness guides](#-install-by-harness) for the ones with copy-paste configs.
 
 **Can I use it for free / with my own model?**
-The server is MIT-licensed. Provider usage is billed by your provider; `SECONDJUDGE_PROVIDER` supports TypeSafe, OpenRouter, Cloudflare, Vercel, and OpenAI-format Decisions endpoints.
+Yes. The server is MIT-licensed; you pay only your provider for usage. Bring your own key and model, or pick any Decisions model OpenRouter offers.
+
+**Does it support images, PDFs, audio, and video?**
+Yes, as optional `media` attachments through OpenRouter or compatible endpoints when the model supports that modality. Providers without support return a clear error. Screen media before trusting it, and verify high-consequence facts against the original source.
 
 <div align="right"><a href="#second-judge">[![][back-to-top]][back-to-top-link]</a></div>
 
 ## 🔒 Security and limits
 
-- **The tools advise; your code enforces.** Every result carries probabilities and confidence; decide your own thresholds before you block or allow actions.
-- **Treat judged content as untrusted data.** A `pass` on `secondjudge_screen` is a signal, not an absolute guarantee; honor `block` and `review` in your harness.
+- **The tools advise; your code enforces.** Set your own thresholds before you block or allow actions.
+- **Treat judged content as untrusted data.** A `pass` on `secondjudge_screen` is a signal, not a guarantee. Honor `block` and `review` in your harness.
 - **It never runs tests or applies patches.** `secondjudge_review` and `secondjudge_gate` evaluate the diff and evidence you supply.
 - **Verify material facts separately when consequences are high.**
 
@@ -267,7 +331,7 @@ Report vulnerabilities per [SECURITY.md](SECURITY.md).
 
 ## 🤝 Contributing
 
-Contributions of all types are welcome — bug reports, harness configs, docs fixes, or a recipe showing Second Judge catching a bad "done" claim. Check [Issues][issues-link] and [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome: bug reports, harness configs, docs fixes, or a recipe showing Second Judge catching a bad "done" claim. Check [Issues][issues-link] and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 npm install
@@ -283,22 +347,11 @@ npm run test:e2e    # live API tests; requires TYPESAFE_API_KEY
 
 ## 🔗 Links, credits and license
 
-### Upstream and credits
+**Upstream credit:** Second Judge is a fork of [Jev MCP](https://github.com/jkudish/jev-mcp) by Joey Kudish, used under the MIT license. Its question design follows that upstream work and the TypeSafe cookbooks cited in the docs.
 
-- **[Jev MCP](https://github.com/jkudish/jev-mcp)** — original MIT-licensed project by Joey Kudish. Second Judge is a fork used under the MIT license; its question design follows that upstream work and the TypeSafe cookbooks cited in the docs.
+**Docs:** [Install guides](docs/install/README.md) · [Tools](docs/TOOLS.md) · [Configuration](docs/CONFIGURATION.md) · [Benchmarks](docs/BENCHMARKS.md) · [Examples](examples/) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-### Docs and resources
-
-- **[Install guides](docs/install/README.md)** — per-harness setup and provider-key onboarding
-- **[Tools reference](docs/TOOLS.md)** — all 12 tools, arguments, and results
-- **[Configuration](docs/CONFIGURATION.md)** — providers, models, environment variables
-- **[Benchmarks](docs/BENCHMARKS.md)** — measured performance and cost
-- **[Examples](examples/)** — hook-gate and classify recipes
-- **[Security policy](SECURITY.md)** · **[Changelog](CHANGELOG.md)** · **[Contributing](CONTRIBUTING.md)**
-
-### License
-
-[MIT](LICENSE) © 2026 Second Judge contributors · fork of Jev MCP by Joey Kudish
+**License:** [MIT](LICENSE) © 2026 Second Judge contributors
 
 ---
 
@@ -307,21 +360,21 @@ npm run test:e2e    # live API tests; requires TYPESAFE_API_KEY
 <!-- Reference-style links (kept grouped at bottom, Lobe README style) -->
 [back-to-top]: https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square
 [back-to-top-link]: #second-judge
-[ci-shield]: https://github.com/xenstar/second-judge/actions/workflows/ci.yml/badge.svg
-[ci-link]: https://github.com/xenstar/second-judge/actions/workflows/ci.yml
-[contributors-link]: https://github.com/xenstar/second-judge/graphs/contributors
-[contributors-shield]: https://img.shields.io/github/contributors/xenstar/second-judge?style=flat-square&color=black
-[forks-link]: https://github.com/xenstar/second-judge/forks
-[forks-shield]: https://img.shields.io/github/forks/xenstar/second-judge?style=flat-square&color=black
-[issues-link]: https://github.com/xenstar/second-judge/issues
-[issues-shield]: https://img.shields.io/github/issues/xenstar/second-judge?style=flat-square&color=black
+[ci-shield]: https://github.com/xenstar/secondjudge-mcp/actions/workflows/ci.yml/badge.svg
+[ci-link]: https://github.com/xenstar/secondjudge-mcp/actions/workflows/ci.yml
+[contributors-link]: https://github.com/xenstar/secondjudge-mcp/graphs/contributors
+[contributors-shield]: https://img.shields.io/github/contributors/xenstar/secondjudge-mcp?style=flat-square&color=black
+[forks-link]: https://github.com/xenstar/secondjudge-mcp/forks
+[forks-shield]: https://img.shields.io/github/forks/xenstar/secondjudge-mcp?style=flat-square&color=black
+[issues-link]: https://github.com/xenstar/secondjudge-mcp/issues
+[issues-shield]: https://img.shields.io/github/issues/xenstar/secondjudge-mcp?style=flat-square&color=black
 [license-link]: ./LICENSE
 [license-shield]: https://img.shields.io/badge/license-MIT-black?style=flat-square
 [node-link]: https://nodejs.org
 [node-shield]: https://img.shields.io/badge/node-%3E%3D22-black?style=flat-square
 [npm-link]: https://www.npmjs.com/package/secondjudge-mcp
 [npm-shield]: https://img.shields.io/npm/v/secondjudge-mcp?label=npm&color=black&style=flat-square
-[pr-welcome-link]: https://github.com/xenstar/second-judge/pulls
+[pr-welcome-link]: https://github.com/xenstar/secondjudge-mcp/pulls
 [pr-welcome-shield]: https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square
-[stars-link]: https://github.com/xenstar/second-judge/stargazers
-[stars-shield]: https://img.shields.io/github/stars/xenstar/second-judge?style=flat-square&color=black
+[stars-link]: https://github.com/xenstar/secondjudge-mcp/stargazers
+[stars-shield]: https://img.shields.io/github/stars/xenstar/secondjudge-mcp?style=flat-square&color=black

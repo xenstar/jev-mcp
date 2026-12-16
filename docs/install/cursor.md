@@ -1,15 +1,17 @@
-# Cursor
+# Grok Build (formerly Cursor)
+
+The desktop app was renamed from Cursor to Grok Build. The MCP config paths are unchanged (`~/.cursor/mcp.json` and `.cursor/mcp.json`).
 
 ## Config location
 
 - **User-wide:** `~/.cursor/mcp.json`
 - **Project:** `.cursor/mcp.json` (safe to commit only environment-variable references)
 
-Cursor uses `mcpServers` and expands `${env:VAR_NAME}` in server entries.
+Grok Build uses `mcpServers` and expands `${env:VAR_NAME}` in server entries.
 
 ## Let your agent install it
 
-Paste this into Cursor:
+Paste this into Grok Build:
 
 ```text
 Install the Second Judge MCP server in my user-wide `~/.cursor/mcp.json`.
@@ -25,14 +27,14 @@ clipboard. Read the clipboard locally without echoing it, store it in my user en
 clipboard afterward. Never ask me to paste the key into chat or commit it. If I choose another
 provider/model, follow https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by step.
 
-Tell me to reload MCP / restart Cursor, then verify the secondjudge_* tools load and run one smoke test
+Tell me to reload MCP / restart Grok Build, then verify the secondjudge_* tools load and run one smoke test
 with secondjudge_probability, showing model, model_status, provider, and usage.
 Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to AGENTS.md or .cursor/rules/secondjudge.mdc, and copy the skills/secondjudge skill into the harness's skills directory if supported.
 ```
 
 ## Manual install
 
-Set `OPENROUTER_API_KEY` in your environment before starting Cursor, then merge this into `~/.cursor/mcp.json`:
+Set `OPENROUTER_API_KEY` in your environment before starting Grok Build, then merge this into `~/.cursor/mcp.json`:
 
 ```json
 {
@@ -50,12 +52,12 @@ Set `OPENROUTER_API_KEY` in your environment before starting Cursor, then merge 
 }
 ```
 
-If `${env:...}` is not resolved in your environment, use the literal key in the user-scoped file only and keep that file private. On Windows, if `npx` is not resolved by Cursor, use `npx.cmd` as the command.
+If `${env:...}` is not resolved in your environment, use the literal key in the user-scoped file only and keep that file private. On Windows, if `npx` is not resolved by Grok Build, use `npx.cmd` as the command.
 
 ## Verify
 
-Reload the MCP servers from Cursor settings or restart Cursor. Ask Cursor to call `secondjudge_probability`; confirm the result shows `provider: "openrouter"`, `model`, `model_status`, and usage.
+Reload the MCP servers from Grok Build settings or restart Grok Build. Ask Grok Build to call `secondjudge_probability`; confirm the result shows `provider: "openrouter"`, `model`, `model_status`, and usage.
 
 ## Change later
 
-Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later), reload Cursor’s MCP servers, and rerun the smoke test.
+Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later), reload Grok Build’s MCP servers, and rerun the smoke test.
