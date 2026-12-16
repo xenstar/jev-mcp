@@ -30,9 +30,9 @@
 
 <br/>
 
-Second Judge is an independent judgment layer for coding agents: **12 typed MCP tools** that check claims against evidence, screen untrusted content before it enters context, and review the work before your agent says "done".
+Boost your AI agent's judgment so it makes better decisions and delivers work you can trust. Bring your own decision model (Jev, Gemini, Perplexity…), feed it text, images, PDFs and more, and get fast, low-cost checks.
 
-Works with **Claude Code · Codex · Grok Build (formerly Cursor) · OpenCode · Gemini CLI · Cline · Windsurf · Amp · any MCP client**.
+Works with **Claude Code · Codex · Grok Build (formerly Cursor) · OpenCode · Gemini CLI · Cline · any MCP client**.
 
 ## Table of contents
 
@@ -88,11 +88,11 @@ The payoff: when your agent says "done", you can trust the evidence behind it an
 
 ## ⚡ Quick start
 
-Requires **Node.js 22+**. The default setup uses **Jev Latest on OpenRouter**; create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). Other providers are supported below.
+Requires **Node.js 22+**. The agent install prompt below checks for it and helps install it if missing. The default setup uses **Jev Latest on OpenRouter**; create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). Other providers are supported below.
 
 ### 1. Let your agent install it (easiest)
 
-Paste this prompt into your coding agent. It registers Second Judge, stores your provider key safely, copies the skill when supported, adds the one-line calling rule, and runs a smoke test.
+Paste this prompt into your coding agent. It checks for Node.js 22+, detects your harness, registers Second Judge, stores your provider key safely, copies the skill when supported, adds the one-line calling rule (idempotently, so re-runs do not duplicate it), and runs a smoke test.
 
 <details>
 <summary><strong>Copy the install prompt for your agent</strong></summary>
@@ -100,11 +100,15 @@ Paste this prompt into your coding agent. It registers Second Judge, stores your
 ```text
 Install the Second Judge MCP server for me. The package is `secondjudge-mcp` on npm and the server command is `npx -y secondjudge-mcp`; register it as an MCP server with my client using the steps for my harness at https://github.com/xenstar/second-judge/tree/main/docs/install.
 
+Before installing, check `node --version`. If Node.js is missing or older than 22, install Node.js 22+ (for example `winget install OpenJS.NodeJS.LTS` on Windows, `brew install node@22` on macOS, or nvm/fnm) or show me the exact command, then verify the version before continuing. Do not say Node.js was installed automatically.
+
+Detect which harness I am using and whether the install should be user-scope or project-scope. Use the per-harness guide and the config paths that exist; if more than one harness is installed, ask me which one to wire. Merge into my existing config without removing other servers.
+
 Default to Jev Latest on OpenRouter: `OPENROUTER_API_KEY`, `SECONDJUDGE_PROVIDER=openrouter`, and `SECONDJUDGE_MCP_MODEL=jev-latest`. First check whether OPENROUTER_API_KEY is already available and reuse it without printing it. Otherwise ask whether I want the default or another provider/model. For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my clipboard, then read the clipboard locally without echoing it, store it safely, and clear the clipboard. Never ask me to paste the key into chat or write it to a committed file. If I choose another provider/model, walk me through the options in docs/install/README.md step by step.
 
 After installing, tell me to restart/reload my harness, verify the `secondjudge_*` tools load, run one smoke test with `secondjudge_probability`, and show me model, model_status, provider, and usage.
 
-Also append (without overwriting existing notes) the one-line Second Judge rule from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my existing default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), and copy the whole skills/secondjudge folder into my skills directory if supported.
+Also wire the calling rule and skill into my harness. Append (without overwriting existing notes) the one-line Second Judge rule from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my existing default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If those markers already exist, update the rule between them instead of adding a duplicate. Copy the whole skills/secondjudge folder into my skills directory if supported, replacing any older copy rather than duplicating it; if my harness has no writable instruction file or skills directory, show me the exact rule and path to add manually.
 ```
 
 </details>

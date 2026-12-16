@@ -17,6 +17,10 @@ Paste this into Windsurf/Cascade:
 ```text
 Install the Second Judge MCP server in Windsurf's active MCP config. Find the config Windsurf/Cascade actually reads; prefer `~/.config/devin/mcp_config.json` (or `%APPDATA%\devin\mcp_config.json` on Windows) when present, otherwise use `~/.codeium/windsurf/mcp_config.json` if that is my active layout.
 
+Before installing, check `node --version`. If Node.js is missing or older than 22, install Node.js 22+ (for example `winget install OpenJS.NodeJS.LTS` on Windows, `brew install node@22` on macOS, or nvm/fnm) or show me the exact command, then verify the version before continuing. Do not say Node.js was installed automatically.
+
+Confirm whether the config path above exists and whether it should be user-scope or project-scope; if it is ambiguous or missing, ask me before creating a new file.
+
 Default to Jev Latest on OpenRouter: `mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
 and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and
 `OPENROUTER_API_KEY=${env:OPENROUTER_API_KEY}`.
@@ -30,7 +34,7 @@ provider/model, follow https://github.com/xenstar/second-judge/blob/main/docs/in
 
 Refresh MCP servers or restart Windsurf, then verify the secondjudge_* tools load and run one smoke
 test with secondjudge_probability, showing model, model_status, provider, and usage.
-Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to AGENTS.md, .windsurf/rules/*.md, or .devin/rules/*.md, and copy the skills/secondjudge skill into the harness's skills directory if supported.
+Also add the Second Judge one-line rule from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to AGENTS.md, .windsurf/rules/*.md, or .devin/rules/*.md, wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If the markers already exist, update the rule between them instead of adding a duplicate. Copy the skills/secondjudge folder (SKILL.md and reference/tools.md) into the harness's skills directory if supported, replacing any older copy rather than duplicating it; if no writable instruction file or skills directory is available, show me the exact rule and path to add manually.
 ```
 
 ## Manual install
