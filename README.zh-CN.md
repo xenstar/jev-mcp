@@ -226,6 +226,8 @@ npx -y secondjudge-mcp --http
 
 它监听 `PORT`（默认 `8080`），在 `/mcp` 提供 MCP（默认 `http://127.0.0.1:8080/mcp`），并暴露 `/health`。如果要绑定到本机以外的地址，请显式设置 `HOST=0.0.0.0`。非回环主机需要 `SECONDJUDGE_MCP_AUTH_TOKEN`。关于 bearer token、URL path token 和传输细节，参见 [docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
 
+在 Windows 上，`scripts/windows/install-http-autostart.ps1` 会注册一个登录计划任务，在登录后延迟两分钟（可通过 `-DelaySeconds` 调整）启动共享服务器，并在重启后持续守护它。选项和卸载方法参见 [docs/install/README.md](docs/install/README.md#optional-shared-http-server)。
+
 </details>
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="返回顶部" /></a></div>
