@@ -295,7 +295,7 @@ Second Judge returns an `escalate` action with the failing claim marked `contrad
 
 </details>
 
-More patterns in [examples/](examples/): gate harness tool calls with hooks, classify a feed with Exa search, or enforce the gate in OpenCode with the [completion gate plugin](examples/opencode-gate/). Codex users can install the [Codex completion gate plugin](plugins/secondjudge/) from this repository's marketplace (`codex plugin marketplace add xenstar/second-judge`, then `codex plugin add secondjudge@second-judge`) to get the skill and hooks without registering another MCP server.
+More patterns in [examples/](examples/): gate harness tool calls with hooks, classify a feed with Exa search, or use the [OpenCode hooks plugin](examples/opencode-gate/) to inject an early `secondjudge_decide` reminder and enforce the Backlog.md completion gate. Codex users can install the [Codex completion gate plugin](plugins/secondjudge/) from this repository's marketplace (`codex plugin marketplace add xenstar/second-judge`, then `codex plugin add secondjudge@second-judge`) to get the skill and completion hooks without registering another MCP server.
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
