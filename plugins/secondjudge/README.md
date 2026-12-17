@@ -20,9 +20,11 @@ for older Codex clients that need the legacy manifest.
   `secondjudge_*` MCP call counts as Second Judge usage, but only the
   adjudicative `secondjudge_gate`, `secondjudge_verify`, and
   `secondjudge_review` calls clear the unjudged flag. Utility tools such as
-  `secondjudge_find` or `secondjudge_classify` do not. After `backlog init` it
-  injects the default Definition of Done gate item into the project's Backlog
-  config.
+  `secondjudge_find` or `secondjudge_classify` do not. Matching handles plain
+  names, `functions.` prefixes, standard `mcp__secondjudge__<tool>` names, and
+  Codex's concatenated `mcp__secondjudgesecondjudge_<tool>` event names. After
+  `backlog init` it injects the default Definition of Done gate item into the
+  project's Backlog config.
 - **UserPromptSubmit** injects a reminder into the next prompt context when
   files or commands changed since the last adjudicative `secondjudge_gate`,
   `secondjudge_verify`, or `secondjudge_review` call.

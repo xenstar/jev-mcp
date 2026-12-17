@@ -343,7 +343,9 @@ test("only gate, verify, and review clear the unjudged flag; utility Second Judg
   ];
   const adjudicative = new Set(["secondjudge_gate", "secondjudge_verify", "secondjudge_review"]);
   for (const name of allTools) {
-    for (const toolName of [name, "functions." + name, "mcp__secondjudge__" + name]) {
+    // Codex tool events concatenate the MCP server namespace and tool name
+    // with no separator: mcp__secondjudge + secondjudge_gate.
+    for (const toolName of [name, "functions." + name, "mcp__secondjudge__" + name, "mcp__secondjudge" + name]) {
       const env = envFor("adjudication-" + toolName.replace(/[^A-Za-z0-9]/g, "-"));
       const root = makeProject("adjudication");
       const sid = "s-adjudication";

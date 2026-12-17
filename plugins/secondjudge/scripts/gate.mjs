@@ -32,6 +32,9 @@ export const MUTATING_BASH_RE =
 // compare, decide, screen, trajectory) may count as Second Judge usage but
 // must not make an edited worktree look judged.
 export const ADJUDICATIVE_TOOL_RE = /(?:^|[._:\/-])(?:secondjudge[_-])?(?:gate|verify|review)$/i;
+// Codex's tool event names concatenate the MCP namespace and tool name, e.g.
+// "mcp__secondjudge" + "secondjudge_gate" => "mcp__secondjudgesecondjudge_gate".
+const MCP_SERVER_PREFIX_RE = /^mcp__second[-_]?judge(?:__)?/i;
 
 const AUDIT_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -211,7 +214,10 @@ export function cwdOf(payload) {
 }
 
 export function isAdjudicativeSecondJudgeCall(payload = {}) {
-  return isSecondJudgeCall(payload) && ADJUDICATIVE_TOOL_RE.test(rawToolName(payload));
+  if (!isSecondJudgeCall(payload)) return false;
+  const raw = rawToolName(payload);
+  const withoutMcpServer = raw.replace(MCP_SERVER_PREFIX_RE, "");
+  return ADJUDICATIVE_TOOL_RE.test(withoutMcpServer);
 }
 
 function payloadInput(payload) {
