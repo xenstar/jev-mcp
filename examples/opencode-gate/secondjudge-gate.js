@@ -5,8 +5,9 @@
  *    file contains an accepted secondjudge_gate receipt line.
  * 2. tool.execute.after: after "backlog init", adds the default DoD gate item to
  *    the new project's backlog config; tracks edits vs secondjudge_* calls.
- * 3. experimental.chat.system.transform: reminds the model to gate/verify when
- *    changes happened since the last secondjudge_* call.
+ * 3. experimental.chat.system.transform: reminds the model to check consequential
+ *    next-step choices and gate/verify when changes happened since the last
+ *    secondjudge_* call.
  * 4. event: writes session.idle/session.end records to secondjudge-audit.jsonl for measurement.
  *
  * OpenCode 2.x loads plugins through `setup(ctx)` and passes events such as
@@ -202,7 +203,7 @@ async function SecondJudgeGatePlugin(ctx) {
       if (!pending) return;
       output.system = output.system || [];
       output.system.push(
-        "[Second Judge] Files or commands changed since the last secondjudge_* call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)"
+        "[Second Judge] Files or commands changed since the last secondjudge_* call. Before choosing a consequential next step among 2-6 evidence-backed options, run secondjudge_decide with observed evidence, known priorities, candidate actions, and binding constraints; a deterministic check that leaves one valid option needs no call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)"
       );
     },
 

@@ -96,6 +96,8 @@ test("1.x server hooks block Done without a receipt, allow it with one, and trac
   let out = { system: [] };
   await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
   assert.match(out.system.join("\n"), /\[Second Judge\]/);
+  assert.match(out.system.join("\n"), /Before choosing a consequential next step among 2-6 evidence-backed options/);
+  assert.match(out.system.join("\n"), /a deterministic check that leaves one valid option needs no call/i);
 
   await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "s-legacy" }, { args: {} });
   assert.equal(readAudit().at(-1).type, "judge_call");
