@@ -344,6 +344,14 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseli
 
 Each JSONL line (or JSON-array entry) is `{"id": "optional", "label": "optional", "trajectory": ...}`. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md#trajectory-evaluation-raven-1) and [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory).
 
+**Post-run trajectory hook (opt-in):** set `OPENROUTER_API_KEY` and `SECONDJUDGE_TRAJECTORY_HOOK=1`, then wire `npx -y secondjudge-mcp trajectory-hook` into your harness. It is harness-neutral: Claude Code and Codex `Stop` hooks work directly (auto-detecting their transcripts), an OpenCode V2 plugin can listen to `session.idle`, and generic adapters/wrappers/CI jobs can send an inline raven-1 trajectory or a transcript file. At the end of each request it evaluates the completed trajectory with the guard preset, shows a compact mini report (action, failure mode, scores, what to fix, evidence), and appends the full evidence result to `~/.secondjudge/trajectory-evaluations.jsonl`. The hook is advisory-only by default; `SECONDJUDGE_TRAJECTORY_GUARD=1` enables guard actions (retry returns a Stop-hook block decision unless `stop_hook_active`, while stop/review stay user warnings). Aggregate saved runs with:
+
+```sh
+secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --baseline baseline.json
+```
+
+See [examples/trajectory-hook.md](examples/trajectory-hook.md) for Claude Code, Codex, and OpenCode setup, the generic adapter contract, guard behavior, privacy, and costs.
+
 Keys and model IDs keep their upstream names. Results report `model_status` as `verified`, `available`, or `unverified`. Thresholds are tuned to Jev defaults, so re-tune them when switching models.
 
 </details>

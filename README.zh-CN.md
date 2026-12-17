@@ -78,7 +78,7 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 ## ✨ 功能特性
 
 - [x] 🧑‍⚖️ **13 个带类型的判断工具**：在一个 MCP 服务器中提供验证、筛查、审查、门控、语义搜索、分类、抽取、审计、比较、决策、概率判断和可选的 agent 轨迹评估。
-- [x] 🧭 **可选轨迹评估与 guard 报告**：`secondjudge_trajectory` 通过 OpenRouter 调用 LangChain 的 raven-1 Trajectory Model，用带类型的 `noul`、`choice` 和 `score` 问题评估 agent 轨迹，并返回映射回轨迹的证据片段。改用 `preset: "guard"` 可获得带失败关闭的 `guard.action`（`continue` / `retry` / `review` / `stop`）、原因和信号；也可用 `secondjudge-mcp trajectory-eval` 离线聚合已保存的运行，并与基线报告比较。其余 12 个工具继续使用配置的默认决策模型。
+- [x] 🧭 **可选轨迹评估与 guard 报告**：`secondjudge_trajectory` 通过 OpenRouter 调用 LangChain 的 raven-1 Trajectory Model，用带类型的 `noul`、`choice` 和 `score` 问题评估 agent 轨迹，并返回映射回轨迹的证据片段。改用 `preset: "guard"` 可获得带失败关闭的 `guard.action`（`continue` / `retry` / `review` / `stop`）、原因和信号；也可用 `secondjudge-mcp trajectory-eval` 离线聚合已保存的运行，并与基线报告比较。设置 `SECONDJUDGE_TRAJECTORY_HOOK=1` 后，`secondjudge-mcp trajectory-hook` 可在每轮结束时显示迷你报告并记录观测；`trajectory-report` 可聚合这些观测。其余 12 个工具继续使用配置的默认决策模型。
 - [x] 🎯 **经过校准的失败关闭答案**：概率分布、判定、置信度分数，以及 `auto` / `review` / `escalate` 标签。低置信度或格式异常的答案绝不会静默通过。
 - [x] ⚡ **快速且低成本**：本地服务器开销约 5 ms，实时 OpenRouter 调用通常 400–600 ms，每次检查成本不到一美分（[基准测试](docs/BENCHMARKS.md)）；便宜到足以反复核查前沿模型因其太慢或太贵而不愿验证的声明。
 - [x] 🖼️ **多模态输入**：当你的模型支持相应模态时，可通过 OpenRouter 或兼容端点附加文本、图像、音频、视频和 PDF（每次调用最多 16 个媒体项）。
@@ -341,6 +341,14 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseli
 ```
 
 每个 JSONL 行（或 JSON 数组项）为 `{"id": "optional", "label": "optional", "trajectory": ...}`。请求结构与完整字段见 [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory)。
+
+**轮次结束后轨迹钩子（可选）：** 设置 `OPENROUTER_API_KEY` 和 `SECONDJUDGE_TRAJECTORY_HOOK=1`，再把 `npx -y secondjudge-mcp trajectory-hook` 接入你的 harness。它不限于 Claude Code：Claude Code 和 Codex 的 `Stop` 钩子可直接使用（自动识别各自的 transcript），OpenCode V2 插件可监听 `session.idle`，通用适配器/包装器/CI 任务可发送内联 raven-1 轨迹或 transcript 文件。每轮请求结束时，它会用 guard 预设评估已完成的轨迹，向用户显示紧凑的迷你报告（动作、失败模式、分数、修复建议和证据），并将完整证据结果追加到 `~/.secondjudge/trajectory-evaluations.jsonl`。默认仅提供建议；设置 `SECONDJUDGE_TRAJECTORY_GUARD=1` 后才会应用 guard 动作（`retry` 会在非 `stop_hook_active` 时阻止 `Stop`，`stop`/`review` 仍只是用户警告）。用以下命令聚合已保存的运行：
+
+```sh
+secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --baseline baseline.json
+```
+
+Claude Code、Codex、OpenCode 设置，通用适配器约定，以及 guard 行为、隐私与费用说明见 [examples/trajectory-hook.md](examples/trajectory-hook.md)。
 
 密钥和模型 ID 保留其上游名称。结果会将 `model_status` 报告为 `verified`、`available` 或 `unverified`。阈值针对 Jev 默认值调校，因此切换模型时请重新调校。
 
