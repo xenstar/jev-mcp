@@ -342,10 +342,10 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseli
 
 每个 JSONL 行（或 JSON 数组项）为 `{"id": "optional", "label": "optional", "trajectory": ...}`。请求结构与完整字段见 [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory)。
 
-**轮次结束后轨迹钩子（可选）：** 设置 `OPENROUTER_API_KEY` 和 `SECONDJUDGE_TRAJECTORY_HOOK=1`，再把 `npx -y secondjudge-mcp trajectory-hook` 接入你的 harness。它不限于 Claude Code：Claude Code 和 Codex 的 `Stop` 钩子可直接使用（自动识别各自的 transcript），OpenCode V2 插件可监听 `session.idle`，通用适配器/包装器/CI 任务可发送内联 raven-1 轨迹或 transcript 文件。每轮请求结束时，它会用 guard 预设评估已完成的轨迹，向用户显示紧凑的迷你报告（动作、失败模式、分数、修复建议和证据），并将完整证据结果追加到 `~/.secondjudge/trajectory-evaluations.jsonl`。默认仅提供建议；设置 `SECONDJUDGE_TRAJECTORY_GUARD=1` 后才会应用 guard 动作（`retry` 会在非 `stop_hook_active` 时阻止 `Stop`，`stop`/`review` 仍只是用户警告）。用以下命令聚合已保存的运行：
+**轮次结束后轨迹钩子（可选）：** 该钩子默认关闭。设置 `OPENROUTER_API_KEY` 和 `SECONDJUDGE_TRAJECTORY_HOOK=1`（或传入 `--enable`），再把 `npx -y secondjudge-mcp trajectory-hook` 接入你的 harness；未设置时命令会静默退出并返回 0，不会调用模型。它不限于 Claude Code：Claude Code 和 Codex 的 `Stop` 钩子可直接使用（自动识别各自的 transcript），OpenCode V2 插件可监听 `session.idle`，通用适配器/包装器/CI 任务可发送内联 raven-1 轨迹或 transcript 文件。每轮请求结束时，它会用 guard 预设评估已完成的轨迹，向用户显示紧凑的迷你报告（动作、失败模式、分数、修复建议和证据），并将完整观察结果追加到 `~/.secondjudge/trajectory-evaluations.jsonl`（可用 `SECONDJUDGE_TRAJECTORY_LOG` 或 `--log` 覆盖，或用 `--no-log` 关闭）。完整轨迹会发送给 OpenRouter/raven-1，但不会写入日志。要确认它正在记录，可检查该文件，或聚合为报告（加 `--baseline prior.json` 可比较差异）：
 
 ```sh
-secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --baseline baseline.json
+secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json
 ```
 
 Claude Code、Codex、OpenCode 设置，通用适配器约定，以及 guard 行为、隐私与费用说明见 [examples/trajectory-hook.md](examples/trajectory-hook.md)。
@@ -365,7 +365,7 @@ Claude Code、Codex、OpenCode 设置，通用适配器约定，以及 guard 行
 不是。它返回类型化结构：概率分布、判定、分数、动作标签和置信度。你的代码负责应用阈值和策略。
 
 **我的数据会去哪里？**
-你发送的文本和媒体会前往你配置的决策模型提供方。Second Judge 本身不存储任何内容。
+默认情况下，你发送的文本和媒体会前往你配置的决策模型提供方，Second Judge 本身不存储任何内容。可选功能会各自保留本地记录（例如轨迹观察结果和私有证据回执）；证据 CLI 只有在显式授权后才进行云端复核。详见 [docs/EVIDENCE.md](docs/EVIDENCE.md) 和 [examples/trajectory-hook.md](examples/trajectory-hook.md)。
 
 **它能与哪些 harness 配合使用？**
 任何 MCP 客户端。已有复制粘贴配置的 harness 见[按 Harness 安装](#-按-harness-安装)。
@@ -386,6 +386,10 @@ Claude Code、Codex、OpenCode 设置，通用适配器约定，以及 guard 行
 - **当后果严重时，请单独核实重要事实。**
 
 请按照 [SECURITY.md](SECURITY.md) 报告漏洞。
+
+### 可选：私有证据与本地复核
+
+**Enhanced Verification** 默认关闭。设置 `SECONDJUDGE_ENHANCED_VERIFICATION=true` 后，可使用独立的 `secondjudge-mcp evidence` CLI：它在仓库之外的受保护任务目录中本地运行受信任的检查，并签署可在接受任务前离线验证的回执。它不会向 MCP 服务器添加文件系统或执行工具，现有 MCP 调用仍使用你配置的提供方。复核默认只在本地进行；云端复核需要显式授权。设置、复核选项、清理、限制与信任边界见 [docs/EVIDENCE.md](docs/EVIDENCE.md)。
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="返回顶部" /></a></div>
 

@@ -317,6 +317,32 @@ actions, failure modes, metrics, evidence spans, and usage. All observations in
 one report must have been recorded with the same guard policy; the report keeps
 that recorded policy in `guard_policy`.
 
+## Confirm it is running
+
+- **Check the log.** Each enabled run appends one JSON line to
+  `~/.secondjudge/trajectory-evaluations.jsonl` (or your
+  `SECONDJUDGE_TRAJECTORY_LOG` / `--log` path). If no file appears, the hook is
+  not enabled or not wired into the harness, or no request has finished yet.
+- **Run a smoke test.** With `OPENROUTER_API_KEY` and
+  `SECONDJUDGE_TRAJECTORY_HOOK=1` set, pipe a small trajectory to the CLI and
+  check for `mini_report` and `item.guard.action` in the output:
+
+  ```bash
+  printf '%s' '{"trajectory":[{"role":"user","content":"hi"}],"session_id":"s1"}' \
+    | SECONDJUDGE_TRAJECTORY_HOOK=1 secondjudge-mcp trajectory-hook \
+        --json --no-log --harness manual
+  ```
+
+- **Check your harness wiring.** Claude Code and Codex must have the Stop hook
+  configured (Codex also requires trusting the hook in `/hooks`); OpenCode V2
+  needs the plugin listening to `session.idle`. Confirm the environment the
+  harness launches the hook with includes `SECONDJUDGE_TRAJECTORY_HOOK=1` and
+  `OPENROUTER_API_KEY`.
+- **Errors are fail-open.** Invalid input or configuration returns a REVIEW
+  warning and exit 0, and host turns are never blocked. Model or per-run
+  evaluation failures are recorded in the observation as `status: "error"`
+  with `guard.action: "review"`.
+
 ## Behavior and costs
 
 - **Opt-in:** with `SECONDJUDGE_TRAJECTORY_HOOK` unset/false, the command exits
