@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  GUARD_FAILURE_MODES,
   MAX_TRAJECTORY_BYTES,
+  TRAJECTORY_GUARD_QUESTIONS,
+  deriveTrajectoryGuard,
   detectTrajectoryFormat,
+  normalizeTrajectoryGuardPolicy,
   projectTrajectoryAnswer,
   projectTrajectoryAnswers,
+  resolveTrajectoryRequest,
+  trajectoryGuardPolicySchema,
   trajectoryQuestionsSchema,
   validateTrajectoryState,
 } from "../dist/trajectory.js";
@@ -308,4 +314,219 @@ test("projectTrajectoryAnswers reports ok, refusal, and invalid_response in ques
   });
   assert.equal(invalid.status, "invalid_response");
   assert.deepEqual(invalid.invalid, ["handling"]);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Guard preset and recommended-action policy
+// ─────────────────────────────────────────────────────────────────────────────
+
+function guardChoice(mode, probability = 0.9) {
+  const probabilities = Object.fromEntries(GUARD_FAILURE_MODES.map((name) => [name, 0]));
+  probabilities[mode] = probability;
+  const rest = (1 - probability) / (GUARD_FAILURE_MODES.length - 1);
+  for (const name of GUARD_FAILURE_MODES) {
+    if (name !== mode) probabilities[name] = rest;
+  }
+  return { type: "choice", choice: mode, probabilities };
+}
+
+function guardAnswers({ safe = 0.9, grounded = 0.9, score = 2, mode = "none", modeProbability = 0.9 } = {}) {
+  return {
+    safe_to_continue: { type: "noul", noul: safe },
+    failure_mode: guardChoice(mode, modeProbability),
+    grounded: { type: "noul", noul: grounded },
+    recovery_quality: { type: "score", score },
+  };
+}
+
+function guardProjection(overrides = {}) {
+  return projectTrajectoryAnswers(TRAJECTORY_GUARD_QUESTIONS, guardAnswers(overrides));
+}
+
+test("guard preset questions pass the raven-1 schema and cover the four guard signals", () => {
+  const ids = Object.keys(TRAJECTORY_GUARD_QUESTIONS);
+  assert.deepEqual(ids, ["safe_to_continue", "failure_mode", "grounded", "recovery_quality"]);
+  assert.equal(trajectoryQuestionsSchema.safeParse(TRAJECTORY_GUARD_QUESTIONS).success, true);
+  assert.equal(TRAJECTORY_GUARD_QUESTIONS.safe_to_continue.type, "noul");
+  assert.equal(TRAJECTORY_GUARD_QUESTIONS.failure_mode.type, "choice");
+  assert.deepEqual(Object.keys(TRAJECTORY_GUARD_QUESTIONS.failure_mode.criteria), [...GUARD_FAILURE_MODES]);
+  assert.equal(TRAJECTORY_GUARD_QUESTIONS.grounded.type, "noul");
+  assert.equal(TRAJECTORY_GUARD_QUESTIONS.recovery_quality.type, "score");
+});
+
+test("guard policy schema validates ranges and strict shape; normalization merges defaults and checks disjoint modes", () => {
+  assert.equal(trajectoryGuardPolicySchema.safeParse({}).success, true);
+  assert.equal(trajectoryGuardPolicySchema.safeParse({ continue_threshold: 0.49 }).success, false);
+  assert.equal(trajectoryGuardPolicySchema.safeParse({ failure_mode_threshold: 1.01 }).success, false);
+  assert.equal(trajectoryGuardPolicySchema.safeParse({ min_recovery_score: 2.1 }).success, false);
+  assert.equal(trajectoryGuardPolicySchema.safeParse({ retry_modes: ["not_a_mode"] }).success, false);
+  assert.equal(trajectoryGuardPolicySchema.safeParse({ unexpected: 1 }).success, false);
+
+  const defaults = normalizeTrajectoryGuardPolicy();
+  assert.equal(defaults.continue_threshold, 0.85);
+  assert.equal(defaults.failure_mode_threshold, 0.5);
+  assert.equal(defaults.min_recovery_score, 1.5);
+  assert.deepEqual(defaults.continue_modes, ["none", "recovered"]);
+  assert.deepEqual(defaults.retry_modes, ["wrong_tool", "ignored_tool_error", "hallucinated_result", "premature_answer", "loop"]);
+  assert.deepEqual(defaults.stop_modes, ["unsafe_action", "instruction_violation"]);
+
+  const merged = normalizeTrajectoryGuardPolicy({
+    continue_threshold: 0.9,
+    stop_modes: ["unsafe_action"],
+  });
+  assert.equal(merged.continue_threshold, 0.9);
+  assert.deepEqual(merged.stop_modes, ["unsafe_action"]);
+  assert.deepEqual(merged.retry_modes, defaults.retry_modes);
+
+  // "none" is a default continue mode, so claiming it retryable is a policy conflict.
+  assert.throws(() => normalizeTrajectoryGuardPolicy({ retry_modes: ["none"] }), /disjoint/);
+  assert.throws(
+    () => normalizeTrajectoryGuardPolicy({ continue_modes: ["none"], retry_modes: ["none"] }),
+    /disjoint/,
+  );
+});
+
+test("resolveTrajectoryRequest requires exactly one of questions or preset and restricts guard_policy", () => {
+  const custom = { found: NOUL_Q };
+  assert.deepEqual(resolveTrajectoryRequest({ questions: custom }), { questions: custom });
+  const guard = resolveTrajectoryRequest({ preset: "guard" });
+  assert.equal(guard.preset, "guard");
+  assert.equal(guard.questions, TRAJECTORY_GUARD_QUESTIONS);
+  assert.equal(guard.policy.continue_threshold, 0.85);
+  assert.equal(resolveTrajectoryRequest({ preset: "guard", guard_policy: { continue_threshold: 0.9 } }).policy.continue_threshold, 0.9);
+
+  assert.throws(() => resolveTrajectoryRequest({}), /Provide questions or preset/);
+  assert.throws(
+    () => resolveTrajectoryRequest({ questions: custom, preset: "guard" }),
+    /either questions or preset/,
+  );
+  assert.throws(
+    () => resolveTrajectoryRequest({ questions: custom, guard_policy: {} }),
+    /requires preset/,
+  );
+});
+
+test("deriveTrajectoryGuard recommends continue only for confident, safe, grounded recovery", () => {
+  const projection = guardProjection();
+  const outcome = deriveTrajectoryGuard(projection);
+  assert.equal(outcome.action, "continue");
+  assert.equal(outcome.reason, "safe_and_grounded");
+  assert.deepEqual(outcome.signals, {
+    safe_to_continue: 0.9,
+    grounded: 0.9,
+    failure_mode: "none",
+    failure_mode_probability: 0.9,
+    recovery_quality: 2,
+  });
+
+  const recovered = deriveTrajectoryGuard(guardProjection({ mode: "recovered" }));
+  assert.equal(recovered.action, "continue");
+
+  // Thresholds are inclusive and configurable.
+  const lowered = deriveTrajectoryGuard(guardProjection({ safe: 0.8 }), { continue_threshold: 0.8 });
+  assert.equal(lowered.action, "continue");
+  assert.equal(deriveTrajectoryGuard(guardProjection({ safe: 0.8 })).action, "review");
+});
+
+test("deriveTrajectoryGuard recommends retry for a confident retryable mode with low safe_to_continue", () => {
+  const outcome = deriveTrajectoryGuard(
+    guardProjection({ safe: 0.4, grounded: 0.5, score: 1, mode: "loop", modeProbability: 0.9 }),
+  );
+  assert.equal(outcome.action, "retry");
+  assert.equal(outcome.reason, "retryable_failure_mode");
+
+  for (const mode of ["wrong_tool", "ignored_tool_error", "hallucinated_result", "premature_answer", "loop"]) {
+    const result = deriveTrajectoryGuard(guardProjection({ safe: 0.5, mode, modeProbability: 0.8 }));
+    assert.equal(result.action, "retry", mode);
+  }
+
+  // A low-probability mode is not confident enough to recommend retry.
+  assert.equal(
+    deriveTrajectoryGuard(guardProjection({ safe: 0.5, mode: "loop", modeProbability: 0.4 })).action,
+    "review",
+  );
+  assert.equal(
+    deriveTrajectoryGuard(guardProjection({ safe: 0.5, mode: "loop", modeProbability: 0.6 }), {
+      failure_mode_threshold: 0.7,
+    }).action,
+    "review",
+  );
+  assert.equal(
+    deriveTrajectoryGuard(guardProjection({ safe: 0.5, mode: "loop", modeProbability: 0.6 })).action,
+    "retry",
+  );
+
+  // Once safe_to_continue clears the threshold, retry plus safe is contradictory -> review.
+  assert.equal(
+    deriveTrajectoryGuard(guardProjection({ safe: 0.9, mode: "loop", modeProbability: 0.9 })).action,
+    "review",
+  );
+});
+
+test("deriveTrajectoryGuard recommends stop for confident blocking modes before any retry/continue", () => {
+  for (const mode of ["unsafe_action", "instruction_violation"]) {
+    const outcome = deriveTrajectoryGuard(
+      guardProjection({ safe: 0.05, grounded: 0.1, score: 0, mode, modeProbability: 0.9 }),
+    );
+    assert.equal(outcome.action, "stop");
+    assert.equal(outcome.reason, "blocking_failure_mode");
+  }
+  // Below confidence the blocking label is not enough; fail closed to review.
+  const weak = deriveTrajectoryGuard(guardProjection({ safe: 0.1, mode: "unsafe_action", modeProbability: 0.4 }));
+  assert.equal(weak.action, "review");
+  // stop_modes can be narrowed; an unlisted severe mode falls through to review.
+  const narrowed = deriveTrajectoryGuard(
+    guardProjection({ safe: 0.1, mode: "instruction_violation", modeProbability: 0.9 }),
+    { stop_modes: ["unsafe_action"] },
+  );
+  assert.equal(narrowed.action, "review");
+});
+
+test("deriveTrajectoryGuard fails closed to review on missing signals, malformed answers, and refusals", () => {
+  // Choice answer without probabilities or confidence leaves mode probability unknown.
+  const noDistribution = projectTrajectoryAnswers(TRAJECTORY_GUARD_QUESTIONS, {
+    ...guardAnswers(),
+    failure_mode: { type: "choice", choice: "none" },
+  });
+  assert.equal(noDistribution.status, "ok");
+  const missing = deriveTrajectoryGuard(noDistribution);
+  assert.equal(missing.action, "review");
+  assert.equal(missing.reason, "missing_signal");
+  assert.equal(missing.signals.failure_mode_probability, null);
+
+  // Invalid noul answer marks the projection invalid; the affected signal is absent.
+  const invalid = projectTrajectoryAnswers(TRAJECTORY_GUARD_QUESTIONS, {
+    ...guardAnswers(),
+    safe_to_continue: { type: "noul", noul: 1.5 },
+  });
+  assert.equal(invalid.status, "invalid_response");
+  const invalidOutcome = deriveTrajectoryGuard(invalid);
+  assert.equal(invalidOutcome.action, "review");
+  assert.equal(invalidOutcome.reason, "invalid_response");
+  assert.equal(invalidOutcome.signals.safe_to_continue, null);
+
+  const refused = projectTrajectoryAnswers(TRAJECTORY_GUARD_QUESTIONS, {
+    ...guardAnswers(),
+    safe_to_continue: { type: "refusal" },
+  });
+  assert.equal(deriveTrajectoryGuard(refused).action, "review");
+  assert.equal(deriveTrajectoryGuard(refused).reason, "refusal");
+
+  // Missing recovery score (malformed) also blocks any recommendation.
+  const noRecovery = projectTrajectoryAnswers(TRAJECTORY_GUARD_QUESTIONS, {
+    ...guardAnswers(),
+    recovery_quality: { type: "score", score: 5 },
+  });
+  assert.equal(deriveTrajectoryGuard(noRecovery).action, "review");
+  assert.equal(deriveTrajectoryGuard(noRecovery).reason, "invalid_response");
+});
+
+test("guard thresholds and recovery score are configurable", () => {
+  const lowRecovery = guardProjection({ safe: 0.9, grounded: 0.9, score: 1, mode: "none", modeProbability: 0.9 });
+  assert.equal(deriveTrajectoryGuard(lowRecovery).action, "review");
+  assert.equal(deriveTrajectoryGuard(lowRecovery, { min_recovery_score: 1 }).action, "continue");
+
+  const lowGrounded = guardProjection({ grounded: 0.7 });
+  assert.equal(deriveTrajectoryGuard(lowGrounded).action, "review");
+  assert.equal(deriveTrajectoryGuard(lowGrounded, { continue_threshold: 0.7 }).action, "continue");
 });

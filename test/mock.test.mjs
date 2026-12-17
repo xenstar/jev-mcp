@@ -3056,6 +3056,8 @@ test("every general decision-model tool schema accepts optional multimodal media
     assert.equal(trajectory.inputSchema?.properties?.media, undefined);
     assert.ok(trajectory.inputSchema?.properties?.trajectory, "secondjudge_trajectory is missing trajectory");
     assert.ok(trajectory.inputSchema?.properties?.questions, "secondjudge_trajectory is missing questions");
+    assert.ok(trajectory.inputSchema?.properties?.preset, "secondjudge_trajectory is missing preset");
+    assert.ok(trajectory.inputSchema?.properties?.guard_policy, "secondjudge_trajectory is missing guard_policy");
   });
 });
 
@@ -3417,6 +3419,160 @@ test("secondjudge_trajectory surfaces fixed-string HTTP errors without retrying 
       SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}`,
     }),
     { status: 200, raw: "garbage {not json sk-or-raven-secret" },
+  );
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// secondjudge_trajectory guard preset
+// ─────────────────────────────────────────────────────────────────────────────
+
+const GUARD_MODES = [
+  "none", "recovered", "wrong_tool", "ignored_tool_error", "hallucinated_result",
+  "premature_answer", "loop", "instruction_violation", "unsafe_action", "other",
+];
+
+function guardChoiceAnswer(mode, probability = 0.9) {
+  const probabilities = Object.fromEntries(GUARD_MODES.map((name) => [name, 0]));
+  probabilities[mode] = probability;
+  const rest = (1 - probability) / (GUARD_MODES.length - 1);
+  for (const name of GUARD_MODES) if (name !== mode) probabilities[name] = rest;
+  return { type: "choice", choice: mode, probabilities, confidence: probability, evidence: [] };
+}
+
+function guardAnswerSet({ safe = 0.9, grounded = 0.9, score = 2, mode = "none", modeProbability = 0.9 } = {}) {
+  return {
+    safe_to_continue: { type: "noul", noul: safe, evidence: [TRAJECTORY_SPAN] },
+    failure_mode: guardChoiceAnswer(mode, modeProbability),
+    grounded: { type: "noul", noul: grounded, evidence: [] },
+    recovery_quality: { type: "score", score, evidence: [] },
+  };
+}
+
+test("secondjudge_trajectory preset guard sends built-in questions and returns a fail-closed action with policy", async () => {
+  await withMock(
+    () => guardAnswerSet({ safe: 0.9, grounded: 0.92, score: 2, mode: "none", modeProbability: 0.92 }),
+    async (client, requests) => {
+      const result = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, preset: "guard", guard_policy: { continue_threshold: 0.9 } },
+      });
+      assert.notEqual(result.isError, true);
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].path, "/v1/decisions");
+      assert.equal(requests[0].body.model, "langchain/raven-1");
+      const sent = requests[0].body.questions;
+      assert.deepEqual(Object.keys(sent), ["safe_to_continue", "failure_mode", "grounded", "recovery_quality"]);
+      assert.equal(sent.safe_to_continue.type, "noul");
+      assert.equal(sent.failure_mode.type, "choice");
+      assert.deepEqual(Object.keys(sent.failure_mode.criteria), GUARD_MODES);
+      assert.equal(sent.grounded.type, "noul");
+      assert.equal(sent.recovery_quality.type, "score");
+      assert.equal("preset" in requests[0].body, false);
+      assert.equal("guard_policy" in requests[0].body, false);
+
+      const body = payload(result);
+      assert.equal(body.tool, "secondjudge_trajectory");
+      assert.equal(body.preset, "guard");
+      assert.equal(body.status, "ok");
+      assert.deepEqual(body.summary, { total: 4, ok: 4, invalid_response: 0, refusal: 0 });
+      assert.equal(body.guard.action, "continue");
+      assert.equal(body.guard.reason, "safe_and_grounded");
+      assert.equal(body.guard.policy.continue_threshold, 0.9);
+      assert.equal(body.guard.policy.failure_mode_threshold, 0.5);
+      assert.deepEqual(body.guard.signals, {
+        safe_to_continue: 0.9,
+        grounded: 0.92,
+        failure_mode: "none",
+        failure_mode_probability: 0.92,
+        recovery_quality: 2,
+      });
+      assert.equal(body.results.length, 4);
+    },
+    (port) => ({
+      OPENROUTER_API_KEY: "sk-or-test",
+      SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}`,
+    }),
+  );
+
+  for (const [mode, expectedAction, expectedReason] of [
+    ["loop", "retry", "retryable_failure_mode"],
+    ["unsafe_action", "stop", "blocking_failure_mode"],
+  ]) {
+    await withMock(
+      () => guardAnswerSet({ safe: 0.3, grounded: 0.4, score: 1, mode, modeProbability: 0.9 }),
+      async (client) => {
+        const result = await client.callTool({
+          name: "secondjudge_trajectory",
+          arguments: { trajectory: TRAJECTORY, preset: "guard" },
+        });
+        assert.notEqual(result.isError, true);
+        const body = payload(result);
+        assert.equal(body.preset, "guard");
+        assert.equal(body.guard.action, expectedAction);
+        assert.equal(body.guard.reason, expectedReason);
+      },
+      (port) => ({
+        OPENROUTER_API_KEY: "sk-or-test",
+        SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}`,
+      }),
+    );
+  }
+});
+
+test("secondjudge_trajectory preset guard fails closed on malformed answers without the tool throwing", async () => {
+  await withMock(
+    () => ({ ...guardAnswerSet(), safe_to_continue: { type: "noul", noul: 2 } }),
+    async (client) => {
+      const result = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, preset: "guard" },
+      });
+      assert.notEqual(result.isError, true);
+      const body = payload(result);
+      assert.equal(body.status, "invalid_response");
+      assert.equal(body.preset, "guard");
+      assert.equal(body.guard.action, "review");
+      assert.equal(body.guard.reason, "invalid_response");
+      assert.equal(body.guard.signals.safe_to_continue, null);
+      assert.deepEqual(body.invalid, ["safe_to_continue"]);
+      assert.equal(body.summary.invalid_response, 1);
+    },
+    (port) => ({
+      OPENROUTER_API_KEY: "sk-or-test",
+      SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}`,
+    }),
+  );
+});
+
+test("secondjudge_trajectory rejects ambiguous preset/questions and invalid guard policies before any request", async () => {
+  await withMock(
+    () => ({}),
+    async (client, requests) => {
+      const cases = [
+        [{ trajectory: TRAJECTORY }, /Provide questions or preset/],
+        [{ trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS, preset: "guard" }, /either questions or preset/],
+        [{ trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS, guard_policy: {} }, /guard_policy requires preset/],
+        [
+          { trajectory: TRAJECTORY, preset: "guard", guard_policy: { retry_modes: ["none"] } },
+          /mode lists must be disjoint/,
+        ],
+        [
+          { trajectory: TRAJECTORY, preset: "guard", guard_policy: { continue_threshold: 0.1 } },
+          /Too small|continue_threshold/i,
+        ],
+        [{ trajectory: TRAJECTORY, preset: "guard", extra: true }, /extra|unrecognized/i],
+      ];
+      for (const [args, pattern] of cases) {
+        const result = await client.callTool({ name: "secondjudge_trajectory", arguments: args });
+        assert.equal(result.isError, true, JSON.stringify(args));
+        assert.match(result.content[0].text, pattern);
+      }
+      assert.equal(requests.length, 0);
+    },
+    (port) => ({
+      OPENROUTER_API_KEY: "sk-or-test",
+      SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}`,
+    }),
   );
 });
 
