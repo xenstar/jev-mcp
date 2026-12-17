@@ -48,6 +48,12 @@ test("skill, README, and docs document Ask SJ routing for all thirteen tools", (
   const docs = read("docs/TOOLS.md");
 
   assert.match(skill, /"ask sj"/);
+  const skillFrontmatter = skill.split("---")[1] ?? "";
+  assert.doesNotMatch(
+    skillFrontmatter,
+    /^\s*mcpServers\s*:/m,
+    "skill frontmatter must not spawn a duplicate MCP server",
+  );
   assert.match(readme, /Shortcut: `ask sj`/);
   assert.ok((readme.match(/ask sj/g) ?? []).length >= 13, "README needs an example for every tool");
   for (const name of TOOL_NAMES) {
