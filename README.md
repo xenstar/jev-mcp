@@ -359,12 +359,37 @@ Yes, as optional `media` attachments through OpenRouter or compatible endpoints 
 
 - **The tools advise; your code enforces.** Set your own thresholds before you block or allow actions.
 - **Treat judged content as untrusted data.** A `pass` on `secondjudge_screen` is a signal, not a guarantee. Honor `block` and `review` in your harness.
-- **It never runs tests or applies patches.** `secondjudge_review` and `secondjudge_gate` evaluate the diff and evidence you supply.
+- **MCP tools never run tests or apply patches.** `secondjudge_review` and `secondjudge_gate` evaluate the diff and evidence you supply.
 - **Verify material facts separately when consequences are high.**
 
 Report vulnerabilities per [SECURITY.md](SECURITY.md).
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
+
+### Private evidence and local review
+
+Use `secondjudge-mcp evidence` in a trusted Git working tree. This opt-in CLI runs checks locally. It adds no filesystem or execution tools to the MCP server. Existing MCP calls still use your configured provider.
+
+1. From the repository root, before editing, run `secondjudge-mcp evidence init /absolute/private/T-1 T-1`. Choose a new directory under a protected parent outside the checkout (on Windows, for example, `C:\Private\T-1`). Keep one directory per task. Restrict access with OS permissions. The command creates a signing key, verification key and `policy.json` with the repository, task and base commit. For work already committed, pin the full starting commit ID.
+2. In the generated policy, keep those fields and fill in the remaining values. Example fields:
+
+```json
+{
+  "request": "Reject blank parser input",
+  "claims": ["The parser test covers blank input"],
+  "checks": [["/usr/bin/node", "--test", "test/parser.test.mjs"]],
+  "files": []
+}
+```
+
+3. Use the absolute executable path for each trusted command; arguments are separate strings. To compare an installed copy, add `{"root":"/absolute/installed/skill","file":"SKILL.md","matches":"skills/demo/SKILL.md"}` to `files`. The optional `matches` path is relative to the repo. A mismatch stops the run.
+4. Run `secondjudge-mcp evidence run /absolute/private/T-1 T-1`. For a completion hook, **require exit 0 from `secondjudge-mcp evidence verify /absolute/private/T-1 T-1`** immediately before accepting the task. Verification repeats the snapshot and checks the signed receipt offline. Exit 2 means local checks passed with claims awaiting review. Exit 1 requires investigation. Only an approved local model review plus successful checks yields exit 0 from run/verify. `init` is setup only. The CLI does not install a hook or change Backlog status.
+
+**Optional local model.** Add `"local":{"port":8123,"model":"your-model"}` to the policy for local claim and patch review. Separately, to route ordinary MCP text judgments locally, launch the server with `SECONDJUDGE_PROVIDER=local`, `SECONDJUDGE_LOCAL_PORT=8123` and `SECONDJUDGE_MCP_MODEL=your-model`. Both routes need a trusted local service implementing `POST http://127.0.0.1:8123/decisions` with `{model,state,questions}` in and `{answers}` out, using the Jev-compatible Decisions format. A generic chat endpoint needs an adapter. The client sends no provider key, rejects redirects and has no cloud fallback in local mode. Check the service's own logging and network policy. Local MCP mode rejects attachments. The evidence policy controls the CLI independently of server settings.
+
+**Scope and limits.** The CLI checks changes since the pinned base (including non-ignored new files), the index fingerprint, selected files, and actual check exits and output. It rejects common sensitive paths and secret patterns, binary changes, unsafe paths, excessive input and some zero-test summaries. Detection is heuristic. Review output can include source, paths, arguments and logs, so keep secrets out of commands and files. The receipt retains hashes, check exits, snapshot metadata, time and outcome; raw logs stay out of it. Reconcile files with both staged and unstaged edits first. Receipts expire after 15 minutes. Limits include 64 changed files, 12 extra files, 8 checks, 120 seconds per check and 50,000 characters per patch or review item. Split larger changes for review.
+
+Use only trusted projects, Git configuration, checks, policies and local services. Checks run with your account privileges and may use the network. A process with access to the signing key or verifier can undermine the receipt. Use an isolated runner and protected state for stronger assurance. Changes outside the snapshot (ignored outputs, remote services, database state and deployments) need their own checks. Passing checks cannot establish test coverage or model accuracy.
 
 ## 💬 Community and support
 

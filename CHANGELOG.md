@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional private evidence collection, offline receipt verification and a loopback Decisions provider. See the README for trust boundaries and exit codes.
+
 - Changed the default decision model to Jev 1.16 LTSafe (`jev-1.16.0`). OpenRouter maps it to `typesafe/jev-1.16`; `jev-latest` remains supported as the floating latest alias.
 
 ## 0.16.0

@@ -14,7 +14,7 @@ import {
 import { isRecord } from "./lib.js";
 import { hasMediaParts } from "./media.js";
 
-export type DecisionProvider = "typesafe" | "openrouter" | "cloudflare" | "vercel" | "openai-decisions" | "compatible";
+export type DecisionProvider = "typesafe" | "openrouter" | "cloudflare" | "vercel" | "openai-decisions" | "compatible" | "local";
 
 export interface AskResult {
   answers: Record<string, any>;
@@ -318,6 +318,13 @@ export async function askDecisionModel(
   model: string,
   signal?: AbortSignal,
 ): Promise<AskResult> {
+  if (process.env.SECONDJUDGE_PROVIDER?.trim().toLowerCase() === "local") {
+    const port = process.env.SECONDJUDGE_LOCAL_PORT ?? "";
+    if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) throw new Error("Set SECONDJUDGE_LOCAL_PORT to a loopback port (1-65535).");
+    if (Array.isArray(state)) throw new Error("Local review accepts text state without media attachments.");
+    const { askLocal } = await import("./local.js");
+    return askLocal(Number(port), model, state, questions, signal);
+  }
   const provider = resolve(process.env);
   if (hasMediaParts(state) && provider !== "openrouter" && provider !== "compatible") {
     throw new Error(
