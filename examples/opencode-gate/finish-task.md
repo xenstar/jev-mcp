@@ -11,8 +11,8 @@ Finish Backlog task `$ARGUMENTS` only through the Second Judge completion gate.
 4. Call `secondjudge_gate` with request, diff/files, claims, tests, evidence and the task's DoD wording. Include the DoD item: "secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes."
 5. If the gate is NOT auto-accept/accepted: do not mark Done. Leave the task In Progress and report every unresolved item and what would resolve it.
 6. If accepted:
-   - `backlog task edit $ARGUMENTS --append-notes "🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — <short verification summary>"`
+   - `backlog task edit $ARGUMENTS --append-notes "🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; <x/y> statements confirmed)"`
    - check only proven items with `--check-ac N` / `--check-dod N`
    - add `--final-summary "..."` and the changed file list
    - `backlog task edit $ARGUMENTS -s Done`
-7. End your answer with `🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — <one-sentence summary>`.
+7. End your answer with `🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; <x/y> statements confirmed)`.

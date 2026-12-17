@@ -5,7 +5,7 @@ For any judgment task (not deterministic lookup), call the matching `secondjudge
 
 ## Completion gate (short mirror)
 - Call the matching `secondjudge_*` at observable moments: before final answers with claims → `secondjudge_verify`/`secondjudge_gate`; before Done or "finished" → `secondjudge_gate`; untrusted text → `secondjudge_screen`; choices → `secondjudge_decide`/`find`/`rerank`/`classify`. "Obvious" is not an exemption.
-- End every final answer and task summary with a friendly receipt line in plain words: `🧑‍⚖️ Second Judge: ✅ Accepted — <tool> — <one-sentence summary>.` (or `⚠️ Escalated` / `❌ Rejected` / `➖ Not run` with plain-language reasons).
+- End every final answer and task summary with a short plain-language Second Judge receipt: pass → `🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)`; needs review → `⚠️ Needs review — not ready to finish` with ✅ confirmed lines, ❌ unproven lines, and `👉 Action: ...`; failed → `❌ Failed — action needed`; not checked → `➖ Not checked — <reason>`. No unexplained tool names or scores.
 - Applies to subagents too; they return the receipt to the parent.
 
 ## Backlog.md is the source of truth

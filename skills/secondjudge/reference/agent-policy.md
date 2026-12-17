@@ -44,16 +44,26 @@ This file holds the long-form policy referenced by the short mandatory-trigger b
 - For low-cost models, let the agent generate the plan or patch normally, then apply the same Second Judge checks and fallback.
 
 ## Receipt contract
-Every final answer, task summary, and backlog final summary ends with one friendly receipt line in plain words, with emoji so it scans quickly:
+## Receipt contract
+Every final answer, task summary, and backlog final summary ends with a short, plain-language Second Judge receipt. Lead with the outcome and whether the reader needs to act. Write for a non-technical reader: no unexplained tool names, field names, or scores, and keep the tool name in parentheses only for traceability.
 
-- ✅ Accepted: `🧑‍⚖️ Second Judge: ✅ Accepted — <tool> — <one-sentence summary>.`
-- ⚠️ Escalated: `🧑‍⚖️ Second Judge: ⚠️ Escalated — <tool> — <what passed>; <what still needs review>.`
-- ❌ Rejected / blocked: `🧑‍⚖️ Second Judge: ❌ Rejected — <tool> — <what failed>.`
-- ➖ Not run: `🧑‍⚖️ Second Judge: ➖ Not run — <reason>.`
+- ✅ Pass:
+  `🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)`
+- ⚠️ Needs review:
+  ```
+  🧑‍⚖️ Second Judge: ⚠️ Needs review — not ready to finish.
+  ✅ 3 of 4 statements were confirmed.
+  ✅ The proxy / NODE_OPTIONS statement was confirmed after a second check.
+  ❌ The “skill was updated” statement is not proven yet.
+  👉 Action: confirm the skill was actually updated, then run the check again.
+  ```
+- ❌ Failed:
+  `🧑‍⚖️ Second Judge: ❌ Failed — action needed.` Then the failed item and `👉 Action: ...`.
+- ➖ Not checked:
+  `🧑‍⚖️ Second Judge: ➖ Not checked — <reason>.`
 
-Describe unresolved items in ordinary words, not raw field names or score dumps. Example:
-`🧑‍⚖️ Second Judge: ⚠️ Escalated — secondjudge_gate — 3 claims verified ✅; 1 claim unsupported ❌; skill-update claim still needs review 🔍.`
+Include only the ✅/❌ lines that matter; do not dump raw JSON, scores, or internal verdict names. When the checker has no evidence for a claim (for example, a local file outside the supplied patch), say the item is not proven and give the exact action that would confirm it.
 
-Subagents run the matching Second Judge check and return the friendly receipt line to the parent.
+Subagents run the matching Second Judge check and return the plain-language receipt to the parent.
 
-The plugin's Backlog completion check recognizes the accepted form above (and the legacy `SecondJudge: secondjudge_gate | accepted` line).
+The plugin's Backlog completion check recognizes the accepted form above and the older accepted forms (including the legacy `SecondJudge: secondjudge_gate | accepted` line).

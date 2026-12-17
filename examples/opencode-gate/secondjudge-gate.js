@@ -14,7 +14,7 @@ const path = require("path");
 const os = require("os");
 
 const DOD_ITEM = "secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes.";
-const RECEIPT_RE = /(?:\bSecond Judge:\s*✅\s*Accepted\b[^\r\n]*\bsecondjudge_gate\b|\bSecondJudge:\s*secondjudge_gate\b[^\r\n]*\|\s*(?:✅\s*)?accepted\b)/i;
+const RECEIPT_RE = /(?:\bSecond Judge:\s*✅\s*(?:Accepted|Checked and approved|Passed)\b[^\r\n]*\bsecondjudge_gate\b|\bSecondJudge:\s*secondjudge_gate\b[^\r\n]*\|\s*(?:✅\s*)?accepted\b)/i;
 const AUDIT_FILE = path.join(os.homedir(), ".config", "opencode", "secondjudge-audit.jsonl");
 
 function audit(record) {
@@ -138,7 +138,7 @@ async function SecondJudgeGatePlugin(ctx) {
           throw new Error(
             "Second Judge gate blocked marking " + id + " Done. The task has no accepted secondjudge_gate receipt. " +
             "Run secondjudge_gate on the final diff, test output, and claims first. " +
-            "Only if it auto-accepts, run: backlog task edit " + id + " --append-notes \"🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — <short verification summary>\" and then mark Done. " +
+            "Only if it auto-accepts, run: backlog task edit " + id + " --append-notes \"🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; <x/y> statements confirmed)\" and then mark Done. " +
             "If it does not auto-accept, leave the task In Progress and report the unresolved items."
           );
         }
@@ -188,7 +188,7 @@ async function SecondJudgeGatePlugin(ctx) {
       if (!pending) return;
       output.system = output.system || [];
       output.system.push(
-        "[Second Judge] Files or commands changed since the last secondjudge_* call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a friendly receipt line, e.g.: 🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — all claims verified."
+        "[Second Judge] Files or commands changed since the last secondjudge_* call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)."
       );
     },
 
