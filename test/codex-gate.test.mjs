@@ -138,6 +138,7 @@ test("plugin manifest, marketplace, hooks, and bundled skill are wired consisten
 test("helpers: config dir, status parsing, task lookup, receipt regex, DoD injection", () => {
   assert.deepEqual(parseStatusChange("backlog task edit JM-1 -s Done"), { status: "Done", ids: ["JM-1"] });
   assert.deepEqual(parseStatusChange('backlog task edit JM-1 --status="Done" JM-2 -s Done'), { status: "Done", ids: ["JM-1", "JM-2"] });
+  assert.deepEqual(parseStatusChange("backlog task edit JM-82.1 -s Done"), { status: "Done", ids: ["JM-82.1"] });
   assert.equal(parseStatusChange("backlog task edit JM-1 -s 'In Progress'"), null);
   assert.equal(parseStatusChange("backlog task view JM-1"), null);
   assert.equal(RECEIPT_RE.test("🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — all claims verified."), true);
@@ -228,6 +229,25 @@ test("PreToolUse denies Backlog Done without an accepted receipt and allows it w
   assert.equal(blocked.type, "blocked");
   assert.equal(blocked.task, "JM-1");
   assert.equal(blocked.sessionID, "s-deny");
+
+  // Dotted subtask IDs must not collapse to their parent task ID.
+  writeTask(root, "JM-82");
+  writeTask(root, "JM-82.1");
+  const subtaskDenied = runHook("pre-tool-use", {
+    ...payload,
+    session_id: "s-subtask-deny",
+    tool_input: { command: doneCommand("JM-82.1") },
+  }, env);
+  assert.equal(subtaskDenied.hookSpecificOutput.permissionDecision, "deny");
+  assert.match(subtaskDenied.hookSpecificOutput.permissionDecisionReason, /blocked marking JM-82\.1 Done/);
+  assert.equal(readAudit(env).at(-1).task, "JM-82.1");
+
+  writeTask(root, "JM-82.2", "\n🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — verified.\n");
+  assert.equal(runHook("pre-tool-use", {
+    ...payload,
+    tool_name: "Bash",
+    tool_input: { command: doneCommand("JM-82.2") },
+  }, env), null);
 
   writeTask(root, "JM-2", "\n🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — verified.\n");
   assert.equal(runHook("pre-tool-use", { ...payload, tool_name: "Bash", tool_input: { command: doneCommand("JM-2") } }, env), null);

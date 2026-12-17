@@ -161,7 +161,7 @@ export function parseStatusChange(command) {
   if (!match) return null;
   const status = (match[1] || match[2] || match[3] || "").trim();
   if (status.toLowerCase() !== "done") return null;
-  const ids = Array.from(new Set(command.match(/\b[A-Za-z][A-Za-z0-9]*-\d+\b/g) || []));
+  const ids = Array.from(new Set(command.match(/\b[A-Za-z][A-Za-z0-9]*-\d+(?:\.\d+)*\b/g) || []));
   return { status, ids };
 }
 
