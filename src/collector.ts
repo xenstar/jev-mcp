@@ -37,7 +37,7 @@ function git(cwd: string, ...args: string[]) {
   return new TextDecoder("utf8", { fatal: true }).decode(result.stdout);
 }
 export function repoHead(repo: string) {
-  requireProof(realpathSync(git(repo, "rev-parse", "--show-toplevel").trimEnd()) === repo, "Use the Git repository root.");
+  requireProof(realpathSync.native(git(repo, "rev-parse", "--show-toplevel").trimEnd()) === realpathSync.native(repo), "Use the Git repository root.");
   return git(repo, "rev-parse", "--verify", "HEAD").trim();
 }
 export function inside(root: string, file: string) {
