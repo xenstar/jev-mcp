@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { GUARD_FAILURE_MODES } from "../dist/trajectory.js";
@@ -585,4 +588,34 @@ test("built CLI stays silent when disabled and fails open on invalid hook payloa
   const payload = JSON.parse(enabled.stdout);
   assert.match(payload.systemMessage, /evaluation skipped/);
   assert.match(enabled.stderr, /not valid JSON/);
+});
+
+test("built CLI trajectory-report aggregates an observation log and writes the report", async () => {
+  const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+  const appended = [];
+  await evaluateTrajectoryHookPayload(
+    { trajectory: trajectory(), session_id: "spawned-1" },
+    { enabled: true, logPath: "log.jsonl", now: () => NOW },
+    { ask: retryAsk().ask, mkdir: async () => {}, appendText: async (file, content) => appended.push(content) },
+  );
+  const dir = mkdtempSync(join(tmpdir(), "sj-trajectory-report-"));
+  try {
+    const inputPath = join(dir, "observations.jsonl");
+    const outputPath = join(dir, "report.json");
+    writeFileSync(inputPath, appended.join(""), "utf8");
+    const res = spawnSync(
+      process.execPath,
+      [bin, "trajectory-report", "--input", inputPath, "--output", outputPath, "--label", "spawned"],
+      { encoding: "utf8" },
+    );
+    assert.equal(res.status, 0, res.stderr);
+    assert.match(res.stdout, /trajectory-eval: spawned/);
+    const report = JSON.parse(readFileSync(outputPath, "utf8"));
+    assert.equal(report.tool, "secondjudge_trajectory_eval");
+    assert.equal(report.label, "spawned");
+    assert.equal(report.summary.total, 1);
+    assert.equal(report.summary.actions.retry, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
