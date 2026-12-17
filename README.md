@@ -83,7 +83,7 @@ The payoff: when your agent says "done", you can trust the evidence behind it an
 - [x] 🖼️ **Multimodal inputs**: attach text, images, audio, video, and PDFs (up to 16 media items per call) through OpenRouter or a compatible endpoint when your model supports that modality.
 - [x] 🔑 **Your key, your model**: use TypeSafe direct, any provider-qualified OpenRouter Decisions model, Cloudflare Workers AI, Vercel AI Gateway, OpenAI-format Decisions endpoints, or a Jev/System One-compatible endpoint. Each result reports `model_status` as `verified`, `available`, or `unverified`.
 - [x] 🧰 **Any MCP harness**: Claude Code, Codex, Grok Build (formerly Cursor), OpenCode, Gemini CLI, Cline, Windsurf, Amp, and any standard MCP client.
-- [x] 📦 **Skill included**: the agent-assisted install copies the `skills/secondjudge/` folder (`SKILL.md` and `reference/tools.md`) into your skills directory when supported, so your agent knows when and how to call each tool and can route `ask sj` requests automatically.
+- [x] 📦 **Skill included**: the agent-assisted install copies the `skills/secondjudge/` folder (`SKILL.md`, `reference/tools.md`, `reference/agent-policy.md`) into your skills directory when supported, so your agent knows when and how to call each tool and can route `ask sj` requests automatically.
 - [x] 🆓 **Free and open source**: MIT licensed, no paid tier or license keys. You pay only your decision-model provider.
 
 ## ⚡ Quick start
@@ -92,7 +92,7 @@ Requires **Node.js 22+**. The agent install prompt below checks for it and helps
 
 ### 1. Let your agent install it (easiest)
 
-Paste this prompt into your coding agent. It checks for Node.js 22+, detects your harness, registers Second Judge, stores your provider key safely, copies the skill when supported, adds the one-line calling rule (idempotently, so re-runs do not duplicate it), and runs a smoke test.
+Paste this prompt into your coding agent. It checks for Node.js 22+, detects your harness, registers Second Judge, stores your provider key safely, copies the skill when supported, adds the mandatory-trigger rule and receipt contract (idempotently, so re-runs do not duplicate it), and runs a smoke test.
 
 <details>
 <summary><strong>Copy the install prompt for your agent</strong></summary>
@@ -108,7 +108,7 @@ Default to Jev 1.16 on OpenRouter: `OPENROUTER_API_KEY`, `SECONDJUDGE_PROVIDER=o
 
 After installing, tell me to restart/reload my harness, verify the `secondjudge_*` tools load, run one smoke test with `secondjudge_probability`, and show me model, model_status, provider, and usage.
 
-Also wire the calling rule and skill into my harness. Append (without overwriting existing notes) the one-line Second Judge rule from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my existing default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If those markers already exist, update the rule between them instead of adding a duplicate. Copy the whole skills/secondjudge folder into my skills directory if supported, replacing any older copy rather than duplicating it; if my harness has no writable instruction file or skills directory, show me the exact rule and path to add manually.
+Also wire the calling rule and skill into my harness. Append (without overwriting existing notes) the Second Judge agent rule block from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my existing default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If those markers already exist, update the rule between them instead of adding a duplicate. Copy the whole skills/secondjudge folder into my skills directory if supported, replacing any older copy rather than duplicating it; if my harness has no writable instruction file or skills directory, show me the exact rule and path to add manually.
 ```
 
 </details>
@@ -288,7 +288,7 @@ Second Judge returns an `escalate` action with the failing claim marked `contrad
 
 </details>
 
-More patterns in [examples/](examples/): gate harness tool calls with hooks, or classify a feed with Exa search.
+More patterns in [examples/](examples/): gate harness tool calls with hooks, classify a feed with Exa search, or enforce the gate in OpenCode with the [completion gate plugin](examples/opencode-gate/).
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 

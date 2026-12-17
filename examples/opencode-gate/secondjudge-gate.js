@@ -1,0 +1,234 @@
+/**
+ * Second Judge completion gate for OpenCode.
+ *
+ * 1. tool.execute.before: blocks "backlog task edit <ID> -s Done" unless the task
+ *    file contains an accepted secondjudge_gate receipt line.
+ * 2. tool.execute.after: after "backlog init", adds the default DoD gate item to
+ *    the new project's backlog config; tracks edits vs secondjudge_* calls.
+ * 3. experimental.chat.system.transform: reminds the model to gate/verify when
+ *    changes happened since the last secondjudge_* call.
+ * 4. event: writes session.end records to secondjudge-audit.jsonl for measurement.
+ */
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+
+const DOD_ITEM = "secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes.";
+const RECEIPT_RE = /(?:\bSecond Judge:\s*✅\s*(?:Accepted|Checked and approved|Passed)\b[^\r\n]*\bsecondjudge_gate\b|\bSecondJudge:\s*secondjudge_gate\b[^\r\n]*\|\s*(?:✅\s*)?accepted\b)/i;
+const AUDIT_FILE = path.join(os.homedir(), ".config", "opencode", "secondjudge-audit.jsonl");
+
+function audit(record) {
+  try {
+    fs.appendFileSync(AUDIT_FILE, JSON.stringify({ ts: new Date().toISOString(), ...record }) + "\n");
+  } catch {}
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function readConfigDir(cwd) {
+  const candidates = [
+    path.join(cwd, "backlog.config.yml"),
+    path.join(cwd, "backlog", "config.yml"),
+    path.join(cwd, ".backlog", "config.yml"),
+  ];
+  for (const file of candidates) {
+    try {
+      const text = fs.readFileSync(file, "utf8");
+      const m = text.match(/^backlog_directory:\s*["']?([^"'\r\n#]+)/m);
+      if (m && m[1]) return m[1].trim();
+    } catch {}
+  }
+  return null;
+}
+
+function findBacklogConfigFiles(cwd) {
+  const dirs = new Set(["backlog", ".backlog"]);
+  const configured = readConfigDir(cwd);
+  if (configured) dirs.add(configured);
+  const files = [path.join(cwd, "backlog.config.yml")];
+  for (const d of dirs) {
+    files.push(path.join(cwd, d, "config.yml"));
+    files.push(path.join(cwd, d, "config.yaml"));
+  }
+  return files;
+}
+
+function findTaskFile(cwd, id) {
+  const dirs = new Set(["backlog", ".backlog"]);
+  const configured = readConfigDir(cwd);
+  if (configured) dirs.add(configured);
+  const re = new RegExp("^" + escapeRegExp(id) + "(?:\\s+-|\\s|\\.md)", "i");
+  const stack = [];
+  for (const d of dirs) stack.push(path.join(cwd, d, "tasks"));
+  while (stack.length) {
+    const dir = stack.pop();
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+    for (const ent of entries) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) stack.push(full);
+      else if (ent.isFile() && ent.name.toLowerCase().endsWith(".md") && re.test(ent.name)) {
+        return { file: full, content: fs.readFileSync(full, "utf8") };
+      }
+    }
+  }
+  return null;
+}
+
+function parseStatusChange(command) {
+  if (!/\bbacklog(?:\.ps1|\.cmd|\.exe)?\s+task\s+edit\b/i.test(command)) return null;
+  const m = command.match(/(?:^|\s)(?:-s|--status)(?:=|\s+)(?:"([^"]+)"|'([^']+)'|([^\s"']+))/i);
+  if (!m) return null;
+  const status = (m[1] || m[2] || m[3] || "").trim();
+  if (status.toLowerCase() !== "done") return null;
+  const ids = Array.from(new Set(command.match(/\b[A-Za-z][A-Za-z0-9]*-\d+\b/g) || []));
+  return { status, ids };
+}
+
+function injectDod(cwd) {
+  for (const file of findBacklogConfigFiles(cwd)) {
+    try {
+      if (!fs.existsSync(file)) continue;
+      const text = fs.readFileSync(file, "utf8");
+      if (/^definition_of_done:/m.test(text)) return file;
+      const prefix = text.endsWith("\n") ? "" : "\n";
+      const block = prefix + "definition_of_done:\n  - \"" + DOD_ITEM + "\"\n";
+      fs.writeFileSync(file, text + block, "utf8");
+      return file;
+    } catch {}
+  }
+  return null;
+}
+
+const MUTATING_TOOL_RE = /^(edit|write|patch|multiedit|apply_patch|notebookedit)/i;
+const MUTATING_BASH_RE = /(Set-Content|Add-Content|Out-File|New-Item\s+-ItemType\s+File|Remove-Item|Move-Item|Copy-Item|(^|[^0-9])>{1,2}\s*[^&]|sed\s+-i|git\s+(commit|merge|rebase|reset|checkout|switch|cherry-pick)|npm\s+(install|i|run\s+build)|pnpm\s+(install|add|run\s+build)|yarn\s+(install|add)|apply_patch|backlog\s+task\s+(create|edit))/i;
+
+async function SecondJudgeGatePlugin(ctx) {
+  const defaultCwd = (ctx && ctx.directory) || process.cwd();
+  const sessions = new Map();
+  const sessionDirs = new Map();
+  let lastActiveSessionId = null;
+
+  const getState = (id) => {
+    const key = id || "default";
+    if (!sessions.has(key)) {
+      sessions.set(key, { dirty: false, judgedSinceDirty: false, judgeCalls: 0, dirtyEvents: 0 });
+    }
+    return sessions.get(key);
+  };
+
+  return {
+    "tool.execute.before": async (input, output) => {
+      const tool = String((input && input.tool) || "");
+      if (!/bash|shell/i.test(tool)) return;
+      const args = (output && output.args) || {};
+      const command = String(args.command || "");
+      if (!command) return;
+      const cwd = args.workdir || args.cwd || sessionDirs.get(input && input.sessionID) || defaultCwd;
+      if (!/\bbacklog(?:\.ps1|\.cmd|\.exe)?\s+task\s+edit\b/i.test(command)) return;
+      const change = parseStatusChange(command);
+      if (!change || !change.ids.length) return;
+      for (const id of change.ids) {
+        const task = findTaskFile(cwd, id);
+        if (!task) continue;
+        if (!RECEIPT_RE.test(task.content)) {
+          audit({ type: "blocked", sessionID: input && input.sessionID, task: id, cwd });
+          throw new Error(
+            "Second Judge gate blocked marking " + id + " Done. The task has no accepted secondjudge_gate receipt. " +
+            "Run secondjudge_gate on the final diff, test output, and claims first. " +
+            "Only if it auto-accepts, run: backlog task edit " + id + " --append-notes \"🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; <x/y> statements confirmed)\" and then mark Done. " +
+            "If it does not auto-accept, leave the task In Progress and report the unresolved items."
+          );
+        }
+      }
+    },
+
+    "tool.execute.after": async (input, output) => {
+      const tool = String((input && input.tool) || "");
+      const sid = input && input.sessionID;
+      if (sid) lastActiveSessionId = sid;
+      const st = getState(sid);
+      const args = (output && output.args) || {};
+      const command = String(args.command || "");
+
+      if (/secondjudge/i.test(tool)) {
+        st.judgeCalls += 1;
+        st.judgedSinceDirty = true;
+        audit({ type: "judge_call", sessionID: sid, tool });
+        return;
+      }
+
+      if (/\bbacklog(?:\.ps1|\.cmd|\.exe)?\s+init\b/i.test(command)) {
+        const cwd = args.workdir || args.cwd || sessionDirs.get(sid) || defaultCwd;
+        const file = injectDod(cwd);
+        audit({ type: "dod_injected", sessionID: sid, file });
+      }
+
+      let dirty = MUTATING_TOOL_RE.test(tool);
+      if (!dirty && /bash|shell/i.test(tool) && command && MUTATING_BASH_RE.test(command)) dirty = true;
+      if (dirty) {
+        st.dirty = true;
+        st.dirtyEvents += 1;
+        st.judgedSinceDirty = false;
+      }
+    },
+
+    "experimental.chat.system.transform": async (_input, output) => {
+      let pending = false;
+      const active = lastActiveSessionId ? sessions.get(lastActiveSessionId) : null;
+      if (active) {
+        pending = active.dirty && !active.judgedSinceDirty;
+      } else {
+        for (const st of sessions.values()) {
+          if (st.dirty && !st.judgedSinceDirty) { pending = true; break; }
+        }
+      }
+      if (!pending) return;
+      output.system = output.system || [];
+      output.system.push(
+        "[Second Judge] Files or commands changed since the last secondjudge_* call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)."
+      );
+    },
+
+    event: async ({ event } = {}) => {
+      if (!event) return;
+      const props = event.properties || {};
+      const info = props.info || {};
+      const sid = props.sessionID || info.id;
+      if ((event.type === "session.created" || event.type === "session.updated") && sid && info.directory) {
+        sessionDirs.set(sid, info.directory);
+      }
+      if (event.type === "session.idle") {
+        const st = sid ? sessions.get(sid) : null;
+        if (st) {
+          audit({
+            type: "session_idle",
+            sessionID: sid,
+            dirty: st.dirty,
+            judgedSinceDirty: st.judgedSinceDirty,
+            judgeCalls: st.judgeCalls,
+            dirtyEvents: st.dirtyEvents,
+            unjudged: st.dirty && !st.judgedSinceDirty,
+          });
+        }
+      }
+      if (event.type === "session.deleted" && sid) {
+        sessions.delete(sid);
+        sessionDirs.delete(sid);
+      }
+    },
+  };
+}
+
+SecondJudgeGatePlugin._internals = { parseStatusChange, findTaskFile, RECEIPT_RE, DOD_ITEM, injectDod };
+
+const secondJudgeGateExport = { server: SecondJudgeGatePlugin };
+Object.defineProperty(secondJudgeGateExport, "id", {
+  value: "secondjudge-gate",
+  enumerable: false,
+  writable: false,
+  configurable: false,
+});
+module.exports = secondJudgeGateExport;
