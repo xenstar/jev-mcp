@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Changed the default decision model to Jev 1.16 LTSafe (`jev-1.16.0`). OpenRouter maps it to `typesafe/jev-1.16`; `jev-latest` remains supported as the floating latest alias.
+- Added Windows autostart for the shared HTTP server: `scripts/windows/install-http-autostart.ps1` registers the logon Scheduled Task `SecondJudge-HttpMCP` with a configurable delay (default 120 seconds after logon), installs a supervisor that restarts crashed servers, refuses to double-bind the port, and rotates logs, and supports `-StartNow` and `-Uninstall`. Credentials stay in the user environment; scripts are included in the npm package.
 
 ## 0.16.0
 

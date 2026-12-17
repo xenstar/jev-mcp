@@ -1,0 +1,214 @@
+#requires -Version 5.1
+<#
+.SYNOPSIS
+  Registers a Windows logon Scheduled Task that starts the shared Second Judge
+  HTTP MCP server after a configurable delay, and keeps it running.
+.DESCRIPTION
+  Copies secondjudge-http-supervisor.ps1 into a per-user install directory,
+  registers an AtLogOn Scheduled Task for the current user (default delay:
+  120 seconds so boot settles), and optionally starts it immediately.
+  Credentials are read from the user environment at runtime; no secrets are
+  written to the task, scripts, or logs.
+#>
+[CmdletBinding()]
+param(
+  [string]$TaskName = 'SecondJudge-HttpMCP',
+  [ValidateRange(1, 65535)][int]$Port = 8080,
+  [string]$BindHost = '127.0.0.1',
+  [ValidateRange(0, 3600)][int]$DelaySeconds = 120,
+  [string]$Provider = 'openrouter',
+  [string]$Model = 'jev-1.16.0',
+  [string]$NodePath = '',
+  [string]$EntryPath = '',
+  [string]$InstallDir = '',
+  [switch]$StartNow,
+  [switch]$Uninstall
+)
+
+$ErrorActionPreference = 'Stop'
+
+if (-not $InstallDir) {
+  $InstallDir = Join-Path $env:LOCALAPPDATA 'secondjudge-mcp\http'
+}
+
+function Get-PersistedEnv([string]$Name) {
+  foreach ($scope in @('User', 'Machine')) {
+    $value = [Environment]::GetEnvironmentVariable($Name, $scope)
+    if ($value) { return $value }
+  }
+  return $null
+}
+
+function ConvertTo-QuotedArgument([string]$Value) {
+  if ($Value -match '"') { throw "Argument contains a double quote: $Value" }
+  return '"' + $Value + '"'
+}
+
+if ($Uninstall) {
+  $existing = Get-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue
+  if (-not $existing) {
+    Write-Host "Scheduled task '$TaskName' is not registered."
+    return
+  }
+  try { Stop-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue } catch { }
+  Unregister-ScheduledTask -TaskName $TaskName -TaskPath '\' -Confirm:$false
+  Write-Host "Removed scheduled task '$TaskName'. If a server process is still listening on port $Port, stop it separately."
+  Write-Host "Installed files and logs remain under $InstallDir."
+  return
+}
+
+if (-not $NodePath) {
+  $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
+  if ($nodeCmd) { $NodePath = $nodeCmd.Source }
+}
+if (-not $NodePath -or -not (Test-Path -LiteralPath $NodePath)) {
+  throw 'Node.js was not found. Install Node.js 22+ or pass -NodePath.'
+}
+$nodeVersion = (& $NodePath --version 2>$null)
+if ($LASTEXITCODE -ne 0 -or -not $nodeVersion) {
+  throw "Could not run Node.js at $NodePath."
+}
+$nodeMajor = [int](($nodeVersion -replace '^v', '') -split '\.')[0]
+if ($nodeMajor -lt 22) {
+  throw "Node.js 22+ is required; found $nodeVersion at $NodePath."
+}
+
+if (-not $EntryPath) {
+  $candidates = New-Object System.Collections.Generic.List[string]
+  if ($env:LOCALAPPDATA) {
+    $candidates.Add((Join-Path $env:LOCALAPPDATA 'mcp-servers\secondjudge-mcp\node_modules\secondjudge-mcp\dist\index.js'))
+  }
+  if ($env:APPDATA) {
+    $candidates.Add((Join-Path $env:APPDATA 'npm\node_modules\secondjudge-mcp\dist\index.js'))
+  }
+  try {
+    $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
+    if ($npmCmd) {
+      $globalRoot = (& $npmCmd.Source root -g 2>$null | Select-Object -First 1)
+      if ($globalRoot) {
+        $candidates.Add((Join-Path $globalRoot 'secondjudge-mcp\dist\index.js'))
+      }
+    }
+  } catch { }
+  $EntryPath = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+}
+if (-not $EntryPath -or -not (Test-Path -LiteralPath $EntryPath)) {
+  throw 'secondjudge-mcp entry point was not found. Install secondjudge-mcp (for example npm install -g secondjudge-mcp) or pass -EntryPath.'
+}
+
+$providerKey = $Provider.ToLowerInvariant()
+$missing = @()
+switch ($providerKey) {
+  'openrouter' {
+    if (-not (Get-PersistedEnv 'OPENROUTER_API_KEY')) { $missing += 'OPENROUTER_API_KEY' }
+  }
+  'typesafe' {
+    if (-not (Get-PersistedEnv 'TYPESAFE_API_KEY')) { $missing += 'TYPESAFE_API_KEY' }
+  }
+  'cloudflare' {
+    if (-not ((Get-PersistedEnv 'SECONDJUDGE_CLOUDFLARE_API_TOKEN') -or (Get-PersistedEnv 'CLOUDFLARE_API_TOKEN'))) {
+      $missing += 'CLOUDFLARE_API_TOKEN (or SECONDJUDGE_CLOUDFLARE_API_TOKEN)'
+    }
+    if (-not (Get-PersistedEnv 'CLOUDFLARE_ACCOUNT_ID')) { $missing += 'CLOUDFLARE_ACCOUNT_ID' }
+  }
+  'vercel' {
+    if (-not (Get-PersistedEnv 'AI_GATEWAY_API_KEY')) { $missing += 'AI_GATEWAY_API_KEY' }
+  }
+  'openai-decisions' {
+    foreach ($name in @('SECONDJUDGE_API_KEY', 'SECONDJUDGE_API_BASE_URL')) {
+      if (-not (Get-PersistedEnv $name)) { $missing += $name }
+    }
+  }
+  'compatible' {
+    foreach ($name in @('SECONDJUDGE_API_KEY', 'SECONDJUDGE_API_BASE_URL')) {
+      if (-not (Get-PersistedEnv $name)) { $missing += $name }
+    }
+  }
+}
+if ($missing.Count -gt 0) {
+  throw "Missing user or machine environment variable(s) for provider '$providerKey': $($missing -join ', '). Set them in your user environment first; the logon task reads credentials at runtime from that environment."
+}
+
+foreach ($pair in @(
+    @('TaskName', $TaskName),
+    @('BindHost', $BindHost),
+    @('Provider', $Provider),
+    @('Model', $Model)
+  )) {
+  if ($pair[1] -match '[\r\n"]') { throw "Invalid character in -$($pair[0])." }
+}
+
+$supervisorSource = Join-Path $PSScriptRoot 'secondjudge-http-supervisor.ps1'
+if (-not (Test-Path -LiteralPath $supervisorSource)) {
+  throw "Supervisor script not found next to installer: $supervisorSource"
+}
+
+New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+$supervisorPath = Join-Path $InstallDir 'supervisor.ps1'
+Copy-Item -LiteralPath $supervisorSource -Destination $supervisorPath -Force
+$logDir = Join-Path $InstallDir 'logs'
+
+$user = if ($env:USERDOMAIN) { "$env:USERDOMAIN\$env:USERNAME" } else { $env:USERNAME }
+
+$actionArguments = @(
+  '-NoProfile',
+  '-NonInteractive',
+  '-WindowStyle', 'Hidden',
+  '-ExecutionPolicy', 'Bypass',
+  '-File', (ConvertTo-QuotedArgument $supervisorPath),
+  '-EntryPath', (ConvertTo-QuotedArgument $EntryPath),
+  '-NodePath', (ConvertTo-QuotedArgument $NodePath),
+  '-Port', [string]$Port,
+  '-BindHost', (ConvertTo-QuotedArgument $BindHost),
+  '-Provider', (ConvertTo-QuotedArgument $Provider),
+  '-Model', (ConvertTo-QuotedArgument $Model),
+  '-LogDir', (ConvertTo-QuotedArgument $logDir)
+) -join ' '
+
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $actionArguments -WorkingDirectory $InstallDir
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+if ($DelaySeconds -gt 0) {
+  if (($DelaySeconds % 60) -eq 0) {
+    $trigger.Delay = ('PT{0}M' -f [int]($DelaySeconds / 60))
+  } else {
+    $trigger.Delay = ('PT{0}S' -f $DelaySeconds)
+  }
+}
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+  -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
+  -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 5)
+
+Register-ScheduledTask -TaskName $TaskName -TaskPath '\' -Action $action -Trigger $trigger `
+  -Settings $settings -Principal $principal -Force `
+  -Description 'Starts and supervises the shared Second Judge HTTP MCP server on loopback after logon.' | Out-Null
+
+Write-Host "Registered scheduled task '$TaskName' for $user (logon delay: ${DelaySeconds}s)."
+Write-Host "Supervisor: $supervisorPath"
+Write-Host "Server: http://${BindHost}:${Port}/mcp (health: http://${BindHost}:${Port}/health)"
+Write-Host "Logs: $logDir"
+
+if ($StartNow) {
+  $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+  if (-not $listener) {
+    Start-ScheduledTask -TaskName $TaskName -TaskPath '\'
+  }
+  $healthHost = if ($BindHost -eq '0.0.0.0' -or $BindHost -eq '::') { '127.0.0.1' } else { $BindHost }
+  $healthUrl = "http://${healthHost}:${Port}/health"
+  $deadline = (Get-Date).AddSeconds(30)
+  $healthy = $false
+  while ((Get-Date) -lt $deadline) {
+    Start-Sleep -Milliseconds 500
+    try {
+      $response = Invoke-WebRequest -Uri $healthUrl -UseBasicParsing -TimeoutSec 2
+      if ($response.StatusCode -eq 200) {
+        $healthy = $true
+        break
+      }
+    } catch { }
+  }
+  if (-not $healthy) {
+    throw "Health check failed at $healthUrl. See logs in $logDir."
+  }
+  Write-Host "Health check passed: $healthUrl"
+}

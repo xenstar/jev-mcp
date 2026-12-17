@@ -224,6 +224,8 @@ npx -y secondjudge-mcp --http
 
 It listens on `PORT` (default `8080`), serves MCP at `/mcp` (default `http://127.0.0.1:8080/mcp`), and exposes `/health`. Bind `HOST=0.0.0.0` explicitly to serve beyond localhost. `SECONDJUDGE_MCP_AUTH_TOKEN` is required for non-loopback hosts. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for bearer tokens, URL path tokens, and transport details.
 
+On Windows, `scripts/windows/install-http-autostart.ps1` registers a logon Scheduled Task that starts the shared server after a two-minute delay (configurable with `-DelaySeconds`) and keeps it supervised across restarts. See [docs/install/README.md](docs/install/README.md#optional-shared-http-server) for options and uninstall.
+
 </details>
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
