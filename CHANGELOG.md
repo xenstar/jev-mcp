@@ -18,6 +18,7 @@
 - Added the `secondjudge-mcp trajectory-eval` offline CLI for JSONL or JSON-array trajectory sets: it runs the guard preset with bounded concurrency, writes a `secondjudge_trajectory_eval` report aggregating statuses, actions, failure modes, metrics, evidence spans, and usage, and adds current-minus-baseline deltas with `--baseline`. Per-item failures are recorded fail-closed as `error` + `guard.action: "review"`.
 - Updated README, docs/TOOLS.md, docs/CONFIGURATION.md, and the secondjudge skill guidance for the guard preset, recommended-action handling, and offline report workflow; added unit, mock-tool, and CLI tests.
 - Added Windows autostart for the shared HTTP server: `scripts/windows/install-http-autostart.ps1` registers the logon Scheduled Task `SecondJudge-HttpMCP` with a configurable delay (default 120 seconds after logon), installs a supervisor that restarts crashed servers, refuses to double-bind the port, and rotates logs, and supports `-StartNow` and `-Uninstall`. Credentials stay in the user environment; scripts are included in the npm package.
+- Added the gate preflight helper (`scripts/gate-preflight.mjs`): it builds `secondjudge_gate` packets from declared commands, extracts and validates counts/exit codes before writing, emits one claim per check with raw evidence, validates UTF-8 file content without U+FFFD, and writes ASCII-safe JSON so emoji survive transport and parse back intact (`docs/gate-preflight.md`).
 
 ## 0.16.0
 
