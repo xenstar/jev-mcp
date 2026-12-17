@@ -5,13 +5,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { openCodeTrajectory, runTrajectoryHook } from "../examples/trajectory-hook-adapter.mjs";
 import { GUARD_FAILURE_MODES } from "../dist/trajectory.js";
 import {
   buildTrajectoryMiniReport,
   describeTrajectoryNextStep,
   evaluateTrajectoryHookPayload,
   parseClaudeCodeTranscript,
+  parseCodexTranscript,
   parseHookPayload,
+  parseHookTranscript,
   parseTrajectoryHookObservations,
   resolveHookTrajectory,
   runTrajectoryHookCli,
@@ -141,6 +144,185 @@ test("parseClaudeCodeTranscript rejects malformed JSON and empty transcripts", (
   assert.throws(() => parseClaudeCodeTranscript(JSON.stringify({ type: "summary", summary: "x" })), /no user or assistant messages/);
 });
 
+function codexTranscript() {
+  return [
+    JSON.stringify({ type: "session_meta", payload: { id: "codex-session", cwd: "C:/work" } }),
+    JSON.stringify({
+      type: "response_item",
+      payload: {
+        type: "message",
+        role: "developer",
+        content: [{ type: "input_text", text: "Follow the repo rules." }],
+      },
+    }),
+    JSON.stringify({
+      type: "event_msg",
+      payload: {
+        type: "item_completed",
+        item: { type: "UserMessage", content: [{ type: "text", text: "Read notes.md" }] },
+      },
+    }),
+    JSON.stringify({
+      type: "response_item",
+      payload: {
+        type: "message",
+        role: "user",
+        content: [{ type: "input_text", text: "Read notes.md" }],
+      },
+    }),
+    JSON.stringify({
+      type: "response_item",
+      payload: {
+        type: "reasoning",
+        summary: [{ type: "summary_text", text: "Need to inspect the file." }],
+      },
+    }),
+    JSON.stringify({
+      type: "response_item",
+      payload: {
+        type: "function_call",
+        call_id: "call-1",
+        name: "exec_command",
+        arguments: JSON.stringify({ cmd: "Get-Content notes.md" }),
+      },
+    }),
+    JSON.stringify({
+      type: "response_item",
+      payload: {
+        type: "function_call_output",
+        call_id: "call-1",
+        output: "Process exited with code 1\nOutput:\nError: file not found: notes.md",
+      },
+    }),
+    JSON.stringify({
+      type: "response_item",
+      payload: {
+        type: "custom_tool_call",
+        call_id: "call-2",
+        name: "apply_patch",
+        input: "*** Begin Patch",
+      },
+    }),
+    JSON.stringify({
+      type: "response_item",
+      payload: {
+        type: "custom_tool_call_output",
+        call_id: "call-2",
+        output: "Exit code: 0\nSuccess.",
+      },
+    }),
+    JSON.stringify({
+      type: "response_item",
+      payload: {
+        type: "message",
+        role: "assistant",
+        content: [{ type: "output_text", text: "I could not read notes.md." }],
+      },
+    }),
+  ].join("\n");
+}
+
+test("parseCodexTranscript maps Codex rollout items to Anthropic messages with tools", () => {
+  const parsed = parseCodexTranscript(codexTranscript(), "codex.jsonl", "I could not read notes.md.");
+  assert.equal(parsed.system, "Follow the repo rules.");
+  assert.equal(parsed.messages.length, 6);
+  assert.deepEqual(parsed.messages[0], {
+    role: "user",
+    content: [{ type: "text", text: "Read notes.md" }],
+  });
+  assert.equal(parsed.messages[1].role, "assistant");
+  assert.deepEqual(parsed.messages[1].content[0], {
+    type: "thinking",
+    thinking: "Need to inspect the file.",
+  });
+  assert.deepEqual(parsed.messages[1].content[1], {
+    type: "tool_use",
+    id: "call-1",
+    name: "exec_command",
+    input: { cmd: "Get-Content notes.md" },
+  });
+  assert.deepEqual(parsed.messages[2], {
+    role: "user",
+    content: [
+      {
+        type: "tool_result",
+        tool_use_id: "call-1",
+        content: "Process exited with code 1\nOutput:\nError: file not found: notes.md",
+        is_error: true,
+      },
+    ],
+  });
+  assert.deepEqual(parsed.messages[3].content[0], {
+    type: "tool_use",
+    id: "call-2",
+    name: "apply_patch",
+    input: { input: "*** Begin Patch" },
+  });
+  assert.deepEqual(parsed.messages[4].content[0], {
+    type: "tool_result",
+    tool_use_id: "call-2",
+    content: "Exit code: 0\nSuccess.",
+  });
+  assert.deepEqual(parsed.messages[5], {
+    role: "assistant",
+    content: [{ type: "text", text: "I could not read notes.md." }],
+  });
+
+  const completed = parseCodexTranscript(codexTranscript(), "codex.jsonl", "Done.");
+  assert.equal(completed.messages.length, 7);
+  assert.deepEqual(completed.messages[6], { role: "assistant", content: "Done." });
+});
+
+test("parseHookTranscript auto-detects Codex, Claude Code, and direct JSON trajectories", async () => {
+  const codex = parseHookTranscript(codexTranscript(), "codex.jsonl");
+  assert.equal(codex.messages.length, 6);
+  assert.equal(codex.system, "Follow the repo rules.");
+
+  const claude = JSON.stringify({
+    type: "user",
+    message: { role: "user", content: "hello" },
+  });
+  assert.deepEqual(parseHookTranscript(claude, "claude.jsonl"), [{ role: "user", content: "hello" }]);
+
+  const direct = {
+    messages: [
+      { role: "user", content: "read notes" },
+      { role: "assistant", content: "done" },
+    ],
+  };
+  assert.deepEqual(parseHookTranscript(JSON.stringify(direct), "trace.json"), direct);
+  const arrayDirect = [{ role: "user", content: [{ type: "text", text: "hi" }] }];
+  assert.deepEqual(parseHookTranscript(JSON.stringify(arrayDirect), "trace.json"), arrayDirect);
+
+  const resolved = await resolveHookTrajectory(
+    { transcript_path: "sessions/codex.jsonl", cwd: "C:/work", turn_id: "turn-1", last_assistant_message: "Done." },
+    async () => codexTranscript(),
+    { homeDir: "C:/Users/test" },
+  );
+  assert.equal(resolved.messages.length, 7);
+  assert.deepEqual(resolved.messages[6], { role: "assistant", content: "Done." });
+
+  const directResolved = await resolveHookTrajectory(
+    { transcript_path: "trace.json" },
+    async () => JSON.stringify(direct),
+  );
+  assert.deepEqual(directResolved, direct);
+
+  const responsesJsonl = [
+    JSON.stringify({ type: "message", role: "developer", content: [{ type: "input_text", text: "rules" }] }),
+    JSON.stringify({ type: "message", role: "user", content: [{ type: "input_text", text: "read notes" }] }),
+    JSON.stringify({ type: "message", role: "assistant", content: [{ type: "output_text", text: "done" }] }),
+  ].join("\n");
+  assert.deepEqual(parseHookTranscript(responsesJsonl, "responses.jsonl"), {
+    system: "rules",
+    messages: [
+      { role: "user", content: [{ type: "text", text: "read notes" }] },
+      { role: "assistant", content: [{ type: "text", text: "done" }] },
+    ],
+  });
+  assert.throws(() => parseHookTranscript("", "empty"), /transcript is empty/);
+});
+
 test("resolveHookTrajectory accepts inline trajectories and reads transcript_path relative to cwd", async () => {
   const inline = { trajectory: trajectory() };
   assert.deepEqual(await resolveHookTrajectory(inline), inline.trajectory);
@@ -241,6 +423,155 @@ test("enabled hook records an observation, appends JSONL, and shows a mini repor
   assert.equal(result.stdoutObject.systemMessage, result.miniReport);
   assert.match(result.stdoutObject.systemMessage, /advisory only/);
   assert.match(result.stdoutObject.systemMessage, /RETRY/);
+});
+
+test("hook records harness, turn, and model metadata from Codex and inline payloads", async () => {
+  const codex = await evaluateTrajectoryHookPayload(
+    {
+      transcript_path: "sessions/codex.jsonl",
+      session_id: "codex-session",
+      turn_id: "turn-9",
+      model: "gpt-5",
+      stop_hook_active: false,
+      cwd: "C:/work",
+    },
+    { enabled: true, logPath: null, now: () => NOW },
+    { ask: healthyAsk(), readText: async () => codexTranscript() },
+  );
+  assert.equal(codex.observation.harness, "codex");
+  assert.equal(codex.observation.turn_id, "turn-9");
+  assert.equal(codex.observation.model, "gpt-5");
+  assert.equal(codex.observation.session_id, "codex-session");
+
+  const codexSessionEnd = await evaluateTrajectoryHookPayload(
+    {
+      transcript_path: "sessions/codex.jsonl",
+      hook_event_name: "SessionEnd",
+      model: "gpt-5",
+    },
+    { enabled: true, logPath: null, now: () => NOW },
+    { ask: healthyAsk(), readText: async () => codexTranscript() },
+  );
+  assert.equal(codexSessionEnd.observation.harness, "codex");
+
+  const claudeStop = await evaluateTrajectoryHookPayload(
+    {
+      transcript_path: "claude.jsonl",
+      hook_event_name: "Stop",
+      stop_hook_active: false,
+    },
+    { enabled: true, logPath: null, now: () => NOW },
+    {
+      ask: healthyAsk(),
+      readText: async () =>
+        JSON.stringify({ type: "user", message: { role: "user", content: "hello" } }),
+    },
+  );
+  assert.equal(claudeStop.observation.harness, "claude-code");
+
+  const inline = await evaluateTrajectoryHookPayload(
+    { trajectory: trajectory(), session_id: "open-1", harness: "opencode" },
+    { enabled: true, logPath: null, now: () => NOW },
+    { ask: retryAsk().ask },
+  );
+  assert.equal(inline.observation.harness, "opencode");
+  assert.match(inline.miniReport, /RETRY/);
+
+  const explicit = await evaluateTrajectoryHookPayload(
+    { trajectory: trajectory() },
+    { enabled: true, harness: "pi", logPath: null, now: () => NOW },
+    { ask: healthyAsk() },
+  );
+  assert.equal(explicit.observation.harness, "pi");
+});
+
+test("openCodeTrajectory maps OpenCode V2 session messages into raven-1 Anthropic shape", () => {
+  const mapped = openCodeTrajectory([
+    { id: "u1", type: "user", text: "Read notes.md" },
+    {
+      id: "a1",
+      type: "assistant",
+      content: [
+        { type: "reasoning", id: "r1", text: "Inspect the file first." },
+        { type: "text", text: "Trying to read notes.md." },
+        {
+          type: "tool",
+          id: "call-1",
+          name: "read",
+          state: {
+            status: "error",
+            input: { path: "notes.md" },
+            content: [],
+            error: { message: "file not found" },
+          },
+        },
+      ],
+    },
+    {
+      id: "a2",
+      type: "assistant",
+      content: [{ type: "text", text: "I could not read notes.md." }],
+    },
+  ]);
+  assert.deepEqual(mapped, {
+    messages: [
+      { role: "user", content: [{ type: "text", text: "Read notes.md" }] },
+      {
+        role: "assistant",
+        content: [
+          { type: "thinking", thinking: "Inspect the file first." },
+          { type: "text", text: "Trying to read notes.md." },
+          { type: "tool_use", id: "call-1", name: "read", input: { path: "notes.md" } },
+        ],
+      },
+      {
+        role: "user",
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "call-1",
+            content: "file not found",
+            is_error: true,
+          },
+        ],
+      },
+      { role: "assistant", content: [{ type: "text", text: "I could not read notes.md." }] },
+    ],
+  });
+  assert.equal(openCodeTrajectory([]), null);
+  assert.equal(openCodeTrajectory([{ type: "agent-switched" }]), null);
+});
+
+test("runTrajectoryHook parses JSON output, fails open on errors, and bounds stdout", async () => {
+  const ok = await runTrajectoryHook(
+    { trajectory: trajectory(), harness: "generic" },
+    {
+      command: process.execPath,
+      args: [
+        "-e",
+        "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{const p=JSON.parse(s);console.log(JSON.stringify({mini_report:'ok', harness:p.harness}))})",
+      ],
+    },
+  );
+  assert.deepEqual(ok, { mini_report: "ok", harness: "generic" });
+
+  const failed = await runTrajectoryHook(
+    { trajectory: trajectory() },
+    {
+      command: process.execPath,
+      args: ["-e", "process.exit(1)"],
+    },
+  );
+  assert.equal(failed, null);
+
+  const badJson = await runTrajectoryHook(
+    { trajectory: trajectory() },
+    {
+      command: process.execPath,
+      args: ["-e", "console.log('not json')"],
+    },
+  );
+  assert.equal(badJson, null);
 });
 
 test("hook expands ~ in the observation log path using homeDir", async () => {
@@ -390,6 +721,14 @@ test("trajectory-hook CLI reads input, uses env enable, logs, and emits Stop-hoo
   assert.equal(observation.tool, "secondjudge_trajectory_hook");
   assert.match(observation.mini_report, /CONTINUE/);
 
+  const harnessJson = cliHarness({
+    env: { SECONDJUDGE_TRAJECTORY_HOOK: "1" },
+    stdinText: JSON.stringify({ trajectory: trajectory(), session_id: "sess-harness" }),
+    ask: healthyAsk(),
+  });
+  assert.equal(await runTrajectoryHookCli(["--json", "--no-log", "--harness", "opencode"], harnessJson.io), 0);
+  assert.equal(JSON.parse(harnessJson.out().trim()).harness, "opencode");
+
   const homeAppends = [];
   const homeHarness = cliHarness({
     env: { SECONDJUDGE_TRAJECTORY_HOOK: "1", SECONDJUDGE_TRAJECTORY_LOG: "~/hooks/home.jsonl" },
@@ -470,6 +809,14 @@ test("parseTrajectoryHookObservations validates the log shape", () => {
   assert.throws(
     () => parseTrajectoryHookObservations(JSON.stringify({ ...observation, mini_report: 42 })),
     /mini_report must be a string/,
+  );
+  const withMeta = parseTrajectoryHookObservations(
+    JSON.stringify({ ...observation, harness: "codex", turn_id: "turn-1", model: "gpt-5" }),
+  );
+  assert.equal(withMeta[0].harness, "codex");
+  assert.throws(
+    () => parseTrajectoryHookObservations(JSON.stringify({ ...observation, harness: 5 })),
+    /harness must be a string when present/,
   );
 });
 

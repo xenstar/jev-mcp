@@ -1,7 +1,8 @@
 // Opt-in post-run trajectory evaluation workflow.
 //
-// A harness Stop/SessionEnd hook sends the completed run (a Claude Code style
-// transcript_path + last_assistant_message, or an inline trajectory) to
+// A harness Stop/SessionEnd hook or plugin adapter sends the completed run (a
+// Claude Code/Codex style transcript_path + last_assistant_message, or an
+// inline/generic trajectory) to
 // `secondjudge-mcp trajectory-hook`. When enabled, the hook evaluates the run
 // with the raven-1 guard preset, appends an observation to a local JSONL log,
 // and returns a compact user-facing mini report. Guard actions are advisory
@@ -34,15 +35,19 @@ export const TRAJECTORY_HOOK_TOOL = "secondjudge_trajectory_hook" as const;
 
 export const TRAJECTORY_HOOK_HELP = `Usage: secondjudge-mcp trajectory-hook [options]
 
-Evaluate one completed agent trajectory at the end of a request (Stop/SessionEnd
-hook), print a compact mini report, record the full evidence result in JSONL,
-and optionally apply guard actions. Disabled unless SECONDJUDGE_TRAJECTORY_HOOK
-is truthy or --enable is passed.
+Evaluate one completed agent trajectory at the end of a request (a harness
+Stop/end hook, plugin event, or adapter), print a compact mini report, record
+the full evidence result in JSONL, and optionally apply guard actions. Disabled
+unless SECONDJUDGE_TRAJECTORY_HOOK is truthy or --enable is passed.
 
 Input (stdin or --input) is a JSON object with either:
-  {"trajectory": <raven-1 trajectory>, "session_id"?: ...}
-or a Claude Code style Stop payload with transcript_path and optional
+  {"trajectory": <raven-1 trajectory>, "harness"?: "opencode", "session_id"?: ...}
+or a Claude Code / Codex Stop payload with transcript_path and optional
 last_assistant_message / stop_hook_active / session_id / prompt_id / cwd.
+Transcript files are auto-detected as Claude Code JSONL, Codex rollout JSONL,
+generic JSONL messages, or a direct raven-1 trajectory JSON file. The default
+output is Stop-hook JSON ({systemMessage, decision?, reason?}) for Claude Code
+and Codex; --json emits the observation + mini_report for custom adapters.
 
 Options:
   --enable              Enable evaluation for this invocation
@@ -53,6 +58,7 @@ Options:
   --no-log              Do not append an observation record
   --policy <file>       Guard policy JSON matching guard_policy
   --label <name>        Label for the observation/report item
+  --harness <name>      Harness label for inline/custom adapters (claude-code, codex, opencode, ...)
   --input <file>        Read the hook payload JSON from a file instead of stdin
   --help                Show this help
 
@@ -138,7 +144,10 @@ function mapContentBlocks(content: unknown): string | Record<string, unknown>[] 
   const blocks: Record<string, unknown>[] = [];
   for (const block of content) {
     if (!isRecord(block) || typeof block.type !== "string") continue;
-    if (block.type === "text" && typeof block.text === "string") {
+    if (
+      (block.type === "text" || block.type === "input_text" || block.type === "output_text") &&
+      typeof block.text === "string"
+    ) {
       blocks.push({ type: "text", text: block.text });
     } else if (block.type === "thinking" && typeof block.thinking === "string") {
       blocks.push({ type: "thinking", thinking: block.thinking });
@@ -189,30 +198,41 @@ function extractContentText(content: string | Record<string, unknown>[]): string
 }
 
 type TranscriptMessage = { role: "user" | "assistant"; content: string | Record<string, unknown>[] };
+type TranscriptResult = TranscriptMessage[] | { system: string; messages: TranscriptMessage[] };
 
-/**
- * Convert a Claude Code style JSONL transcript into Anthropic Messages shape,
- * keeping user/assistant turns, tool_use, and tool_result blocks in order.
- * Non-message transcript records (summary, progress, snapshots) are skipped.
- */
-export function parseClaudeCodeTranscript(
-  raw: string,
-  source = "transcript",
-  lastAssistantMessage?: unknown,
-): TranscriptMessage[] | { system: string; messages: TranscriptMessage[] } {
+function parseJsonLines(raw: string, source: string): unknown[] {
   const text = raw.replace(/^\uFEFF/, "");
-  const systemParts: string[] = [];
-  const messages: TranscriptMessage[] = [];
   const lines = text.split(/\r?\n/);
+  const records: unknown[] = [];
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]?.trim();
     if (!line) continue;
-    let record: unknown;
     try {
-      record = JSON.parse(line);
+      records.push(JSON.parse(line));
     } catch {
       throw new Error(`${source}:${index + 1}: invalid JSON`);
     }
+  }
+  return records;
+}
+
+function appendLastAssistantMessage(messages: TranscriptMessage[], lastAssistantMessage?: unknown): void {
+  if (typeof lastAssistantMessage !== "string" || !lastAssistantMessage.trim()) return;
+  const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
+  const lastText = lastAssistant ? extractContentText(lastAssistant.content).trim() : "";
+  if (!lastAssistant || lastText !== lastAssistantMessage.trim()) {
+    messages.push({ role: "assistant", content: lastAssistantMessage });
+  }
+}
+
+function parseClaudeRecords(
+  records: unknown[],
+  source: string,
+  lastAssistantMessage?: unknown,
+): TranscriptResult {
+  const systemParts: string[] = [];
+  const messages: TranscriptMessage[] = [];
+  for (const record of records) {
     if (!isRecord(record)) continue;
     const type = typeof record.type === "string" ? record.type : undefined;
     const message = isRecord(record.message)
@@ -226,7 +246,9 @@ export function parseClaudeCodeTranscript(
         ? type
         : message.role === "user" || message.role === "assistant" || message.role === "system"
           ? message.role
-          : undefined;
+          : message.role === "developer"
+            ? "system"
+            : undefined;
     if (!role) continue;
     const content = mapContentBlocks(message.content);
     if (content === null) continue;
@@ -238,16 +260,299 @@ export function parseClaudeCodeTranscript(
     messages.push({ role, content });
   }
 
-  if (typeof lastAssistantMessage === "string" && lastAssistantMessage.trim()) {
-    const lastAssistant = [...messages].reverse().find((message) => message.role === "assistant");
-    const lastText = lastAssistant ? extractContentText(lastAssistant.content).trim() : "";
-    if (!lastAssistant || lastText !== lastAssistantMessage.trim()) {
-      messages.push({ role: "assistant", content: lastAssistantMessage });
-    }
-  }
-
+  appendLastAssistantMessage(messages, lastAssistantMessage);
   if (messages.length === 0) throw new Error(`${source}: no user or assistant messages found in transcript`);
   return systemParts.length > 0 ? { system: systemParts.join("\n\n"), messages } : messages;
+}
+
+/**
+ * Convert a Claude Code style JSONL transcript into Anthropic Messages shape,
+ * keeping user/assistant turns, tool_use, and tool_result blocks in order.
+ * Non-message transcript records (summary, progress, snapshots) are skipped.
+ */
+export function parseClaudeCodeTranscript(
+  raw: string,
+  source = "transcript",
+  lastAssistantMessage?: unknown,
+): TranscriptResult {
+  return parseClaudeRecords(parseJsonLines(raw, source), source, lastAssistantMessage);
+}
+
+function mapCodexContent(content: unknown): Record<string, unknown>[] | null {
+  if (typeof content === "string") return content.length > 0 ? [{ type: "text", text: content }] : null;
+  if (!Array.isArray(content)) return null;
+  const blocks: Record<string, unknown>[] = [];
+  for (const block of content) {
+    if (!isRecord(block) || typeof block.type !== "string") continue;
+    if (
+      (block.type === "text" || block.type === "input_text" || block.type === "output_text") &&
+      typeof block.text === "string"
+    ) {
+      if (block.text.length > 0) blocks.push({ type: "text", text: block.text });
+    } else if (block.type === "image" && isRecord(block.source)) {
+      blocks.push({ type: "image", source: block.source });
+    } else if (block.type === "image" && typeof block.image_url === "string") {
+      blocks.push({ type: "image", source: { type: "url", url: block.image_url } });
+    }
+  }
+  return blocks.length > 0 ? blocks : null;
+}
+
+function appendCodexBlocks(
+  messages: TranscriptMessage[],
+  role: "user" | "assistant",
+  blocks: Record<string, unknown>[],
+): void {
+  if (blocks.length === 0) return;
+  const last = messages[messages.length - 1];
+  if (last && last.role === role) {
+    const previous =
+      typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content;
+    last.content = [...previous, ...blocks];
+    return;
+  }
+  messages.push({ role, content: blocks });
+}
+
+function parseToolInput(value: unknown): Record<string, unknown> {
+  if (isRecord(value)) return value;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return {};
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (isRecord(parsed)) return parsed;
+    } catch {
+      // Fall through to the raw string shape.
+    }
+    return { input: value };
+  }
+  if (value === undefined || value === null) return {};
+  return { input: value };
+}
+
+function codexToolName(payload: Record<string, unknown>, type: string): string {
+  if (typeof payload.name === "string" && payload.name.trim()) return payload.name.trim();
+  if (type === "local_shell_call") return "local_shell";
+  if (type === "tool_search_call") return "tool_search";
+  if (type === "web_search_call") return "web_search";
+  return type;
+}
+
+function codexToolInput(payload: Record<string, unknown>, type: string): Record<string, unknown> {
+  if (type === "function_call") return parseToolInput(payload.arguments);
+  if (type === "custom_tool_call") return parseToolInput(payload.input);
+  if (type === "tool_search_call") return parseToolInput(payload.arguments ?? payload.query);
+  if (type === "local_shell_call") return parseToolInput(payload.action ?? payload.command ?? payload);
+  if (type === "web_search_call") return parseToolInput(payload.action ?? payload.query);
+  return parseToolInput(payload.arguments ?? payload.input ?? payload.query);
+}
+
+function codexOutputText(output: unknown): string {
+  if (typeof output === "string") return output;
+  if (Array.isArray(output)) {
+    const parts: string[] = [];
+    for (const entry of output) {
+      if (typeof entry === "string") parts.push(entry);
+      else if (isRecord(entry) && typeof entry.text === "string") parts.push(entry.text);
+      else if (entry !== null && entry !== undefined) parts.push(JSON.stringify(entry));
+    }
+    return parts.join("\n");
+  }
+  if (isRecord(output)) {
+    for (const field of ["output", "text", "content", "result"]) {
+      if (typeof output[field] === "string") return output[field];
+    }
+    return JSON.stringify(output);
+  }
+  return output === undefined || output === null ? "" : JSON.stringify(output);
+}
+
+function codexOutputIsError(text: string): boolean {
+  const match = /^(?:Process exited with code|Exit code:)\s*(\d+)\b/m.exec(text);
+  return match !== null && Number(match[1]) !== 0;
+}
+
+const CODEX_TOOL_CALL_TYPES = new Set([
+  "function_call",
+  "custom_tool_call",
+  "tool_search_call",
+  "local_shell_call",
+  "web_search_call",
+]);
+
+const CODEX_TOOL_OUTPUT_TYPES = new Set([
+  "function_call_output",
+  "custom_tool_call_output",
+  "local_shell_call_output",
+  "function_call_result",
+]);
+
+function processCodexItem(
+  item: unknown,
+  messages: TranscriptMessage[],
+  systemParts: string[],
+  fallbackId: string,
+): void {
+  if (!isRecord(item) || typeof item.type !== "string") return;
+  const type = item.type;
+  if (type === "message") {
+    const role = item.role;
+    if (role !== "user" && role !== "assistant" && role !== "system" && role !== "developer") return;
+    const blocks = mapCodexContent(item.content);
+    if (!blocks) return;
+    if (role === "system" || role === "developer") {
+      const text = blocks
+        .map((block) => (block.type === "text" && typeof block.text === "string" ? block.text : ""))
+        .filter(Boolean)
+        .join("\n");
+      if (text.trim()) systemParts.push(text);
+      return;
+    }
+    appendCodexBlocks(messages, role, blocks);
+    return;
+  }
+  if (type === "reasoning") {
+    const summary = Array.isArray(item.summary) ? item.summary : [];
+    const text = summary
+      .map((entry) =>
+        isRecord(entry) && typeof entry.text === "string"
+          ? entry.text
+          : typeof entry === "string"
+            ? entry
+            : "",
+      )
+      .filter(Boolean)
+      .join("\n");
+    if (text.trim()) appendCodexBlocks(messages, "assistant", [{ type: "thinking", thinking: text }]);
+    return;
+  }
+  if (CODEX_TOOL_CALL_TYPES.has(type)) {
+    const callId =
+      typeof item.call_id === "string" && item.call_id.trim()
+        ? item.call_id.trim()
+        : typeof item.id === "string" && item.id.trim()
+          ? item.id.trim()
+          : fallbackId;
+    appendCodexBlocks(messages, "assistant", [
+      {
+        type: "tool_use",
+        id: callId,
+        name: codexToolName(item, type),
+        input: codexToolInput(item, type),
+      },
+    ]);
+    return;
+  }
+  if (CODEX_TOOL_OUTPUT_TYPES.has(type)) {
+    const callId =
+      typeof item.call_id === "string" && item.call_id.trim()
+        ? item.call_id.trim()
+        : typeof item.id === "string" && item.id.trim()
+          ? item.id.trim()
+          : fallbackId;
+    const outputText = codexOutputText(item.output ?? item.result ?? item.content);
+    appendCodexBlocks(messages, "user", [
+      {
+        type: "tool_result",
+        tool_use_id: callId,
+        content: outputText,
+        ...(codexOutputIsError(outputText) ? { is_error: true } : {}),
+      },
+    ]);
+  }
+}
+
+function parseCodexRecords(
+  records: unknown[],
+  source: string,
+  lastAssistantMessage?: unknown,
+): TranscriptResult {
+  const systemParts: string[] = [];
+  const messages: TranscriptMessage[] = [];
+  let itemIndex = 0;
+  const processItem = (item: unknown): void => {
+    itemIndex += 1;
+    processCodexItem(item, messages, systemParts, `codex-tool-${itemIndex}`);
+  };
+  for (const record of records) {
+    if (!isRecord(record)) continue;
+    if (
+      record.type === "compacted" &&
+      isRecord(record.payload) &&
+      Array.isArray(record.payload.replacement_history)
+    ) {
+      messages.length = 0;
+      systemParts.length = 0;
+      for (const item of record.payload.replacement_history) processItem(item);
+      continue;
+    }
+    if (record.type !== "response_item" || !isRecord(record.payload)) continue;
+    processItem(record.payload);
+  }
+  appendLastAssistantMessage(messages, lastAssistantMessage);
+  if (messages.length === 0) throw new Error(`${source}: no user or assistant messages found in Codex transcript`);
+  return systemParts.length > 0 ? { system: systemParts.join("\n\n"), messages } : messages;
+}
+
+/**
+ * Convert a Codex CLI rollout JSONL transcript into Anthropic Messages shape.
+ * Response items become user/assistant messages with tool_use/tool_result blocks;
+ * duplicated event_msg records and metadata records are skipped.
+ */
+export function parseCodexTranscript(
+  raw: string,
+  source = "transcript",
+  lastAssistantMessage?: unknown,
+): TranscriptResult {
+  return parseCodexRecords(parseJsonLines(raw, source), source, lastAssistantMessage);
+}
+
+function isCodexTranscript(records: unknown[]): boolean {
+  return records.some(
+    (record) =>
+      isRecord(record) &&
+      (record.type === "response_item" ||
+        record.type === "compacted" ||
+        record.type === "session_meta" ||
+        record.type === "event_msg" ||
+        record.type === "turn_context"),
+  );
+}
+
+function parseDirectTrajectory(raw: string): unknown | undefined {
+  const trimmed = raw.replace(/^\uFEFF/, "").trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (isRecord(parsed)) {
+    if (Object.hasOwn(parsed, "trajectory")) return parsed.trajectory;
+    if (Object.hasOwn(parsed, "messages") || Object.hasOwn(parsed, "steps") || Object.hasOwn(parsed, "input")) {
+      return parsed;
+    }
+    return undefined;
+  }
+  if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  return undefined;
+}
+
+/** Auto-detect Claude Code, Codex, generic JSONL, or a direct JSON trajectory file. */
+export function parseHookTranscript(
+  raw: string,
+  source = "transcript",
+  lastAssistantMessage?: unknown,
+): unknown {
+  const direct = parseDirectTrajectory(raw);
+  if (direct !== undefined) return direct;
+  const records = parseJsonLines(raw, source);
+  if (records.length === 0) throw new Error(`${source}: transcript is empty`);
+  return isCodexTranscript(records)
+    ? parseCodexRecords(records, source, lastAssistantMessage)
+    : parseClaudeRecords(records, source, lastAssistantMessage);
 }
 
 export async function resolveHookTrajectory(
@@ -268,7 +573,7 @@ export async function resolveHookTrajectory(
       : (options.cwd ?? process.cwd());
   const resolved = path.isAbsolute(expanded) ? expanded : path.resolve(base, expanded);
   const raw = await readText(resolved);
-  return parseClaudeCodeTranscript(raw, transcriptPath, payload.last_assistant_message);
+  return parseHookTranscript(raw, transcriptPath, payload.last_assistant_message);
 }
 
 const ACTION_LABELS: Record<TrajectoryGuardAction, string> = {
@@ -392,6 +697,9 @@ export interface TrajectoryHookObservation {
   session_id?: string;
   prompt_id?: string;
   hook_event?: string;
+  harness?: string;
+  turn_id?: string;
+  model?: string;
   cwd?: string;
   transcript_path?: string;
   guard_mode: boolean;
@@ -408,6 +716,7 @@ export interface TrajectoryHookOptions {
   logPath?: string | null;
   policy?: TrajectoryGuardPolicyInput;
   label?: string;
+  harness?: string;
   now?: () => string;
   homeDir?: string;
   cwd?: string;
@@ -434,6 +743,16 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
+function inferHarness(payload: Record<string, unknown>, explicit?: string): string | undefined {
+  const label = optionalString(explicit) ?? optionalString(payload.harness);
+  if (label) return label;
+  if (optionalString(payload.turn_id) || optionalString(payload.model)) return "codex";
+  if (optionalString(payload.hook_event_name) === "Stop" && optionalString(payload.transcript_path)) {
+    return "claude-code";
+  }
+  return undefined;
+}
+
 export async function evaluateTrajectoryHookPayload(
   payload: Record<string, unknown>,
   options: TrajectoryHookOptions = {},
@@ -449,6 +768,9 @@ export async function evaluateTrajectoryHookPayload(
   const createdAt = now();
   const sessionId = optionalString(payload.session_id);
   const promptId = optionalString(payload.prompt_id);
+  const turnId = optionalString(payload.turn_id);
+  const model = optionalString(payload.model);
+  const harness = inferHarness(payload, options.harness);
   const id = sessionId ?? promptId ?? "trajectory-hook";
   const label = options.label ?? optionalString(payload.label);
   const evalOptions = {
@@ -472,6 +794,9 @@ export async function evaluateTrajectoryHookPayload(
     ...(sessionId ? { session_id: sessionId } : {}),
     ...(promptId ? { prompt_id: promptId } : {}),
     ...(optionalString(payload.hook_event_name) ? { hook_event: optionalString(payload.hook_event_name) } : {}),
+    ...(harness ? { harness } : {}),
+    ...(turnId ? { turn_id: turnId } : {}),
+    ...(model ? { model } : {}),
     ...(optionalString(payload.cwd) ? { cwd: optionalString(payload.cwd) } : {}),
     ...(optionalString(payload.transcript_path) ? { transcript_path: optionalString(payload.transcript_path) } : {}),
     guard_mode: guardMode,
@@ -635,6 +960,22 @@ export function parseTrajectoryHookObservations(raw: string, sourceName = "input
     if (typeof value.stop_hook_active !== "boolean") {
       throw new Error(`${where}.stop_hook_active must be a boolean`);
     }
+    for (const field of [
+      "id",
+      "label",
+      "session_id",
+      "prompt_id",
+      "hook_event",
+      "harness",
+      "turn_id",
+      "model",
+      "cwd",
+      "transcript_path",
+    ]) {
+      if (value[field] !== undefined && typeof value[field] !== "string") {
+        throw new Error(`${where}.${field} must be a string when present`);
+      }
+    }
     const item = validateObservationItem(value.item, where);
     return { ...(value as unknown as TrajectoryHookObservation), item };
   });
@@ -671,6 +1012,7 @@ interface HookCliOptions {
   log?: string;
   policy?: string;
   label?: string;
+  harness?: string;
   noLog: boolean;
   enable: boolean;
   guard: boolean;
@@ -687,7 +1029,7 @@ function parseHookCliArgs(argv: string[]): HookCliOptions {
     json: false,
     quiet: false,
   };
-  const valueFlags = new Set(["--input", "--log", "--policy", "--label"]);
+  const valueFlags = new Set(["--input", "--log", "--policy", "--label", "--harness"]);
   const booleanFlags = new Set(["--no-log", "--enable", "--guard", "--json", "--quiet"]);
   for (let index = 0; index < argv.length; index++) {
     const raw = argv[index] ?? "";
@@ -722,6 +1064,7 @@ function parseHookCliArgs(argv: string[]): HookCliOptions {
     else if (flag === "--log") options.log = value;
     else if (flag === "--policy") options.policy = value;
     else if (flag === "--label") options.label = value;
+    else if (flag === "--harness") options.harness = value;
   }
   return options;
 }
@@ -740,7 +1083,7 @@ export interface TrajectoryHookCliIo {
   homeDir?: string;
 }
 
-/** CLI entry for the opt-in Stop/SessionEnd trajectory evaluation hook. */
+/** CLI entry for the opt-in harness end-of-turn trajectory evaluation hook. */
 export async function runTrajectoryHookCli(argv: string[], io: TrajectoryHookCliIo = {}): Promise<number> {
   const env = io.env ?? process.env;
   const stdout = io.stdout ?? ((text: string) => process.stdout.write(text));
@@ -803,6 +1146,7 @@ export async function runTrajectoryHookCli(argv: string[], io: TrajectoryHookCli
         logPath,
         policy,
         label: options.label,
+        harness: options.harness,
         now: io.now,
         homeDir: io.homeDir,
         cwd: io.cwd,

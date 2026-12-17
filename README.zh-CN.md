@@ -340,13 +340,13 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseli
 
 每个 JSONL 行（或 JSON 数组项）为 `{"id": "optional", "label": "optional", "trajectory": ...}`。请求结构与完整字段见 [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory)。
 
-**轮次结束后轨迹钩子（可选）：** 设置 `OPENROUTER_API_KEY` 和 `SECONDJUDGE_TRAJECTORY_HOOK=1`，再把 `npx -y secondjudge-mcp trajectory-hook` 注册为 Stop/SessionEnd 钩子。每轮请求结束时，它会用 guard 预设评估已完成的轨迹，向用户显示紧凑的迷你报告（动作、失败模式、分数、修复建议和证据），并将完整证据结果追加到 `~/.secondjudge/trajectory-evaluations.jsonl`。默认仅提供建议；设置 `SECONDJUDGE_TRAJECTORY_GUARD=1` 后才会应用 guard 动作（`retry` 会在非 `stop_hook_active` 时阻止 Stop，`stop`/`review` 仍只是用户警告）。用以下命令聚合已保存的运行：
+**轮次结束后轨迹钩子（可选）：** 设置 `OPENROUTER_API_KEY` 和 `SECONDJUDGE_TRAJECTORY_HOOK=1`，再把 `npx -y secondjudge-mcp trajectory-hook` 接入你的 harness。它不限于 Claude Code：Claude Code 和 Codex 的 `Stop` 钩子可直接使用（自动识别各自的 transcript），OpenCode V2 插件可监听 `session.idle`，通用适配器/包装器/CI 任务可发送内联 raven-1 轨迹或 transcript 文件。每轮请求结束时，它会用 guard 预设评估已完成的轨迹，向用户显示紧凑的迷你报告（动作、失败模式、分数、修复建议和证据），并将完整证据结果追加到 `~/.secondjudge/trajectory-evaluations.jsonl`。默认仅提供建议；设置 `SECONDJUDGE_TRAJECTORY_GUARD=1` 后才会应用 guard 动作（`retry` 会在非 `stop_hook_active` 时阻止 `Stop`，`stop`/`review` 仍只是用户警告）。用以下命令聚合已保存的运行：
 
 ```sh
 secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --baseline baseline.json
 ```
 
-Claude Code 设置、guard 行为、隐私与费用说明见 [examples/trajectory-hook.md](examples/trajectory-hook.md)。
+Claude Code、Codex、OpenCode 设置，通用适配器约定，以及 guard 行为、隐私与费用说明见 [examples/trajectory-hook.md](examples/trajectory-hook.md)。
 
 密钥和模型 ID 保留其上游名称。结果会将 `model_status` 报告为 `verified`、`available` 或 `unverified`。阈值针对 Jev 默认值调校，因此切换模型时请重新调校。
 
