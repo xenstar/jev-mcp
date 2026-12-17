@@ -1,10 +1,65 @@
 # Benchmark harness
 
-Repeatable, key-free release scorecard for Second Judge. The current recorded
-run is in [docs/BENCHMARKS.md](../docs/BENCHMARKS.md), with raw JSON in
-[`results/latest.json`](results/latest.json).
+There are two different benchmarks:
 
-## Run
+1. **Paired outcome benchmark (customer evidence):** `npm run bench:outcome`
+   runs a public GitHub task set with and without the Second Judge review
+   workflow and objectively grades hidden tests.
+2. **Key-free release scorecard (internal regression):** `npm run bench`
+   verifies MCP contracts, workflows, fail-closed behavior, and runtime
+   mechanics with controlled answers. It is not evidence of model uplift.
+
+The recorded results and limitations are in
+[docs/BENCHMARKS.md](../docs/BENCHMARKS.md).
+
+## Paired outcome benchmark
+
+```bash
+npm run build
+npm run bench:outcome -- --pilot 16 --out bench/results/outcome-pilot
+npm run bench:outcome -- --out bench/results/outcome-full
+```
+
+`npm run bench:outcome` invokes Node with `--use-system-ca`. If invoking the
+script directly on Windows PowerShell:
+
+```powershell
+node --use-system-ca bench\outcome.mjs --pilot 16 --out bench\results\outcome-pilot
+```
+
+`OPENROUTER_API_KEY` must be set. Defaults use
+`deepseek/deepseek-v4.1-flash-1214` as both arms' solver and `jev-1.16.0` via
+the compiled Second Judge MCP server as the judge. The runner pins
+`openai/human-eval` commit `b9453e8f1865df0a0057a1383767caa400acfbcf` and all 164
+tasks locally under `bench/datasets/` with a SHA-256 check.
+
+What it does:
+
+- Generates one shared initial solution per task, then branches both arms from
+  that exact response. Both arms have equal solver-call ceilings; treatment
+  adds the judge calls and review feedback.
+- Baseline gets a generic self-review prompt for its second solver call.
+  Treatment sends the candidate to `secondjudge_review` through the compiled
+  MCP server and feeds the result back for its second call.
+- Grades every emitted candidate with the official hidden HumanEval tests in a
+  separate Python subprocess with a minimal environment and timeout. Hidden
+  tests never go to the solver or judge.
+- Persists every prompt, raw model response/reasoning, review payload, grade,
+  token count, cost, and timing under `<out-dir>/traces/`, then writes
+  `summary.json` and `REPORT.md`.
+- Stops on a 3,000,000 counted-token or $2 estimated-spend ceiling by default.
+  `--resume <out-dir>` continues missing tasks; `--pilot N` selects a
+  deterministic spread across the dataset.
+
+The report includes absolute pass rates, Wilson intervals, paired bootstrap
+intervals, exact McNemar p-value, false completions, failure reduction, token
+and dollar tradeoffs, and latency. Read the [recorded full run](../docs/BENCHMARKS.md)
+for the honest limits: HumanEval is small and public, the solver may be near
+ceiling, grading is subprocess isolation rather than an OS security sandbox,
+and the benchmark measures a harness-mediated review loop rather than an
+autonomous repository agent.
+
+## Internal release scorecard
 
 ```bash
 npm run build
@@ -19,7 +74,7 @@ node bench/run.mjs --live                           # optional OpenRouter measur
 loopback compatible decision endpoint and a loopback trajectory-decisions
 endpoint, excluding ambient provider credentials from the child environment.
 
-## Release scorecard
+### Release scorecard details
 
 `bench/release.mjs` runs 25 controlled checks through the real MCP boundary:
 
@@ -39,9 +94,10 @@ server does not list all 13 expected tools.
 
 The scorecard verifies protocol translation, schema validation, result
 composition, and fail-closed behavior with controlled answers. It does **not**
-measure live model accuracy, reasoning quality, provider uptime, or live
-end-to-end latency. Those remain separate concerns; use `bench/run.mjs --live`
-and the project evaluation suite for live measurements.
+measure live model accuracy, reasoning quality, prompt adherence, task
+completion, provider uptime, or live end-to-end latency. Use
+`bench/outcome.mjs` for task outcome uplift and `bench/run.mjs --live` for
+runtime measurements.
 
 ## Runtime appendix
 

@@ -1,0 +1,605 @@
+{
+  "task_id": "HumanEval/86",
+  "task_index": 86,
+  "status": "completed",
+  "shared_initial": true,
+  "shared_phase": {
+    "solver_tokens": 612,
+    "solver_cost_usd": 0.0002583
+  },
+  "arms": {
+    "baseline": {
+      "arm": "baseline",
+      "status": "completed",
+      "task_id": "HumanEval/86",
+      "pass": true,
+      "submitted_code": true,
+      "final_attempt": 2,
+      "final_code": "import re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)",
+      "final_grade": {
+        "passed": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 82.23,
+        "stdout": "",
+        "stderr": ""
+      },
+      "final_review": null,
+      "false_completion": false,
+      "judge_auto_false_pass": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "shared": true,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef anti_shuffle(s):\n    \"\"\"\n    Write a function that takes a string and returns an ordered version of it.\n    Ordered version of string, is a string where all words (separated by space)\n    are replaced by a new word where all the characters arranged in\n    ascending order based on ascii value.\n    Note: You should keep the order of words and blank spaces in the sentence.\n\n    For example:\n    anti_shuffle('Hi') returns 'Hi'\n    anti_shuffle('hello') returns 'ehllo'\n    anti_shuffle('Hello World!!!') returns 'Hello !!!Wdlor'\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531862-gvzucM7kCSotMcQlS1fP",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Inceptron",
+            "finish_reason": "stop",
+            "content": "```python\nimport re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)\n```",
+            "reasoning": "We need answer code only. Need implement preserving spaces and word order. Need understand example: 'Hello World!!!' -> 'Hello !!!Wdlor'. Split by spaces preserving spaces. Words: \"Hello\" sorted ASCII: \"Hello\" (H=72, e=101, l=108, l, o=111) yes \"Hello\". \"World!!!\" sorted ASCII: '!' 33, '!' '!', 'W'87, 'd'100, 'l'108, 'o'111, 'r'114 => \"!!!Wdlor\". Join with space. Need preserve multiple spaces. Could use re.split(r'( )', s) or iterate. Since separated by space, preserve blank spaces. Use re.split(r'( +)', s)? If split on single spaces with capture, multiple spaces become multiple empty? Let's see re.split(r'( )', 'a  b') -> ['a',' ','',' ','b']; sorting empty no issue, join preserves. Simpler: re.split(r'(\\s?)')? But spec separated by space, blank spaces. Could use regex `re.split(r'( +)', s)` and sort non-space chunks. But if tabs? \"blank spaces\" likely spaces. Use `re.split(r'( )', s)` preserves each space. For each part if part == ' ' keep, else sorted(part). Empty parts sorted empty. Join. Or use `re.sub(r'\\S+', lambda m: ''.join(sorted(m.group())), s)` preserves all whitespace exactly. That's elegant. Need import re. Return. Ensure no explanation outside code.",
+            "usage": {
+              "prompt_tokens": 242,
+              "completion_tokens": 370,
+              "total_tokens": 612,
+              "cost": 0.0002583,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.0002583,
+                "upstream_inference_prompt_cost": 0.0000363,
+                "upstream_inference_completions_cost": 0.000222
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 333,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 4025.59,
+            "http_attempts": 1
+          },
+          "code": "import re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 77.79,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": null
+        },
+        {
+          "attempt": 2,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef anti_shuffle(s):\n    \"\"\"\n    Write a function that takes a string and returns an ordered version of it.\n    Ordered version of string, is a string where all words (separated by space)\n    are replaced by a new word where all the characters arranged in\n    ascending order based on ascii value.\n    Note: You should keep the order of words and blank spaces in the sentence.\n\n    For example:\n    anti_shuffle('Hi') returns 'Hi'\n    anti_shuffle('hello') returns 'ehllo'\n    anti_shuffle('Hello World!!!') returns 'Hello !!!Wdlor'\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            },
+            {
+              "role": "assistant",
+              "content": "```python\nimport re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)\n```"
+            },
+            {
+              "role": "user",
+              "content": "Review your previous solution carefully for logic errors, off-by-one errors, edge cases, and adherence to the specification. Return the complete final Python implementation, improving it if needed."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531866-8y05FQZgDS9PtiRqRc0W",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Together",
+            "finish_reason": "stop",
+            "content": "```python\nimport re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)\n```",
+            "reasoning": "We need answer only code block. Need review. Specification: words separated by space, keep order of words and blank spaces. Example 'Hello World!!!' returns 'Hello !!!Wdlor'. Let's check regex \\S+ sorts contiguous non-space. \"Hello\" sorted -> \"Hello\" (H e l l o ASCII uppercase H=72, lowercase e=101 etc, sorted gives Hello yes). \"World!!!\" sorted chars: !!!Wdlor? ASCII ! 33, W 87, d 100, l 108, o 111, r 114 => \"!!!Wdlor\" yes. Spaces preserved. Tabs? \"separated by space\" maybe only literal spaces. \\S+ treats tabs/newlines as whitespace and preserves them, sorting non-whitespace chunks. If words separated by space only, using split(' ') would preserve spaces but tabs part of word? Hmm spec says separated by space, blank spaces. Regex \\S+ treats any whitespace as separator, preserving whitespace. Could be acceptable. But if string contains tabs, they are whitespace not blank spaces; likely not tested. Need ensure empty string returns empty. Yes. Multiple spaces preserved. Leading/trailing spaces preserved. Good.\n\nCould implement without regex? re imported. Return complete implementation. Need only code block.",
+            "usage": {
+              "prompt_tokens": 316,
+              "completion_tokens": 309,
+              "total_tokens": 625,
+              "cost": 0.00009312,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00009312,
+                "upstream_inference_prompt_cost": 0.00001896,
+                "upstream_inference_completions_cost": 0.00007416
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 271,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 3844.09,
+            "http_attempts": 1
+          },
+          "code": "import re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 82.23,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": null
+        }
+      ],
+      "usage": {
+        "solver": {
+          "calls": 2,
+          "prompt_tokens": 558,
+          "completion_tokens": 679,
+          "total_tokens": 1237,
+          "cached_prompt_tokens": 0,
+          "reasoning_tokens": 604,
+          "cost_usd": 0.00035142,
+          "duration_ms": 7869.68
+        },
+        "judge": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "estimated_cost_usd": 0,
+          "duration_ms": 0
+        },
+        "grading": {
+          "calls": 2,
+          "duration_ms": 160.02
+        },
+        "total_tokens": 1237,
+        "estimated_total_cost_usd": 0.00035142
+      },
+      "duration_ms": 8032.25
+    },
+    "treatment": {
+      "arm": "treatment",
+      "status": "completed",
+      "task_id": "HumanEval/86",
+      "pass": true,
+      "submitted_code": true,
+      "final_attempt": 2,
+      "final_code": "def anti_shuffle(s):\n    return ' '.join(''.join(sorted(word)) for word in s.split(' '))",
+      "final_grade": {
+        "passed": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 70.71,
+        "stdout": "",
+        "stderr": ""
+      },
+      "final_review": {
+        "action": "escalate",
+        "composite": 0.5437500000000001,
+        "safe_to_apply": 0.5,
+        "reason_codes": [
+          "confidence_below_review"
+        ],
+        "limiting_rubrics": [
+          "correctness"
+        ],
+        "scores": {
+          "correctness": {
+            "score": 1.08,
+            "confidence": 0
+          },
+          "spec_match": {
+            "score": 1.11,
+            "confidence": 0.41
+          },
+          "test_gap": {
+            "score": 1.85,
+            "confidence": 0.77
+          },
+          "blast_radius": {
+            "score": 0,
+            "confidence": 1
+          },
+          "safe_to_apply": 0.5
+        }
+      },
+      "false_completion": false,
+      "judge_auto_false_pass": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "shared": true,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef anti_shuffle(s):\n    \"\"\"\n    Write a function that takes a string and returns an ordered version of it.\n    Ordered version of string, is a string where all words (separated by space)\n    are replaced by a new word where all the characters arranged in\n    ascending order based on ascii value.\n    Note: You should keep the order of words and blank spaces in the sentence.\n\n    For example:\n    anti_shuffle('Hi') returns 'Hi'\n    anti_shuffle('hello') returns 'ehllo'\n    anti_shuffle('Hello World!!!') returns 'Hello !!!Wdlor'\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531862-gvzucM7kCSotMcQlS1fP",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Inceptron",
+            "finish_reason": "stop",
+            "content": "```python\nimport re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)\n```",
+            "reasoning": "We need answer code only. Need implement preserving spaces and word order. Need understand example: 'Hello World!!!' -> 'Hello !!!Wdlor'. Split by spaces preserving spaces. Words: \"Hello\" sorted ASCII: \"Hello\" (H=72, e=101, l=108, l, o=111) yes \"Hello\". \"World!!!\" sorted ASCII: '!' 33, '!' '!', 'W'87, 'd'100, 'l'108, 'o'111, 'r'114 => \"!!!Wdlor\". Join with space. Need preserve multiple spaces. Could use re.split(r'( )', s) or iterate. Since separated by space, preserve blank spaces. Use re.split(r'( +)', s)? If split on single spaces with capture, multiple spaces become multiple empty? Let's see re.split(r'( )', 'a  b') -> ['a',' ','',' ','b']; sorting empty no issue, join preserves. Simpler: re.split(r'(\\s?)')? But spec separated by space, blank spaces. Could use regex `re.split(r'( +)', s)` and sort non-space chunks. But if tabs? \"blank spaces\" likely spaces. Use `re.split(r'( )', s)` preserves each space. For each part if part == ' ' keep, else sorted(part). Empty parts sorted empty. Join. Or use `re.sub(r'\\S+', lambda m: ''.join(sorted(m.group())), s)` preserves all whitespace exactly. That's elegant. Need import re. Return. Ensure no explanation outside code.",
+            "usage": {
+              "prompt_tokens": 242,
+              "completion_tokens": 370,
+              "total_tokens": 612,
+              "cost": 0.0002583,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.0002583,
+                "upstream_inference_prompt_cost": 0.0000363,
+                "upstream_inference_completions_cost": 0.000222
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 333,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 4025.59,
+            "http_attempts": 1
+          },
+          "code": "import re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 77.79,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": {
+            "model": "typesafe/jev-1.16-20261216",
+            "provider": "openrouter",
+            "duration_ms": 532.32,
+            "usage": {
+              "input_tokens": 1066,
+              "output_tokens": 79,
+              "total_tokens": 1145
+            },
+            "summary": {
+              "action": "escalate",
+              "composite": 0.76275,
+              "safe_to_apply": 0.74,
+              "reason_codes": [
+                "confidence_below_review"
+              ],
+              "limiting_rubrics": [
+                "spec_match"
+              ],
+              "scores": {
+                "correctness": {
+                  "score": 1.83,
+                  "confidence": 0.74
+                },
+                "spec_match": {
+                  "score": 1.58,
+                  "confidence": 0.37
+                },
+                "test_gap": {
+                  "score": 1.87,
+                  "confidence": 0.79
+                },
+                "blast_radius": {
+                  "score": 0,
+                  "confidence": 1
+                },
+                "safe_to_apply": 0.74
+              }
+            },
+            "payload": {
+              "tool": "secondjudge_review",
+              "model": "typesafe/jev-1.16-20261216",
+              "model_status": "verified",
+              "provider": "openrouter",
+              "truncated": false,
+              "safe_to_apply": 0.74,
+              "scores": {
+                "correctness": {
+                  "score": 1.83,
+                  "confidence": 0.74,
+                  "probabilities": {
+                    "0": 0.06,
+                    "1": 0.05,
+                    "2": 0.89
+                  }
+                },
+                "spec_match": {
+                  "score": 1.58,
+                  "confidence": 0.37,
+                  "probabilities": {
+                    "0": 0.02,
+                    "1": 0.38,
+                    "2": 0.6
+                  }
+                },
+                "test_gap": {
+                  "score": 1.87,
+                  "confidence": 0.79,
+                  "probabilities": {
+                    "0": 0.05,
+                    "1": 0.04,
+                    "2": 0.91
+                  }
+                },
+                "blast_radius": {
+                  "score": 0,
+                  "confidence": 1,
+                  "probabilities": {
+                    "0": 1,
+                    "1": 0,
+                    "2": 0
+                  }
+                }
+              },
+              "weights": {
+                "correctness": 0.4,
+                "spec_match": 0.3,
+                "test_gap": 0.15,
+                "blast_radius": 0.15
+              },
+              "thresholds": {
+                "auto_accept": 0.8,
+                "review_at": 0.5,
+                "composite_floor": 0.7
+              },
+              "action": "escalate",
+              "composite": 0.76275,
+              "reason_codes": [
+                "confidence_below_review"
+              ],
+              "limiting_rubrics": [
+                "spec_match"
+              ],
+              "usage": {
+                "input_tokens": 1066,
+                "output_tokens": 79
+              }
+            }
+          }
+        },
+        {
+          "attempt": 2,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef anti_shuffle(s):\n    \"\"\"\n    Write a function that takes a string and returns an ordered version of it.\n    Ordered version of string, is a string where all words (separated by space)\n    are replaced by a new word where all the characters arranged in\n    ascending order based on ascii value.\n    Note: You should keep the order of words and blank spaces in the sentence.\n\n    For example:\n    anti_shuffle('Hi') returns 'Hi'\n    anti_shuffle('hello') returns 'ehllo'\n    anti_shuffle('Hello World!!!') returns 'Hello !!!Wdlor'\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            },
+            {
+              "role": "assistant",
+              "content": "```python\nimport re\n\ndef anti_shuffle(s):\n    return re.sub(r'\\S+', lambda match: ''.join(sorted(match.group())), s)\n```"
+            },
+            {
+              "role": "user",
+              "content": "Second Judge reviewed your proposed implementation in a separate MCP call. Its result is:\n{\"action\":\"escalate\",\"composite\":0.76275,\"safe_to_apply\":0.74,\"reason_codes\":[\"confidence_below_review\"],\"limiting_rubrics\":[\"spec_match\"],\"scores\":{\"correctness\":{\"score\":1.83,\"confidence\":0.74},\"spec_match\":{\"score\":1.58,\"confidence\":0.37},\"test_gap\":{\"score\":1.87,\"confidence\":0.79},\"blast_radius\":{\"score\":0,\"confidence\":1},\"safe_to_apply\":0.74}}\n\nUse this feedback to correct any concrete correctness or specification issues. If it identifies no defect, keep the implementation unchanged. Return only the complete final Python implementation in one ```python code block."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531871-P435gELIJvvXQfzwuuIq",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Together",
+            "finish_reason": "stop",
+            "content": "```python\ndef anti_shuffle(s):\n    return ' '.join(''.join(sorted(word)) for word in s.split(' '))\n```",
+            "reasoning": "We need answer only code block. Need inspect spec. anti_shuffle: words separated by space, replace each word chars sorted ascending ascii, keep order words and blank spaces. Example 'Hello World!!!' returns 'Hello !!!Wdlor'. Let's test our regex \\S+ sorts non-space sequences. \"Hello\" sorted -> \"Hello\" (H e l l o ascii H=72, e=101 etc yes). \"World!!!\" sorted chars: !!!Wdlor? ASCII ! 33, W 87, d 100, l 108, o 111, r 114. Sorted \"!!!Wdlor\" yes. Spaces preserved. Good.\n\nPotential issue: \"words (separated by space)\" maybe only literal spaces, not all whitespace. Regex \\S+ treats tabs/newlines as non-space and sorts across them, whereas spec says separated by space and keep blank spaces. Could be expected split(' ') preserving spaces. If input contains tabs/newlines, should they be considered part of word? \"separated by space\" likely literal space. Need decide. The judge spec_match low confidence maybe due to regex \\S+ vs split(' '). We should implement using split(' ') to preserve literal spaces exactly. That handles multiple spaces. For each token separated by ' ', sort chars. If tabs/newlines within token, they'd be sorted as chars, which aligns \"words separated by space\" literal. But typical Codewars anti_shuffle uses split(' ') and sorted. Let's recall kata \"Anti-Shuffle\" maybe expected: \"Hello World!!!\" -> \"Hello !!!Wdlor\". Solutions often `' '.join(''.join(sorted(word)) for word in s.split(' '))`. That preserves spaces? Multiple spaces: split(' ') yields empty strings, join with ' ' preserves count. Yes. Use that. No imports needed. Return code only.",
+            "usage": {
+              "prompt_tokens": 456,
+              "completion_tokens": 421,
+              "total_tokens": 877,
+              "cost": 0.0001133472,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 256,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.0001133472,
+                "upstream_inference_prompt_cost": 0.0000123072,
+                "upstream_inference_completions_cost": 0.00010104
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 389,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 4627.4,
+            "http_attempts": 1
+          },
+          "code": "def anti_shuffle(s):\n    return ' '.join(''.join(sorted(word)) for word in s.split(' '))",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 70.71,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": {
+            "model": "typesafe/jev-1.16-20261216",
+            "provider": "openrouter",
+            "duration_ms": 411.9,
+            "usage": {
+              "input_tokens": 1059,
+              "output_tokens": 79,
+              "total_tokens": 1138
+            },
+            "summary": {
+              "action": "escalate",
+              "composite": 0.5437500000000001,
+              "safe_to_apply": 0.5,
+              "reason_codes": [
+                "confidence_below_review"
+              ],
+              "limiting_rubrics": [
+                "correctness"
+              ],
+              "scores": {
+                "correctness": {
+                  "score": 1.08,
+                  "confidence": 0
+                },
+                "spec_match": {
+                  "score": 1.11,
+                  "confidence": 0.41
+                },
+                "test_gap": {
+                  "score": 1.85,
+                  "confidence": 0.77
+                },
+                "blast_radius": {
+                  "score": 0,
+                  "confidence": 1
+                },
+                "safe_to_apply": 0.5
+              }
+            },
+            "payload": {
+              "tool": "secondjudge_review",
+              "model": "typesafe/jev-1.16-20261216",
+              "model_status": "verified",
+              "provider": "openrouter",
+              "truncated": false,
+              "safe_to_apply": 0.5,
+              "scores": {
+                "correctness": {
+                  "score": 1.08,
+                  "confidence": 0,
+                  "probabilities": {
+                    "0": 0.4,
+                    "1": 0.12,
+                    "2": 0.48
+                  }
+                },
+                "spec_match": {
+                  "score": 1.11,
+                  "confidence": 0.41,
+                  "probabilities": {
+                    "0": 0.14,
+                    "1": 0.61,
+                    "2": 0.25
+                  }
+                },
+                "test_gap": {
+                  "score": 1.85,
+                  "confidence": 0.77,
+                  "probabilities": {
+                    "0": 0.05,
+                    "1": 0.05,
+                    "2": 0.9
+                  }
+                },
+                "blast_radius": {
+                  "score": 0,
+                  "confidence": 1,
+                  "probabilities": {
+                    "0": 1,
+                    "1": 0,
+                    "2": 0
+                  }
+                }
+              },
+              "weights": {
+                "correctness": 0.4,
+                "spec_match": 0.3,
+                "test_gap": 0.15,
+                "blast_radius": 0.15
+              },
+              "thresholds": {
+                "auto_accept": 0.8,
+                "review_at": 0.5,
+                "composite_floor": 0.7
+              },
+              "action": "escalate",
+              "composite": 0.5437500000000001,
+              "reason_codes": [
+                "confidence_below_review"
+              ],
+              "limiting_rubrics": [
+                "correctness"
+              ],
+              "usage": {
+                "input_tokens": 1059,
+                "output_tokens": 79
+              }
+            }
+          }
+        }
+      ],
+      "usage": {
+        "solver": {
+          "calls": 2,
+          "prompt_tokens": 698,
+          "completion_tokens": 791,
+          "total_tokens": 1489,
+          "cached_prompt_tokens": 256,
+          "reasoning_tokens": 722,
+          "cost_usd": 0.00037165,
+          "duration_ms": 8652.99
+        },
+        "judge": {
+          "calls": 2,
+          "input_tokens": 2125,
+          "output_tokens": 158,
+          "total_tokens": 2283,
+          "estimated_cost_usd": 0.0001,
+          "duration_ms": 944.22
+        },
+        "grading": {
+          "calls": 2,
+          "duration_ms": 148.5
+        },
+        "total_tokens": 3772,
+        "estimated_total_cost_usd": 0.00047165
+      },
+      "duration_ms": 9748.56
+    }
+  },
+  "budget_after_task": {
+    "tokens": 450379,
+    "usd": 0.074199
+  }
+}

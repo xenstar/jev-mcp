@@ -1,0 +1,595 @@
+{
+  "task_id": "HumanEval/141",
+  "task_index": 141,
+  "status": "completed",
+  "shared_initial": true,
+  "shared_phase": {
+    "solver_tokens": 792,
+    "solver_cost_usd": 0.00029132
+  },
+  "arms": {
+    "treatment": {
+      "arm": "treatment",
+      "status": "completed",
+      "task_id": "HumanEval/141",
+      "pass": true,
+      "submitted_code": true,
+      "final_attempt": 2,
+      "final_code": "def file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'",
+      "final_grade": {
+        "passed": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 74.34,
+        "stdout": "",
+        "stderr": ""
+      },
+      "final_review": {
+        "action": "auto",
+        "composite": 0.84975,
+        "safe_to_apply": 0.91,
+        "reason_codes": [
+          "accepted"
+        ],
+        "limiting_rubrics": [],
+        "scores": {
+          "correctness": {
+            "score": 1.98,
+            "confidence": 0.98
+          },
+          "spec_match": {
+            "score": 1.97,
+            "confidence": 0.97
+          },
+          "test_gap": {
+            "score": 1.88,
+            "confidence": 0.84
+          },
+          "blast_radius": {
+            "score": 0.01,
+            "confidence": 0.98
+          },
+          "safe_to_apply": 0.91
+        }
+      },
+      "false_completion": false,
+      "judge_auto_false_pass": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "shared": true,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            }
+          ],
+          "response": {
+            "id": "gen-1797532104-Sj7pUTAdsx0boPQcOTgV",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Parasail",
+            "finish_reason": "stop",
+            "content": "```python\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'\n```",
+            "reasoning": "We need answer code only. Need implement. Need consider edge cases. Conditions: not more than 3 digits in entire file name. Exactly one dot. Before dot nonempty starts with Latin letter. After dot one of txt exe dll. Need likely exact. What about other chars? Spec only conditions, so allowed. Need count digits <=3. Exactly one dot. Split. Before dot nonempty and first char is ASCII letter. After dot in list. Return Yes/No. Need include function. No imports needed. Ensure if non-string? Not specified. Could handle? Probably string. Return only code block.",
+            "usage": {
+              "prompt_tokens": 325,
+              "completion_tokens": 467,
+              "total_tokens": 792,
+              "cost": 0.000291318,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 256,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.000291318,
+                "upstream_inference_prompt_cost": 0.000011118,
+                "upstream_inference_completions_cost": 0.0002802
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 126,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 2159.71,
+            "http_attempts": 1
+          },
+          "code": "def file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 95.51,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": {
+            "model": "typesafe/jev-1.16-20261216",
+            "provider": "openrouter",
+            "duration_ms": 596.52,
+            "usage": {
+              "input_tokens": 1469,
+              "output_tokens": 79,
+              "total_tokens": 1548
+            },
+            "summary": {
+              "action": "auto",
+              "composite": 0.84675,
+              "safe_to_apply": 0.91,
+              "reason_codes": [
+                "accepted"
+              ],
+              "limiting_rubrics": [],
+              "scores": {
+                "correctness": {
+                  "score": 1.98,
+                  "confidence": 0.98
+                },
+                "spec_match": {
+                  "score": 1.96,
+                  "confidence": 0.96
+                },
+                "test_gap": {
+                  "score": 1.9,
+                  "confidence": 0.84
+                },
+                "blast_radius": {
+                  "score": 0.01,
+                  "confidence": 1
+                },
+                "safe_to_apply": 0.91
+              }
+            },
+            "payload": {
+              "tool": "secondjudge_review",
+              "model": "typesafe/jev-1.16-20261216",
+              "model_status": "verified",
+              "provider": "openrouter",
+              "truncated": false,
+              "safe_to_apply": 0.91,
+              "scores": {
+                "correctness": {
+                  "score": 1.98,
+                  "confidence": 0.98,
+                  "probabilities": {
+                    "0": 0,
+                    "1": 0.01,
+                    "2": 0.99
+                  }
+                },
+                "spec_match": {
+                  "score": 1.96,
+                  "confidence": 0.96,
+                  "probabilities": {
+                    "0": 0,
+                    "1": 0.03,
+                    "2": 0.97
+                  }
+                },
+                "test_gap": {
+                  "score": 1.9,
+                  "confidence": 0.84,
+                  "probabilities": {
+                    "0": 0.04,
+                    "1": 0.03,
+                    "2": 0.93
+                  }
+                },
+                "blast_radius": {
+                  "score": 0.01,
+                  "confidence": 1,
+                  "probabilities": {
+                    "0": 1,
+                    "1": 0,
+                    "2": 0
+                  }
+                }
+              },
+              "weights": {
+                "correctness": 0.4,
+                "spec_match": 0.3,
+                "test_gap": 0.15,
+                "blast_radius": 0.15
+              },
+              "thresholds": {
+                "auto_accept": 0.8,
+                "review_at": 0.5,
+                "composite_floor": 0.7
+              },
+              "action": "auto",
+              "composite": 0.84675,
+              "reason_codes": [
+                "accepted"
+              ],
+              "limiting_rubrics": [],
+              "usage": {
+                "input_tokens": 1469,
+                "output_tokens": 79
+              }
+            }
+          }
+        },
+        {
+          "attempt": 2,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            },
+            {
+              "role": "assistant",
+              "content": "```python\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'\n```"
+            },
+            {
+              "role": "user",
+              "content": "Second Judge reviewed your proposed implementation in a separate MCP call. Its result is:\n{\"action\":\"auto\",\"composite\":0.84675,\"safe_to_apply\":0.91,\"reason_codes\":[\"accepted\"],\"limiting_rubrics\":[],\"scores\":{\"correctness\":{\"score\":1.98,\"confidence\":0.98},\"spec_match\":{\"score\":1.96,\"confidence\":0.96},\"test_gap\":{\"score\":1.9,\"confidence\":0.84},\"blast_radius\":{\"score\":0.01,\"confidence\":1},\"safe_to_apply\":0.91}}\n\nUse this feedback to correct any concrete correctness or specification issues. If it identifies no defect, keep the implementation unchanged. Return only the complete final Python implementation in one ```python code block."
+            }
+          ],
+          "response": {
+            "id": "gen-1797532107-3Mm8rfG7Fr4bvq5K42zF",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Parasail",
+            "finish_reason": "stop",
+            "content": "```python\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'\n```",
+            "reasoning": "The judge accepted it. No concrete defects. Keep unchanged.",
+            "usage": {
+              "prompt_tokens": 837,
+              "completion_tokens": 353,
+              "total_tokens": 1190,
+              "cost": 0.00033735,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00033735,
+                "upstream_inference_prompt_cost": 0.00012555,
+                "upstream_inference_completions_cost": 0.0002118
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 12,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 1443.81,
+            "http_attempts": 1
+          },
+          "code": "def file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 74.34,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": {
+            "model": "typesafe/jev-1.16-20261216",
+            "provider": "openrouter",
+            "duration_ms": 349.09,
+            "usage": {
+              "input_tokens": 1469,
+              "output_tokens": 79,
+              "total_tokens": 1548
+            },
+            "summary": {
+              "action": "auto",
+              "composite": 0.84975,
+              "safe_to_apply": 0.91,
+              "reason_codes": [
+                "accepted"
+              ],
+              "limiting_rubrics": [],
+              "scores": {
+                "correctness": {
+                  "score": 1.98,
+                  "confidence": 0.98
+                },
+                "spec_match": {
+                  "score": 1.97,
+                  "confidence": 0.97
+                },
+                "test_gap": {
+                  "score": 1.88,
+                  "confidence": 0.84
+                },
+                "blast_radius": {
+                  "score": 0.01,
+                  "confidence": 0.98
+                },
+                "safe_to_apply": 0.91
+              }
+            },
+            "payload": {
+              "tool": "secondjudge_review",
+              "model": "typesafe/jev-1.16-20261216",
+              "model_status": "verified",
+              "provider": "openrouter",
+              "truncated": false,
+              "safe_to_apply": 0.91,
+              "scores": {
+                "correctness": {
+                  "score": 1.98,
+                  "confidence": 0.98,
+                  "probabilities": {
+                    "0": 0,
+                    "1": 0.01,
+                    "2": 0.99
+                  }
+                },
+                "spec_match": {
+                  "score": 1.97,
+                  "confidence": 0.97,
+                  "probabilities": {
+                    "0": 0,
+                    "1": 0.02,
+                    "2": 0.98
+                  }
+                },
+                "test_gap": {
+                  "score": 1.88,
+                  "confidence": 0.84,
+                  "probabilities": {
+                    "0": 0.04,
+                    "1": 0.03,
+                    "2": 0.93
+                  }
+                },
+                "blast_radius": {
+                  "score": 0.01,
+                  "confidence": 0.98,
+                  "probabilities": {
+                    "0": 0.99,
+                    "1": 0.01,
+                    "2": 0
+                  }
+                }
+              },
+              "weights": {
+                "correctness": 0.4,
+                "spec_match": 0.3,
+                "test_gap": 0.15,
+                "blast_radius": 0.15
+              },
+              "thresholds": {
+                "auto_accept": 0.8,
+                "review_at": 0.5,
+                "composite_floor": 0.7
+              },
+              "action": "auto",
+              "composite": 0.84975,
+              "reason_codes": [
+                "accepted"
+              ],
+              "limiting_rubrics": [],
+              "usage": {
+                "input_tokens": 1469,
+                "output_tokens": 79
+              }
+            }
+          }
+        }
+      ],
+      "usage": {
+        "solver": {
+          "calls": 2,
+          "prompt_tokens": 1162,
+          "completion_tokens": 820,
+          "total_tokens": 1982,
+          "cached_prompt_tokens": 256,
+          "reasoning_tokens": 138,
+          "cost_usd": 0.00062867,
+          "duration_ms": 3603.52
+        },
+        "judge": {
+          "calls": 2,
+          "input_tokens": 2938,
+          "output_tokens": 158,
+          "total_tokens": 3096,
+          "estimated_cost_usd": 0.0001,
+          "duration_ms": 945.61
+        },
+        "grading": {
+          "calls": 2,
+          "duration_ms": 169.85
+        },
+        "total_tokens": 5078,
+        "estimated_total_cost_usd": 0.00072867
+      },
+      "duration_ms": 4722.33
+    },
+    "baseline": {
+      "arm": "baseline",
+      "status": "completed",
+      "task_id": "HumanEval/141",
+      "pass": true,
+      "submitted_code": true,
+      "final_attempt": 2,
+      "final_code": "def file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum('0' <= char <= '9' for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot:\n        return 'No'\n\n    first_char = before_dot[0]\n    if not ('a' <= first_char <= 'z' or 'A' <= first_char <= 'Z'):\n        return 'No'\n\n    if after_dot not in ('txt', 'exe', 'dll'):\n        return 'No'\n\n    return 'Yes'",
+      "final_grade": {
+        "passed": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 71.46,
+        "stdout": "",
+        "stderr": ""
+      },
+      "final_review": null,
+      "false_completion": false,
+      "judge_auto_false_pass": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "shared": true,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            }
+          ],
+          "response": {
+            "id": "gen-1797532104-Sj7pUTAdsx0boPQcOTgV",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Parasail",
+            "finish_reason": "stop",
+            "content": "```python\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'\n```",
+            "reasoning": "We need answer code only. Need implement. Need consider edge cases. Conditions: not more than 3 digits in entire file name. Exactly one dot. Before dot nonempty starts with Latin letter. After dot one of txt exe dll. Need likely exact. What about other chars? Spec only conditions, so allowed. Need count digits <=3. Exactly one dot. Split. Before dot nonempty and first char is ASCII letter. After dot in list. Return Yes/No. Need include function. No imports needed. Ensure if non-string? Not specified. Could handle? Probably string. Return only code block.",
+            "usage": {
+              "prompt_tokens": 325,
+              "completion_tokens": 467,
+              "total_tokens": 792,
+              "cost": 0.000291318,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 256,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.000291318,
+                "upstream_inference_prompt_cost": 0.000011118,
+                "upstream_inference_completions_cost": 0.0002802
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 126,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 2159.71,
+            "http_attempts": 1
+          },
+          "code": "def file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 95.51,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": null
+        },
+        {
+          "attempt": 2,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            },
+            {
+              "role": "assistant",
+              "content": "```python\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum(char.isdigit() for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot or not ('a' <= before_dot[0] <= 'z' or 'A' <= before_dot[0] <= 'Z'):\n        return 'No'\n\n    if after_dot not in ['txt', 'exe', 'dll']:\n        return 'No'\n\n    return 'Yes'\n```"
+            },
+            {
+              "role": "user",
+              "content": "Review your previous solution carefully for logic errors, off-by-one errors, edge cases, and adherence to the specification. Return the complete final Python implementation, improving it if needed."
+            }
+          ],
+          "response": {
+            "id": "gen-1797532109-os3iJfaAjmiLo3oDLrva",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Parasail",
+            "finish_reason": "stop",
+            "content": "```python\ndef file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum('0' <= char <= '9' for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot:\n        return 'No'\n\n    first_char = before_dot[0]\n    if not ('a' <= first_char <= 'z' or 'A' <= first_char <= 'Z'):\n        return 'No'\n\n    if after_dot not in ('txt', 'exe', 'dll'):\n        return 'No'\n\n    return 'Yes'\n```",
+            "reasoning": "We need answer only code block. Need review. Let's inspect spec. Conditions:\n- not more than three digits in file's name. isdigit includes Unicode digits? Spec says '0'-'9'. Should use '0' <= c <= '9' rather than isdigit. Important edge case. \n- exactly one dot.\n- substring before dot not empty and starts with latin letter a-z A-Z.\n- substring after dot one of txt exe dll.\nNeed ensure split exactly one dot. If count !=1 return No before split. Good.\nPotential issue: file_name could be non-string? Spec string. Fine.\nUse sum('0' <= ch <= '9' for ch in file_name) > 3.\nCheck before_dot[0] ascii letter.\nafter_dot exact.\nReturn Yes/No.\n\nNeed final code only.",
+            "usage": {
+              "prompt_tokens": 703,
+              "completion_tokens": 530,
+              "total_tokens": 1233,
+              "cost": 0.00042345,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00042345,
+                "upstream_inference_prompt_cost": 0.00010545,
+                "upstream_inference_completions_cost": 0.000318
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 176,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 2163.36,
+            "http_attempts": 1
+          },
+          "code": "def file_name_check(file_name):\n    \"\"\"Create a function which takes a string representing a file's name, and returns\n    'Yes' if the the file's name is valid, and returns 'No' otherwise.\n    A file's name is considered to be valid if and only if all the following conditions \n    are met:\n    - There should not be more than three digits ('0'-'9') in the file's name.\n    - The file's name contains exactly one dot '.'\n    - The substring before the dot should not be empty, and it starts with a letter from \n    the latin alphapet ('a'-'z' and 'A'-'Z').\n    - The substring after the dot should be one of these: ['txt', 'exe', 'dll']\n    Examples:\n    file_name_check(\"example.txt\") # => 'Yes'\n    file_name_check(\"1example.dll\") # => 'No' (the name should start with a latin alphapet letter)\n    \"\"\"\n    if sum('0' <= char <= '9' for char in file_name) > 3:\n        return 'No'\n\n    if file_name.count('.') != 1:\n        return 'No'\n\n    before_dot, after_dot = file_name.split('.')\n\n    if not before_dot:\n        return 'No'\n\n    first_char = before_dot[0]\n    if not ('a' <= first_char <= 'z' or 'A' <= first_char <= 'Z'):\n        return 'No'\n\n    if after_dot not in ('txt', 'exe', 'dll'):\n        return 'No'\n\n    return 'Yes'",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 71.46,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": null
+        }
+      ],
+      "usage": {
+        "solver": {
+          "calls": 2,
+          "prompt_tokens": 1028,
+          "completion_tokens": 997,
+          "total_tokens": 2025,
+          "cached_prompt_tokens": 256,
+          "reasoning_tokens": 302,
+          "cost_usd": 0.00071477,
+          "duration_ms": 4323.07
+        },
+        "judge": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "estimated_cost_usd": 0,
+          "duration_ms": 0
+        },
+        "grading": {
+          "calls": 2,
+          "duration_ms": 166.97
+        },
+        "total_tokens": 2025,
+        "estimated_total_cost_usd": 0.00071477
+      },
+      "duration_ms": 4492.56
+    }
+  },
+  "budget_after_task": {
+    "tokens": 845209,
+    "usd": 0.154394
+  }
+}

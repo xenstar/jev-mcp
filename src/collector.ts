@@ -36,8 +36,13 @@ function git(cwd: string, ...args: string[]) {
   requireProof(!result.error && result.status === 0, "Check Git, the pinned base and the size of the change.");
   return new TextDecoder("utf8", { fatal: true }).decode(result.stdout);
 }
+function samePath(a: string, b: string) {
+  // Windows paths are case-insensitive, and realpathSync can preserve
+  // different casing from Git's canonicalized output.
+  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
 export function repoHead(repo: string) {
-  requireProof(realpathSync(git(repo, "rev-parse", "--show-toplevel").trimEnd()) === repo, "Use the Git repository root.");
+  requireProof(samePath(realpathSync(git(repo, "rev-parse", "--show-toplevel").trimEnd()), repo), "Use the Git repository root.");
   return git(repo, "rev-parse", "--verify", "HEAD").trim();
 }
 export function inside(root: string, file: string) {

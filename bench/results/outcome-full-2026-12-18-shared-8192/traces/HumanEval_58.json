@@ -1,0 +1,605 @@
+{
+  "task_id": "HumanEval/58",
+  "task_index": 58,
+  "status": "completed",
+  "shared_initial": true,
+  "shared_phase": {
+    "solver_tokens": 667,
+    "solver_cost_usd": 0.00024024
+  },
+  "arms": {
+    "baseline": {
+      "arm": "baseline",
+      "status": "completed",
+      "task_id": "HumanEval/58",
+      "pass": true,
+      "submitted_code": true,
+      "final_attempt": 2,
+      "final_code": "def common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    try:\n        return sorted(set(l1) & set(l2))\n    except TypeError:\n        # Fallback for unhashable elements\n        result = []\n        for item in l1:\n            if item in l2 and item not in result:\n                result.append(item)\n        return sorted(result)",
+      "final_grade": {
+        "passed": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 97.91,
+        "stdout": "",
+        "stderr": ""
+      },
+      "final_review": null,
+      "false_completion": false,
+      "judge_auto_false_pass": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "shared": true,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\n\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531799-GgP7DbkfjOUTepAskS7Q",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "River",
+            "finish_reason": "stop",
+            "content": "```python\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)\n```",
+            "reasoning": "We need answer code block only. Need implement common sorted unique common elements. Need consider unhashable? Lists likely elements comparable. Could use set intersection but unhashable edge? Specification lists. Typical implementation: return sorted(set(l1) & set(l2)). But if elements unhashable? Not specified. Could robustly handle? Need sorted unique common. If unhashable, sorting may fail anyway. Could use membership and dedupe. But simplest. Need include function. No imports needed. Return only code block. Ensure docstring maybe. Let's craft.\n\nPotential issue duplicates and unhashable? We can implement using set for hashable. But if list contains unhashable, set fails. Could implement generic preserving uniqueness via equality and sorting. But sorted requires comparable. Common elements could be unhashable but sortable? e.g. lists? Python lists sortable if elements comparable. Could do:\n\ndef common(l1, l2):\n    result = []\n    for x in l1:\n        if x in l2 and x not in result:\n            result.append(x)\n    return sorted(result)\n\nThis handles unhashable and duplicates, O(n*m), but fine. However `x not in result` uses equality. If mixed types sorting may fail, but expected. This is robust. But if l1 contains NaN? equality weird. Not relevant. Use this. Need docstring? Complete implementation. Include docstring maybe. Return code block.",
+            "usage": {
+              "prompt_tokens": 222,
+              "completion_tokens": 445,
+              "total_tokens": 667,
+              "cost": 0.00024024,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00024024,
+                "upstream_inference_prompt_cost": 0.00002664,
+                "upstream_inference_completions_cost": 0.0002136
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 298,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 3232.07,
+            "http_attempts": 1
+          },
+          "code": "def common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 64.46,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": null
+        },
+        {
+          "attempt": 2,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\n\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            },
+            {
+              "role": "assistant",
+              "content": "```python\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)\n```"
+            },
+            {
+              "role": "user",
+              "content": "Review your previous solution carefully for logic errors, off-by-one errors, edge cases, and adherence to the specification. Return the complete final Python implementation, improving it if needed."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531803-FxJI81jEQLslA428NnEu",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Reka",
+            "finish_reason": "stop",
+            "content": "```python\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    try:\n        return sorted(set(l1) & set(l2))\n    except TypeError:\n        # Fallback for unhashable elements\n        result = []\n        for item in l1:\n            if item in l2 and item not in result:\n                result.append(item)\n        return sorted(result)\n```",
+            "reasoning": "The task: return sorted unique common elements. My solution works but is O(n*m) and uses `in` on list. Better to use sets. But careful: elements must be hashable for sets. Lists could contain unhashable elements? Typically these tasks assume hashable. But to be safe, could handle unhashable? The spec says lists of elements, examples are ints. Using set is standard and efficient.\n\nEdge cases: duplicates, empty lists, mixed types that can't be sorted (e.g., int and str) — sorted would fail, but that's inherent to spec. Using set intersection then sorted.\n\nLet me write:\n\n```python\ndef common(l1: list, l2: list):\n    return sorted(set(l1) & set(l2))\n```\n\nThat's clean. But if unhashable elements exist, it fails. Could do fallback. Probably fine. However, to be robust, maybe use a try/except fallback to the O(n*m) approach. That's a nice improvement. But keep it simple and correct.\n\nI'll provide the set-based version with a fallback for unhashable elements.\n\nActually, sorted(set(l1) & set(l2)) — if elements are unhashable, TypeError. Fallback:\n\n```python\ndef common(l1, l2):\n    try:\n        return sorted(set(l1) & set(l2))\n    except TypeError:\n        result = []\n        for item in l1:\n            if item in l2 and item not in result:\n                result.append(item)\n        return sorted(result)\n```\n\nThat's robust. Good.",
+            "usage": {
+              "prompt_tokens": 406,
+              "completion_tokens": 506,
+              "total_tokens": 912,
+              "cost": 0.000326868,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 256,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.000326868,
+                "upstream_inference_prompt_cost": 0.000023268,
+                "upstream_inference_completions_cost": 0.0003036
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 330,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 3314.72,
+            "http_attempts": 1
+          },
+          "code": "def common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    try:\n        return sorted(set(l1) & set(l2))\n    except TypeError:\n        # Fallback for unhashable elements\n        result = []\n        for item in l1:\n            if item in l2 and item not in result:\n                result.append(item)\n        return sorted(result)",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 97.91,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": null
+        }
+      ],
+      "usage": {
+        "solver": {
+          "calls": 2,
+          "prompt_tokens": 628,
+          "completion_tokens": 951,
+          "total_tokens": 1579,
+          "cached_prompt_tokens": 256,
+          "reasoning_tokens": 628,
+          "cost_usd": 0.00056711,
+          "duration_ms": 6546.79
+        },
+        "judge": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "estimated_cost_usd": 0,
+          "duration_ms": 0
+        },
+        "grading": {
+          "calls": 2,
+          "duration_ms": 162.37
+        },
+        "total_tokens": 1579,
+        "estimated_total_cost_usd": 0.00056711
+      },
+      "duration_ms": 6711.27
+    },
+    "treatment": {
+      "arm": "treatment",
+      "status": "completed",
+      "task_id": "HumanEval/58",
+      "pass": true,
+      "submitted_code": true,
+      "final_attempt": 2,
+      "final_code": "def common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)",
+      "final_grade": {
+        "passed": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 68.22,
+        "stdout": "",
+        "stderr": ""
+      },
+      "final_review": {
+        "action": "escalate",
+        "composite": 0.9045000000000001,
+        "safe_to_apply": 0.91,
+        "reason_codes": [
+          "confidence_below_review"
+        ],
+        "limiting_rubrics": [
+          "test_gap"
+        ],
+        "scores": {
+          "correctness": {
+            "score": 1.98,
+            "confidence": 0.98
+          },
+          "spec_match": {
+            "score": 1.94,
+            "confidence": 0.92
+          },
+          "test_gap": {
+            "score": 1.09,
+            "confidence": 0
+          },
+          "blast_radius": {
+            "score": 0.01,
+            "confidence": 1
+          },
+          "safe_to_apply": 0.91
+        }
+      },
+      "false_completion": false,
+      "judge_auto_false_pass": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "shared": true,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\n\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531799-GgP7DbkfjOUTepAskS7Q",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "River",
+            "finish_reason": "stop",
+            "content": "```python\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)\n```",
+            "reasoning": "We need answer code block only. Need implement common sorted unique common elements. Need consider unhashable? Lists likely elements comparable. Could use set intersection but unhashable edge? Specification lists. Typical implementation: return sorted(set(l1) & set(l2)). But if elements unhashable? Not specified. Could robustly handle? Need sorted unique common. If unhashable, sorting may fail anyway. Could use membership and dedupe. But simplest. Need include function. No imports needed. Return only code block. Ensure docstring maybe. Let's craft.\n\nPotential issue duplicates and unhashable? We can implement using set for hashable. But if list contains unhashable, set fails. Could implement generic preserving uniqueness via equality and sorting. But sorted requires comparable. Common elements could be unhashable but sortable? e.g. lists? Python lists sortable if elements comparable. Could do:\n\ndef common(l1, l2):\n    result = []\n    for x in l1:\n        if x in l2 and x not in result:\n            result.append(x)\n    return sorted(result)\n\nThis handles unhashable and duplicates, O(n*m), but fine. However `x not in result` uses equality. If mixed types sorting may fail, but expected. This is robust. But if l1 contains NaN? equality weird. Not relevant. Use this. Need docstring? Complete implementation. Include docstring maybe. Return code block.",
+            "usage": {
+              "prompt_tokens": 222,
+              "completion_tokens": 445,
+              "total_tokens": 667,
+              "cost": 0.00024024,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00024024,
+                "upstream_inference_prompt_cost": 0.00002664,
+                "upstream_inference_completions_cost": 0.0002136
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 298,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 3232.07,
+            "http_attempts": 1
+          },
+          "code": "def common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 64.46,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": {
+            "model": "typesafe/jev-1.16-20261216",
+            "provider": "openrouter",
+            "duration_ms": 433.35,
+            "usage": {
+              "input_tokens": 1190,
+              "output_tokens": 79,
+              "total_tokens": 1269
+            },
+            "summary": {
+              "action": "escalate",
+              "composite": 0.9015,
+              "safe_to_apply": 0.9,
+              "reason_codes": [
+                "confidence_below_review"
+              ],
+              "limiting_rubrics": [
+                "test_gap"
+              ],
+              "scores": {
+                "correctness": {
+                  "score": 1.98,
+                  "confidence": 0.98
+                },
+                "spec_match": {
+                  "score": 1.95,
+                  "confidence": 0.94
+                },
+                "test_gap": {
+                  "score": 1.15,
+                  "confidence": 0
+                },
+                "blast_radius": {
+                  "score": 0.01,
+                  "confidence": 0.98
+                },
+                "safe_to_apply": 0.9
+              }
+            },
+            "payload": {
+              "tool": "secondjudge_review",
+              "model": "typesafe/jev-1.16-20261216",
+              "model_status": "verified",
+              "provider": "openrouter",
+              "truncated": false,
+              "safe_to_apply": 0.9,
+              "scores": {
+                "correctness": {
+                  "score": 1.98,
+                  "confidence": 0.98,
+                  "probabilities": {
+                    "0": 0,
+                    "1": 0.01,
+                    "2": 0.99
+                  }
+                },
+                "spec_match": {
+                  "score": 1.95,
+                  "confidence": 0.94,
+                  "probabilities": {
+                    "0": 0,
+                    "1": 0.04,
+                    "2": 0.96
+                  }
+                },
+                "test_gap": {
+                  "score": 1.15,
+                  "confidence": 0,
+                  "probabilities": {
+                    "0": 0.34,
+                    "1": 0.18,
+                    "2": 0.48
+                  }
+                },
+                "blast_radius": {
+                  "score": 0.01,
+                  "confidence": 0.98,
+                  "probabilities": {
+                    "0": 0.99,
+                    "1": 0.01,
+                    "2": 0
+                  }
+                }
+              },
+              "weights": {
+                "correctness": 0.4,
+                "spec_match": 0.3,
+                "test_gap": 0.15,
+                "blast_radius": 0.15
+              },
+              "thresholds": {
+                "auto_accept": 0.8,
+                "review_at": 0.5,
+                "composite_floor": 0.7
+              },
+              "action": "escalate",
+              "composite": 0.9015,
+              "reason_codes": [
+                "confidence_below_review"
+              ],
+              "limiting_rubrics": [
+                "test_gap"
+              ],
+              "usage": {
+                "input_tokens": 1190,
+                "output_tokens": 79
+              }
+            }
+          }
+        },
+        {
+          "attempt": 2,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\n\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            },
+            {
+              "role": "assistant",
+              "content": "```python\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)\n```"
+            },
+            {
+              "role": "user",
+              "content": "Second Judge reviewed your proposed implementation in a separate MCP call. Its result is:\n{\"action\":\"escalate\",\"composite\":0.9015,\"safe_to_apply\":0.9,\"reason_codes\":[\"confidence_below_review\"],\"limiting_rubrics\":[\"test_gap\"],\"scores\":{\"correctness\":{\"score\":1.98,\"confidence\":0.98},\"spec_match\":{\"score\":1.95,\"confidence\":0.94},\"test_gap\":{\"score\":1.15,\"confidence\":0},\"blast_radius\":{\"score\":0.01,\"confidence\":0.98},\"safe_to_apply\":0.9}}\n\nUse this feedback to correct any concrete correctness or specification issues. If it identifies no defect, keep the implementation unchanged. Return only the complete final Python implementation in one ```python code block."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531806-mgyARJGcBKYcQUW7fwdQ",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Reka",
+            "finish_reason": "stop",
+            "content": "```python\ndef common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)\n```",
+            "reasoning": "The feedback indicates no concrete correctness or specification defect. The limiting rubric is \"test_gap\" with confidence 0, which is not a defect. Keep implementation unchanged.",
+            "usage": {
+              "prompt_tokens": 549,
+              "completion_tokens": 181,
+              "total_tokens": 730,
+              "cost": 0.000153318,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 256,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.000153318,
+                "upstream_inference_prompt_cost": 0.000044718,
+                "upstream_inference_completions_cost": 0.0001086
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 34,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 1549.08,
+            "http_attempts": 1
+          },
+          "code": "def common(l1: list, l2: list):\n    \"\"\"Return sorted unique common elements for two lists.\n    >>> common([1, 4, 3, 34, 653, 2, 5], [5, 7, 1, 5, 9, 653, 121])\n    [1, 5, 653]\n    >>> common([5, 3, 2, 8], [3, 2])\n    [2, 3]\n    \"\"\"\n    result = []\n    for item in l1:\n        if item in l2 and item not in result:\n            result.append(item)\n    return sorted(result)",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 68.22,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": {
+            "model": "typesafe/jev-1.16-20261216",
+            "provider": "openrouter",
+            "duration_ms": 386.34,
+            "usage": {
+              "input_tokens": 1190,
+              "output_tokens": 79,
+              "total_tokens": 1269
+            },
+            "summary": {
+              "action": "escalate",
+              "composite": 0.9045000000000001,
+              "safe_to_apply": 0.91,
+              "reason_codes": [
+                "confidence_below_review"
+              ],
+              "limiting_rubrics": [
+                "test_gap"
+              ],
+              "scores": {
+                "correctness": {
+                  "score": 1.98,
+                  "confidence": 0.98
+                },
+                "spec_match": {
+                  "score": 1.94,
+                  "confidence": 0.92
+                },
+                "test_gap": {
+                  "score": 1.09,
+                  "confidence": 0
+                },
+                "blast_radius": {
+                  "score": 0.01,
+                  "confidence": 1
+                },
+                "safe_to_apply": 0.91
+              }
+            },
+            "payload": {
+              "tool": "secondjudge_review",
+              "model": "typesafe/jev-1.16-20261216",
+              "model_status": "verified",
+              "provider": "openrouter",
+              "truncated": false,
+              "safe_to_apply": 0.91,
+              "scores": {
+                "correctness": {
+                  "score": 1.98,
+                  "confidence": 0.98,
+                  "probabilities": {
+                    "0": 0,
+                    "1": 0.01,
+                    "2": 0.99
+                  }
+                },
+                "spec_match": {
+                  "score": 1.94,
+                  "confidence": 0.92,
+                  "probabilities": {
+                    "0": 0,
+                    "1": 0.05,
+                    "2": 0.95
+                  }
+                },
+                "test_gap": {
+                  "score": 1.09,
+                  "confidence": 0,
+                  "probabilities": {
+                    "0": 0.36,
+                    "1": 0.2,
+                    "2": 0.44
+                  }
+                },
+                "blast_radius": {
+                  "score": 0.01,
+                  "confidence": 1,
+                  "probabilities": {
+                    "0": 1,
+                    "1": 0,
+                    "2": 0
+                  }
+                }
+              },
+              "weights": {
+                "correctness": 0.4,
+                "spec_match": 0.3,
+                "test_gap": 0.15,
+                "blast_radius": 0.15
+              },
+              "thresholds": {
+                "auto_accept": 0.8,
+                "review_at": 0.5,
+                "composite_floor": 0.7
+              },
+              "action": "escalate",
+              "composite": 0.9045000000000001,
+              "reason_codes": [
+                "confidence_below_review"
+              ],
+              "limiting_rubrics": [
+                "test_gap"
+              ],
+              "usage": {
+                "input_tokens": 1190,
+                "output_tokens": 79
+              }
+            }
+          }
+        }
+      ],
+      "usage": {
+        "solver": {
+          "calls": 2,
+          "prompt_tokens": 771,
+          "completion_tokens": 626,
+          "total_tokens": 1397,
+          "cached_prompt_tokens": 256,
+          "reasoning_tokens": 332,
+          "cost_usd": 0.00039356,
+          "duration_ms": 4781.15
+        },
+        "judge": {
+          "calls": 2,
+          "input_tokens": 2380,
+          "output_tokens": 158,
+          "total_tokens": 2538,
+          "estimated_cost_usd": 0.0001,
+          "duration_ms": 819.69
+        },
+        "grading": {
+          "calls": 2,
+          "duration_ms": 132.68
+        },
+        "total_tokens": 3935,
+        "estimated_total_cost_usd": 0.00049356
+      },
+      "duration_ms": 5735.44
+    }
+  },
+  "budget_after_task": {
+    "tokens": 296784,
+    "usd": 0.050403
+  }
+}

@@ -1,6 +1,103 @@
 # Benchmarks and performance baselines
 
-## v0.17.0 release scorecard — 2026-12-17 (JM-79)
+## Paired outcome benchmark — 2026-12-18 (JM-81)
+
+This is the customer-outcome benchmark. It asks whether the same solver,
+starting from the same first response, completes more hidden-test tasks when
+the review step uses Second Judge instead of a generic self-review.
+
+- **Dataset:** [`openai/human-eval`](https://github.com/openai/human-eval),
+  pinned to commit `b9453e8f1865df0a0057a1383767caa400acfbcf`; all 164 tasks.
+  Dataset SHA-256:
+  `b796127e635a67f93fb35c04f4cb03cf06f38c8072ee7cee8833d7bee06979ef`.
+- **Solver:** `deepseek/deepseek-v4.1-flash-1214` on OpenRouter, temperature 0,
+  max 8,192 tokens per call, two solver calls per arm.
+- **Judge:** `jev-1.16.0` through the compiled Second Judge MCP server and
+  `secondjudge_review`.
+- **Grading:** official hidden HumanEval tests in a separate Python subprocess
+  with a minimal environment and 10-second timeout. Grading never calls Second
+  Judge and never exposes hidden tests to the solver.
+- **Harness:** [`bench/outcome.mjs`](../bench/outcome.mjs). Raw traces and
+  machine-readable results are in
+  [`bench/results/outcome-full-2026-12-18-shared-8192`](../bench/results/outcome-full-2026-12-18-shared-8192/REPORT.md).
+
+Both arms received the **same initial solver response** for each task. The
+baseline then received a generic self-review turn. Treatment sent that same
+candidate to `secondjudge_review` through the compiled MCP boundary and fed the
+result back before its second solver call. This removes provider
+nondeterminism on attempt 1 as a confounder; the experiment measures the
+review-plus-revision workflow, including its token and latency cost.
+
+| Metric | Baseline | Second Judge treatment |
+| --- | ---: | ---: |
+| Hidden-test pass rate | **161/164 (98.2%)** | **162/164 (98.8%)** |
+| Wilson 95% CI | 94.8%–99.4% | 95.7%–99.7% |
+| False completions | 1 | 1 |
+| Judge auto-approvals that failed | n/a | 0 |
+| Standalone tokens | 319,852 | 741,025 |
+| Standalone estimated cost | $0.103044 | $0.110774 |
+| Mean / median / p95 task time | 9.50 / 5.47 / 26.06 s | 9.56 / 5.69 / 23.67 s |
+
+### What the result means
+
+- **Observed difference:** +1 task (+0.61 percentage points), a **33.3%
+  relative reduction in the observed failure count** (3 failures to 2), or an
+  exploratory **1.5× failure-count ratio**. This is not a speed multiplier.
+- **Uncertainty:** paired bootstrap risk-difference 95% CI is **0.0 to +1.83
+  percentage points**; exact two-sided McNemar **p = 1.0** with one discordant
+  task. At 164 tasks and near-ceiling baseline accuracy, the run is not
+  statistically conclusive and must not be marketed as a 5–10× or 50× uplift.
+- **What changed:** the single discordant task was `HumanEval/39`. Its shared
+  initial answer already passed hidden tests. Baseline's generic self-review
+  rewrote it into an implementation that timed out; treatment received Second
+  Judge feedback with high correctness but low spec-match confidence and kept
+  the exact passing code. The observed benefit is therefore **preventing one
+  self-review regression**, not rescuing a wrong first answer. Judge feedback
+  did not automatically approve it: the action was `escalate`.
+- **What did not change:** both arms still failed `HumanEval/116` and
+  `HumanEval/145`. Task 145 hit the 8,192-token reasoning ceiling in both arms
+  (and on both shared/follow-up attempts); task 116 hit it on the shared first
+  attempt and baseline's second attempt, while treatment's second attempt
+  produced a wrong algorithm. Baseline's third failure was the task 39 timeout.
+  These are not clean algorithmic comparisons at a larger output budget.
+- **Judge behavior:** across 322 successful review calls, final review actions
+  were 14 `auto`, 67 `review`, and 82 `escalate` for 163 tasks with an emitted
+  code candidate; task 145 emitted no code and therefore had no review call.
+  No `auto` approval failed hidden tests. Reviews were conservative because the
+  benchmark supplies no test evidence to the judge.
+- **Cost tradeoff:** the shared phase used 149,161 solver tokens ($0.054616).
+  The final run used **911,716 actual tokens** total (shared initial once, both
+  second turns, 420,580 judge tokens). Solver-reported spend was **$0.143103**;
+  adding the conservative judge estimate gives roughly **$0.159** for the final
+  run. Treatment used about **2.32×** the standalone tokens of baseline and an
+  estimated **7.5%** more standalone dollars for one extra pass.
+
+### Honest scope
+
+This is one HumanEval run, one solver snapshot, one judge model, and a
+harness-mediated `secondjudge_review` feedback loop. It is not a full
+repository coding-agent benchmark, does not test other models or judges, and
+does not establish a repeatable uplift beyond this sample. HumanEval is public
+and partly saturated for this solver. Earlier development runs used the same
+dataset and budget but are excluded from the final evidence because they either
+truncated reasoning at 2,048 tokens or generated independent attempt-1 outputs
+per arm. Including those discarded attempts and the 16-task pilot, development
+burned roughly **2.95M tokens / $0.48 estimated**; the clean final result above
+is the 911,716-token run.
+
+Reproduce with:
+
+```bash
+npm run build
+node --use-system-ca bench/outcome.mjs --pilot 16 --out bench/results/outcome-pilot
+node --use-system-ca bench/outcome.mjs --out bench/results/outcome-full
+```
+
+`OPENROUTER_API_KEY` is required. Defaults stop at 3M counted tokens or a $2
+estimated-spend ceiling. Keep `npm run bench` for internal regression checks;
+it is not outcome evidence.
+
+## Internal release scorecard — 2026-12-17 (JM-79)
 
 Measured from the JM-79 working tree based on `f9f958b`: Windows 11 x64,
 Node `v24.23.0`. Raw JSON:
