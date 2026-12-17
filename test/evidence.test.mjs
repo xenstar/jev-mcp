@@ -105,8 +105,12 @@ test('local review binds staged and new files, actual check output and exact ext
   const { state } = JSON.parse(requests[0].raw);
   assert.match(state.diff, /brand new file/);
   assert.match(state.diff, /\+new/);
-  assert.match(state.evidence[1].text, /exit 0:\nobserved result/);
+  // Exact copies of diff and check output are referenced once instead of sent twice.
+  assert.equal(state.evidence[0].ref, "diff");
+  assert.equal(state.evidence[1].ref, "tests");
+  assert.match(state.tests, /exit 0:\nobserved result/);
   assert.match(state.evidence[2].text, /copy.txt SHA256/);
+  assert.match(state.evidence_reference_rule, /Evidence items with ref/);
   f.put('added.txt', 'different');
   assert.match(await f.run('verify', 1), /changed/);
   f.put('added.txt', 'brand new file');

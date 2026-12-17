@@ -28,6 +28,53 @@ export function evidenceSharingMode(env: NodeJS.ProcessEnv = process.env): Evide
   return value;
 }
 
+/**
+ * Optional opt-in ceiling on the serialized decision request (state + questions).
+ * Unset or empty keeps the standard unlimited MCP behavior. Invalid values are
+ * configuration errors before any request is sent.
+ */
+export function maxRequestChars(env: NodeJS.ProcessEnv = process.env): number | null {
+  const raw = (env.SECONDJUDGE_MCP_MAX_REQUEST_CHARS ?? "").trim();
+  if (raw === "") return null;
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 1) {
+    throw new ConfigError("SECONDJUDGE_MCP_MAX_REQUEST_CHARS must be a positive integer (serialized request characters).");
+  }
+  return value;
+}
+
+/** Serialized decision request size, counting state and questions including media. */
+export function decisionRequestChars(state: unknown, questions: Record<string, unknown>): number {
+  return JSON.stringify({ state, questions }).length;
+}
+
+/** Thrown before any transport call when the opt-in request size limit is exceeded. */
+export class RequestLimitError extends ConfigError {
+  readonly requestChars: number;
+  readonly limit: number;
+  constructor(requestChars: number, limit: number) {
+    super(
+      `Decision request is ${requestChars.toLocaleString("en-US")} characters, over SECONDJUDGE_MCP_MAX_REQUEST_CHARS=${limit.toLocaleString("en-US")} by ${(requestChars - limit).toLocaleString("en-US")}. ` +
+        "No request was sent. Remove repeated evidence or split the review (for secondjudge_gate, split files or claims), then retry; exact duplicate gate evidence is referenced automatically. " +
+        "Raise or unset SECONDJUDGE_MCP_MAX_REQUEST_CHARS only if the larger request is intended.",
+    );
+    this.name = "RequestLimitError";
+    this.requestChars = requestChars;
+    this.limit = limit;
+  }
+}
+
+export function assertDecisionRequestWithinLimit(
+  state: unknown,
+  questions: Record<string, unknown>,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  const limit = maxRequestChars(env);
+  if (limit === null) return;
+  const requestChars = decisionRequestChars(state, questions);
+  if (requestChars > limit) throw new RequestLimitError(requestChars, limit);
+}
+
 export function requireZdr(env: NodeJS.ProcessEnv = process.env): boolean {
   return parseBooleanEnv("SECONDJUDGE_REQUIRE_ZDR", env.SECONDJUDGE_REQUIRE_ZDR);
 }

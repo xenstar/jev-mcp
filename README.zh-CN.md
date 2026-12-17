@@ -93,7 +93,7 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 
 ### 1. 让 agent 帮你安装（最简单）
 
-将这段提示词粘贴到你的编程 agent 中。它会检查 Node.js 22+、检测你的 harness、注册 Second Judge、安全保存你的提供方密钥、在受支持时复制 skill、幂等地添加一行调用规则（重复运行不会重复添加），并运行冒烟测试。
+将这段提示词粘贴到你的编程 agent 中。它会检查 Node.js 22+、检测你的 harness、注册 Second Judge、安全保存你的提供方密钥、在受支持时复制 skill、幂等地添加强制触发规则与如实回执约定（重复运行不会重复添加），并运行冒烟测试。
 
 <details>
 <summary><strong>复制给 agent 的安装提示词</strong></summary>
@@ -109,7 +109,7 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 
 安装完成后，提醒我重启/重新加载 harness，验证 `secondjudge_*` 工具已加载，使用 `secondjudge_probability` 运行一次冒烟测试，并展示 model、model_status、provider 和 usage。
 
-另外，把调用规则和 skill 接入我的 harness。将 docs/install/README.md#default-agent-rule-to-make-second-judge-get-called 中的一行 Second Judge 规则追加（不要覆盖现有内容）到我现有的默认 agent 指令文件（例如 ~/.config/opencode/AGENTS.md 或 ~/.codex/AGENTS.md），并用 `<!-- secondjudge:rule:start -->` 和 `<!-- secondjudge:rule:end -->` 标记包裹。如果这些标记已经存在，就地更新标记之间的规则，不要重复添加。在受支持时把整个 skills/secondjudge 文件夹复制到我的 skills 目录，替换旧副本而不是重复复制；如果我的 harness 没有可写的指令文件或 skills 目录，请展示需要手动添加的确切规则和路径。
+另外，把调用规则和 skill 接入我的 harness。将 docs/install/README.md#default-agent-rule-to-make-second-judge-get-called 中的 Second Judge 强制触发规则与如实回执规则块追加（不要覆盖现有内容）到我现有的默认 agent 指令文件（例如 ~/.config/opencode/AGENTS.md 或 ~/.codex/AGENTS.md），并用 `<!-- secondjudge:rule:start -->` 和 `<!-- secondjudge:rule:end -->` 标记包裹。如果这些标记已经存在，就地更新标记之间的规则，不要重复添加。在受支持时把整个 skills/secondjudge 文件夹复制到我的 skills 目录，替换旧副本而不是重复复制；如果我的 harness 没有可写的指令文件或 skills 目录，请展示需要手动添加的确切规则和路径。
 ```
 
 </details>

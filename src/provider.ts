@@ -13,7 +13,7 @@ import {
 } from "./openai-decisions.js";
 import { isRecord } from "./lib.js";
 import { hasMediaParts } from "./media.js";
-import { ConfigError, requireZdr, zdrEnforcementError } from "./config.js";
+import { assertDecisionRequestWithinLimit, ConfigError, requireZdr, zdrEnforcementError } from "./config.js";
 
 export type DecisionProvider = "typesafe" | "openrouter" | "cloudflare" | "vercel" | "openai-decisions" | "compatible" | "local";
 
@@ -345,6 +345,9 @@ export async function askDecisionModel(
   model: string,
   signal?: AbortSignal,
 ): Promise<AskResult> {
+  // Opt-in pre-send ceiling. Checked after the caller has built the final state
+  // (including any deduplication and media), before any provider or network work.
+  assertDecisionRequestWithinLimit(state, questions, process.env);
   const zdr = requireZdr(process.env);
   if (process.env.SECONDJUDGE_PROVIDER?.trim().toLowerCase() === "local") {
     const port = process.env.SECONDJUDGE_LOCAL_PORT ?? "";

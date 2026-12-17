@@ -431,6 +431,41 @@ export function normalizeEvidence(raw: ReviewEvidenceInput): Array<{ id: string;
   return ensureUniqueIds(items, "evidence").items;
 }
 
+export interface GateEvidenceEntry { id: string; text?: string; ref?: string }
+export interface GateEvidenceRef { id: string; ref: string }
+
+/**
+ * Replace exact duplicate gate evidence with explicit references to the one
+ * full copy already present in state (diff/files/tests or an earlier evidence
+ * item). No text is summarized or silently dropped; the returned refs are
+ * reported back so callers can see what was referenced. Non-duplicate items
+ * keep their exact original text.
+ */
+export function dedupeGateEvidence(
+  evidence: Array<{ id: string; text: string }>,
+  sources: Array<{ ref: string; text: string }>,
+): { items: GateEvidenceEntry[]; refs: GateEvidenceRef[]; charsSaved: number } {
+  const canonicalByText = new Map<string, string>();
+  for (const source of sources) {
+    if (source.text.length > 0 && !canonicalByText.has(source.text)) canonicalByText.set(source.text, source.ref);
+  }
+  const items: GateEvidenceEntry[] = [];
+  const refs: GateEvidenceRef[] = [];
+  let charsSaved = 0;
+  for (const item of evidence) {
+    const existing = item.text.length > 0 ? canonicalByText.get(item.text) : undefined;
+    if (existing !== undefined) {
+      items.push({ id: item.id, ref: existing });
+      refs.push({ id: item.id, ref: existing });
+      charsSaved += item.text.length;
+      continue;
+    }
+    if (item.text.length > 0) canonicalByText.set(item.text, `evidence:${item.id}`);
+    items.push({ id: item.id, text: item.text });
+  }
+  return { items, refs, charsSaved };
+}
+
 /** True when at least one evidence item carries non-whitespace text. */
 export function hasNonEmptyEvidence(items: Array<{ id: string; text: string }>): boolean {
   return items.some((item) => item.text.trim().length > 0);

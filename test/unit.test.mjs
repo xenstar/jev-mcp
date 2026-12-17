@@ -5,6 +5,7 @@ import {
   classificationDecision,
   contradictsRecommendation,
   DECIDE_ESCAPE_HATCHES,
+  dedupeGateEvidence,
   ensureUniqueIds,
   existsVerdict,
   isRecord,
@@ -33,6 +34,13 @@ import {
   truncate,
   verifyAction,
 } from "../dist/lib.js";
+import {
+  assertDecisionRequestWithinLimit,
+  ConfigError,
+  decisionRequestChars,
+  maxRequestChars,
+  RequestLimitError,
+} from "../dist/config.js";
 
 test("sanitizeId keeps safe characters and drops the rest", () => {
   assert.equal(sanitizeId("src/lib.ts"), "src_lib.ts");
@@ -359,4 +367,65 @@ test("runRegex recovers after a timeout and a mid-run abort", async () => {
   const afterTimeout = await runRegex("Release v1.2.3 and v1.2.4", "\\d+\\.\\d+\\.\\d+", "g");
   assert.equal(afterTimeout.error, null);
   assert.deepEqual(afterTimeout.candidates, ["1.2.3", "1.2.4"]);
+});
+
+test("gate evidence deduplication replaces exact copies with explicit references and keeps all unique text", () => {
+  const diff = "+ if (!input) throw new Error('Empty input');";
+  const tests = "parser rejects empty input: PASS";
+  const unique = "second independent observation";
+  const result = dedupeGateEvidence(
+    [
+      { id: "diff-copy", text: diff },
+      { id: "tests-copy", text: tests },
+      { id: "keep", text: unique },
+      { id: "keep-copy", text: unique },
+      { id: "tests-copy-2", text: tests },
+    ],
+    [
+      { ref: "diff", text: diff },
+      { ref: "tests", text: tests },
+    ],
+  );
+  assert.deepEqual(result.items, [
+    { id: "diff-copy", ref: "diff" },
+    { id: "tests-copy", ref: "tests" },
+    { id: "keep", text: unique },
+    { id: "keep-copy", ref: "evidence:keep" },
+    { id: "tests-copy-2", ref: "tests" },
+  ]);
+  assert.deepEqual(result.refs, [
+    { id: "diff-copy", ref: "diff" },
+    { id: "tests-copy", ref: "tests" },
+    { id: "keep-copy", ref: "evidence:keep" },
+    { id: "tests-copy-2", ref: "tests" },
+  ]);
+  assert.equal(result.charsSaved, diff.length + tests.length + unique.length + tests.length);
+  assert.equal(result.items.find((item) => item.id === "keep").text, unique);
+});
+
+test("opt-in decision request limit parses positive integers and fails closed with actionable guidance", () => {
+  assert.equal(maxRequestChars({}), null);
+  assert.equal(maxRequestChars({ SECONDJUDGE_MCP_MAX_REQUEST_CHARS: "  " }), null);
+  assert.equal(maxRequestChars({ SECONDJUDGE_MCP_MAX_REQUEST_CHARS: " 2048 " }), 2048);
+  for (const bad of ["0", "-1", "1.5", "abc", "1e3"]) {
+    assert.throws(() => maxRequestChars({ SECONDJUDGE_MCP_MAX_REQUEST_CHARS: bad }), ConfigError);
+  }
+  const state = { text: "x".repeat(100) };
+  const questions = { q: { type: "noul" } };
+  const chars = decisionRequestChars(state, questions);
+  assertDecisionRequestWithinLimit(state, questions, { SECONDJUDGE_MCP_MAX_REQUEST_CHARS: String(chars) });
+  assert.throws(
+    () => assertDecisionRequestWithinLimit(state, questions, { SECONDJUDGE_MCP_MAX_REQUEST_CHARS: String(chars - 1) }),
+    (error) => {
+      assert.ok(error instanceof RequestLimitError);
+      assert.equal(error.requestChars, chars);
+      assert.equal(error.limit, chars - 1);
+      assert.match(error.message, /No request was sent/);
+      assert.match(error.message, /SECONDJUDGE_MCP_MAX_REQUEST_CHARS=/);
+      assert.match(error.message, /Remove repeated evidence or split the review/);
+      return true;
+    },
+  );
+  // Default unset behavior is unchanged.
+  assert.doesNotThrow(() => assertDecisionRequestWithinLimit(state, questions, {}));
 });
