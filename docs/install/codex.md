@@ -6,6 +6,31 @@
 
 Codex supports `env_vars` on stdio MCP servers to forward named variables from the Codex process environment without storing the secret in `config.toml`.
 
+## Keep one server only
+
+Before installing, run `codex mcp list`. Keep exactly one Second Judge-related
+entry named `secondjudge`. If an older `jev` entry or another Second Judge alias
+is present, remove that alias instead of registering a second server. The bundled
+skill intentionally does not declare `mcpServers`; the Codex MCP entry is the
+single registration.
+
+## Windows shared HTTP option
+
+Use this option when several Codex windows or other local clients should share
+one long-running server:
+
+```powershell
+npm install -g secondjudge-mcp
+.\scripts\windows\install-http-autostart.ps1 -StartNow
+codex mcp add secondjudge --url http://127.0.0.1:8080/mcp
+```
+
+The installer registers one per-user logon task that supervises the loopback
+server. The server reads `OPENROUTER_API_KEY` from the user environment at
+runtime, so the secret is not stored in the task, script, or Codex config. If an
+older Second Judge alias such as `jev` exists, remove it with
+`codex mcp remove jev`. Confirm `codex mcp list` shows one `secondjudge` entry.
+
 ## Let your agent install it
 
 Paste this into Codex:
@@ -13,12 +38,19 @@ Paste this into Codex:
 ```text
 Install the Second Judge MCP server in ~/.codex/config.toml.
 
+First run `codex mcp list`. Reuse an existing `secondjudge` HTTP entry if it
+points to `http://127.0.0.1:8080/mcp`. Remove any earlier Second Judge alias such
+as `jev` so only one registration remains. Do not add `mcpServers` to the skill
+or let an extension install a competing entry.
+
 Before installing, check `node --version`. If Node.js is missing or older than 22, install Node.js 22+ (for example `winget install OpenJS.NodeJS.LTS` on Windows, `brew install node@22` on macOS, or nvm/fnm) or show me the exact command, then verify the version before continuing. Do not say Node.js was installed automatically.
 
 Confirm whether the config path above exists and whether it should be user-scope or project-scope; if it is ambiguous or missing, ask me before creating a new file.
 
 Default to Jev 1.16 on OpenRouter: `[mcp_servers.secondjudge]` with command `npx`, args `["-y", "secondjudge-mcp"]`,
 and env `SECONDJUDGE_PROVIDER=openrouter` and `SECONDJUDGE_MCP_MODEL=jev-1.16.0`, plus `OPENROUTER_API_KEY`.
+On Windows with the repository checkout, prefer the shared HTTP option above
+when it is already available.
 
 First check whether OPENROUTER_API_KEY is already available in my process or user environment; if so, wire it
 with `env_vars = ["OPENROUTER_API_KEY"]` and never print it. Otherwise ask whether I want the default or another

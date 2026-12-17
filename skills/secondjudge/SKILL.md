@@ -1,11 +1,6 @@
 ---
 name: secondjudge
 description: Conventions for the Second Judge tools. Use when screening fetched or pasted content, verifying claims against evidence, ranking or classifying items by meaning, comparing passages, extracting fields, auditing extracted values, reviewing a patch, gating completion, evaluating an agent trajectory, or judging how likely a proposition is — and when choosing between a judgment tool and rg, curl, or plain reading. Also triggers when the user writes "ask sj" or "ask Second Judge" followed by a judgment request, and routes that request to the matching secondjudge_* tool automatically.
-mcpServers:
-  secondjudge:
-    command: npx
-    args: ["-y", "secondjudge-mcp"]
-    includeTools: ["secondjudge_verify", "secondjudge_screen", "secondjudge_find", "secondjudge_rerank", "secondjudge_classify", "secondjudge_decide", "secondjudge_compare", "secondjudge_extract", "secondjudge_audit", "secondjudge_review", "secondjudge_gate", "secondjudge_trajectory", "secondjudge_probability"]
 ---
 
 # Second Judge
