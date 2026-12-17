@@ -402,6 +402,29 @@ test("trajectory-hook CLI reads input, uses env enable, logs, and emits Stop-hoo
   assert.equal(homeAppends[0].file, "C:/Users/test/hooks/home.jsonl");
 });
 
+test("trajectory-hook CLI expands ~ for input and policy paths", async () => {
+  const readPaths = [];
+  const harness = cliHarness({
+    env: { SECONDJUDGE_TRAJECTORY_HOOK: "1" },
+    homeDir: "C:/Users/test",
+    readText: async (file) => {
+      readPaths.push(file.replaceAll("\\", "/"));
+      if (file.includes("payload")) {
+        return JSON.stringify({ trajectory: trajectory(), session_id: "tilde-paths" });
+      }
+      return JSON.stringify({ continue_threshold: 0.9 });
+    },
+    ask: healthyAsk(),
+  });
+  const code = await runTrajectoryHookCli(
+    ["--input", "~/in/payload.json", "--policy", "~/in/policy.json", "--no-log"],
+    harness.io,
+  );
+  assert.equal(code, 0, harness.err());
+  assert.deepEqual(readPaths, ["C:/Users/test/in/policy.json", "C:/Users/test/in/payload.json"]);
+  assert.match(JSON.parse(harness.out().trim()).systemMessage, /CONTINUE/);
+});
+
 test("parseTrajectoryHookObservations validates the log shape", () => {
   const observation = {
     tool: "secondjudge_trajectory_hook",
