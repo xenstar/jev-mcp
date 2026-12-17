@@ -1,4 +1,65 @@
-# Performance baseline — 2026-12-16 (T21)
+# Benchmarks and performance baselines
+
+## v0.17.0 release scorecard — 2026-12-17 (JM-79)
+
+Measured from the JM-79 working tree based on `f9f958b`: Windows 11 x64,
+Node `v24.23.0`. Raw JSON:
+[`bench/results/latest.json`](../bench/results/latest.json). Harness:
+[`bench/release.mjs`](../bench/release.mjs).
+
+`npm run bench` is key-free. It drives the compiled server over stdio while a
+loopback compatible endpoint returns controlled answers, and it excludes ambient
+provider credentials from the child environment.
+
+### Controlled protocol scorecard
+
+| Category | Passed | What it verifies |
+| --- | ---: | --- |
+| Capability | 13/13 | One representative call per `secondjudge_*` tool |
+| Workflows | 3/3 | Screen→verify→review→gate, find→rerank→classify→compare→decide, and trajectory guard policy |
+| Fail-closed | 9/9 | Missing/malformed answers, non-argmax choice, gate contradiction, trajectory refusal, and strict schema rejection |
+| **Total** | **25/25** | **Controlled checks completed in 35.0 s; 13/13 tools listed and covered** |
+
+The run verified, among other contracts:
+
+- all 13 tools listed by the compiled MCP server and exercised through the
+  client boundary;
+- two-claim verification, clean screening, retrieval ordering, classification,
+  verbatim regex extraction, audit, review, completion gating, comparison,
+  decisions, and trajectory typed answers with evidence spans;
+- malformed probability answers became `invalid_response` with no label or
+  `auto` flag;
+- missing screening answers required `review`, and missing verification
+  answers became `unknown`;
+- a contradicted completion claim escalated the gate;
+- trajectory refusal and malformed answers both produced `guard.action = review`;
+- an unknown top-level input key was rejected with zero provider requests.
+
+**Limits:** controlled answers verify translation, validation, composition, and
+fail-closed behavior. They do not measure live model accuracy, reasoning
+quality, provider uptime, or live model latency.
+
+### Runtime appendix
+
+The scorecard also ran the existing runtime harness with 20 samples per tool:
+
+| Metric | Result |
+| --- | ---: |
+| stdio startup cold / warm median | 265.1 / 271.2 ms |
+| HTTP boot / total median | 245.4 / 363.3 ms |
+| Local tool p50 range (8 tools) | 8.2–9.3 ms |
+| `secondjudge_extract` local p50 | 9.0 ms |
+| Transport p50, stdio / HTTP | 10.6 / 23.8 ms |
+| HTTP minus stdio p50 | +13.2 ms |
+| HTTP throughput, 30 ms provider delay, c=1 / 4 / 8 / 16 | 15.9 / 64.4 / 122.1 / **188.1** calls/s |
+| stdio throughput, 30 ms provider delay, c=1 / 16 | 21.2 / **298.7** calls/s |
+| RSS after transport load, stdio / HTTP | 95.3 / 113.4 MB |
+
+These figures are machine-specific. They are useful as a reproducible local
+baseline and as the runtime context beside the capability scorecard, not as a
+live-provider quality claim.
+
+## Runtime baseline — 2026-12-16 (T21)
 
 Measured build: commit `b3ec18b` (Second Judge after T18-T20 rename and neutral docs).
 Environment: Windows 11 x64, Node `v24.23.0`, local loopback mock for local suites; OpenRouter Decisions API for live calls.
