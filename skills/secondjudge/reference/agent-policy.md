@@ -44,8 +44,16 @@ This file holds the long-form policy referenced by the short mandatory-trigger b
 - For low-cost models, let the agent generate the plan or patch normally, then apply the same Second Judge checks and fallback.
 
 ## Receipt contract
-Every final answer, task summary, and backlog final summary ends with one line:
+Every final answer, task summary, and backlog final summary ends with one friendly receipt line in plain words, with emoji so it scans quickly:
 
-`SecondJudge: <tool> | <verdict or score> | accepted|escalated|n/a (reason)`
+- ✅ Accepted: `🧑‍⚖️ Second Judge: ✅ Accepted — <tool> — <one-sentence summary>.`
+- ⚠️ Escalated: `🧑‍⚖️ Second Judge: ⚠️ Escalated — <tool> — <what passed>; <what still needs review>.`
+- ❌ Rejected / blocked: `🧑‍⚖️ Second Judge: ❌ Rejected — <tool> — <what failed>.`
+- ➖ Not run: `🧑‍⚖️ Second Judge: ➖ Not run — <reason>.`
 
-Subagents run the matching Second Judge check and return the receipt line to the parent.
+Describe unresolved items in ordinary words, not raw field names or score dumps. Example:
+`🧑‍⚖️ Second Judge: ⚠️ Escalated — secondjudge_gate — 3 claims verified ✅; 1 claim unsupported ❌; skill-update claim still needs review 🔍.`
+
+Subagents run the matching Second Judge check and return the friendly receipt line to the parent.
+
+The plugin's Backlog completion check recognizes the accepted form above (and the legacy `SecondJudge: secondjudge_gate | accepted` line).

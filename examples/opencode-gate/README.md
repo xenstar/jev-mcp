@@ -7,7 +7,7 @@ Optional OpenCode plugin + commands that make the Second Judge completion gate h
 - `secondjudge-gate.js` (plugin, copy to `~/.config/opencode/plugins/`):
   - After `backlog init`, injects the default DoD gate item into the new project's `backlog/config.yml` (`definition_of_done`):
     `secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes.`
-  - Blocks `backlog task edit <ID> -s Done` unless the task file contains an accepted receipt line matching `SecondJudge: secondjudge_gate ... | accepted`.
+  - Blocks `backlog task edit <ID> -s Done` unless the task file contains an accepted receipt line (e.g. `🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — ...`; the legacy `SecondJudge: secondjudge_gate ... | accepted` form is also recognized).
   - Tracks edits vs `secondjudge_*` calls and injects a reminder into the system prompt when changes happened since the last judge call.
   - Appends judge calls, blocked Done transitions, and `session.idle` outcomes to `~/.config/opencode/secondjudge-audit.jsonl`.
 - `verify.md` — `/verify`: collect the diff, real test output, and claims; call `secondjudge_gate` or `secondjudge_verify`; report unresolved items and print the receipt line.

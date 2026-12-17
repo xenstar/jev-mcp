@@ -81,7 +81,7 @@ Only use these inside a local script or command that immediately stores the valu
 
 ## Default agent rule (make Second Judge get called)
 
-Installing the MCP server alone does not make an agent use it often enough. Add this rule block to the harness's default agent instruction/memory file so the agent knows when it must call Second Judge. It replaces the older one-line rule: triggers are tied to observable moments, "obvious" is not an exemption, and every final answer/task summary ends with a receipt line.
+Installing the MCP server alone does not make an agent use it often enough. Add this rule block to the harness's default agent instruction/memory file so the agent knows when it must call Second Judge. It replaces the older one-line rule: triggers are tied to observable moments, "obvious" is not an exemption, and every final answer/task summary ends with a friendly emoji receipt line.
 
 ```markdown
 <!-- secondjudge:rule:start -->
@@ -96,8 +96,9 @@ Installing the MCP server alone does not make an agent use it often enough. Add 
 
 Unsure? Defaults: claims → `secondjudge_verify`; finished work → `secondjudge_gate`; untrusted text → `secondjudge_screen`; a choice → `secondjudge_decide`; a yes/no belief → `secondjudge_probability`. Skip only when a deterministic check decides it; keep exact search/tests/files in `rg` and native tools, send only minimum evidence and never secrets, and say when a check could not run or returned `review`, `escalate`, `unsupported`, `unknown`, or low confidence.
 
-This applies to subagents. End every final answer, task summary, and backlog summary with:
-`SecondJudge: <tool> | <verdict or score> | accepted|escalated|n/a (reason)`
+This applies to subagents. End every final answer, task summary, and backlog summary with a friendly receipt line in plain words:
+`🧑‍⚖️ Second Judge: ✅ Accepted — <tool> — <one-sentence summary>.`
+Use `⚠️ Escalated`, `❌ Rejected`, or `➖ Not run (reason)` when those apply, and spell out each unresolved item (e.g. `🧑‍⚖️ Second Judge: ⚠️ Escalated — secondjudge_gate — 3 claims verified ✅; 1 claim unsupported ❌; skill-update claim still needs review 🔍.`).
 <!-- secondjudge:rule:end -->
 ```
 
