@@ -17,8 +17,8 @@ Before installing, check `node --version`. If Node.js is missing or older than 2
 
 Confirm the user-scope Claude Code config can be written; if it is missing or you cannot write it, ask me before falling back to a project-scope file.
 
-Default to Jev Latest on OpenRouter: server name `secondjudge`, command `npx -y secondjudge-mcp`,
-env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and `OPENROUTER_API_KEY`.
+Default to Jev 1.16 on OpenRouter: server name `secondjudge`, command `npx -y secondjudge-mcp`,
+env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-1.16.0`, and `OPENROUTER_API_KEY`.
 
 First check whether OPENROUTER_API_KEY is already available; if it is, reuse it without printing it.
 Otherwise ask me whether I want the default or another provider/model. For the default, ask me to copy
@@ -38,7 +38,7 @@ Also add the Second Judge one-line rule from https://github.com/xenstar/second-j
 Set `OPENROUTER_API_KEY` in your user environment first so the reference resolves, then add the server:
 
 ```bash
-claude mcp add --scope user --transport stdio --env OPENROUTER_API_KEY='${OPENROUTER_API_KEY}' --env SECONDJUDGE_PROVIDER=openrouter --env SECONDJUDGE_MCP_MODEL=jev-latest secondjudge -- npx -y secondjudge-mcp
+claude mcp add --scope user --transport stdio --env OPENROUTER_API_KEY='${OPENROUTER_API_KEY}' --env SECONDJUDGE_PROVIDER=openrouter --env SECONDJUDGE_MCP_MODEL=jev-1.16.0 secondjudge -- npx -y secondjudge-mcp
 ```
 
 Or add this to a user-scoped Claude config, or to `.mcp.json` if you want the server registered per project:
@@ -53,7 +53,7 @@ Or add this to a user-scoped Claude config, or to `.mcp.json` if you want the se
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
-        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+        "SECONDJUDGE_MCP_MODEL": "jev-1.16.0"
       }
     }
   }

@@ -88,7 +88,7 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 
 ## ⚡ 快速开始
 
-需要 **Node.js 22+**。下方 agent 安装提示词会检查它，并在缺失时帮助安装。默认配置使用 **OpenRouter 上的 Jev Latest**；在 [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) 创建密钥。下方也支持其他提供方。
+需要 **Node.js 22+**。下方 agent 安装提示词会检查它，并在缺失时帮助安装。默认配置使用 **OpenRouter 上的 Jev 1.16**；在 [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys) 创建密钥。下方也支持其他提供方。
 
 ### 1. 让 agent 帮你安装（最简单）
 
@@ -104,7 +104,7 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 
 检测我正在使用哪个 harness，以及应该安装到用户级还是项目级。使用对应 harness 的指南和实际存在的配置路径；如果安装了多个 harness，询问我要接入哪一个。合并到我的现有配置中，不要移除其他服务器。
 
-默认使用 OpenRouter 上的 Jev Latest：`OPENROUTER_API_KEY`、`SECONDJUDGE_PROVIDER=openrouter` 和 `SECONDJUDGE_MCP_MODEL=jev-latest`。先检查 `OPENROUTER_API_KEY` 是否已经可用；如果可用就直接复用，不要打印它。否则询问我想要默认配置还是其他提供方/模型。如果选择默认配置，请让我从 https://openrouter.ai/settings/keys 复制 OpenRouter API 密钥到剪贴板，然后在本地读取剪贴板且不回显内容，将其安全存储，并清空剪贴板。绝不要让我把密钥粘贴到聊天中，也不要写入会被提交的文件。如果我选择其他提供方/模型，请按照 docs/install/README.md 中的选项逐步引导我。
+默认使用 OpenRouter 上的 Jev 1.16：`OPENROUTER_API_KEY`、`SECONDJUDGE_PROVIDER=openrouter` 和 `SECONDJUDGE_MCP_MODEL=jev-1.16.0`。先检查 `OPENROUTER_API_KEY` 是否已经可用；如果可用就直接复用，不要打印它。否则询问我想要默认配置还是其他提供方/模型。如果选择默认配置，请让我从 https://openrouter.ai/settings/keys 复制 OpenRouter API 密钥到剪贴板，然后在本地读取剪贴板且不回显内容，将其安全存储，并清空剪贴板。绝不要让我把密钥粘贴到聊天中，也不要写入会被提交的文件。如果我选择其他提供方/模型，请按照 docs/install/README.md 中的选项逐步引导我。
 
 安装完成后，提醒我重启/重新加载 harness，验证 `secondjudge_*` 工具已加载，使用 `secondjudge_probability` 运行一次冒烟测试，并展示 model、model_status、provider 和 usage。
 
@@ -205,7 +205,7 @@ npx -y secondjudge-mcp
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
-        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+        "SECONDJUDGE_MCP_MODEL": "jev-1.16.0"
       }
     }
   }
@@ -218,7 +218,7 @@ npx -y secondjudge-mcp
 
 ```bash
 # 先在环境中设置 OPENROUTER_API_KEY、SECONDJUDGE_PROVIDER=openrouter 和
-# SECONDJUDGE_MCP_MODEL=jev-latest。
+# SECONDJUDGE_MCP_MODEL=jev-1.16.0。
 npx -y secondjudge-mcp --http
 ```
 
@@ -303,7 +303,7 @@ Second Judge 返回 `escalate` 动作，并将失败的声明标记为 `contradi
 
 ## ⚙️ 配置
 
-设置 `SECONDJUDGE_PROVIDER` 和 `SECONDJUDGE_MCP_MODEL` 以选择路由和模型。包的默认模型是 `jev-latest`。完整提供方说明：[docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
+设置 `SECONDJUDGE_PROVIDER` 和 `SECONDJUDGE_MCP_MODEL` 以选择路由和模型。包的默认模型是 `jev-1.16.0`（固定为 Jev 1.16 LTSafe；OpenRouter 会映射为 `typesafe/jev-1.16`）。完整提供方说明：[docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
 
 <details>
 <summary><strong>查看环境变量和提供方选项</strong></summary>
@@ -315,13 +315,13 @@ Second Judge 返回 `escalate` 动作，并将失败的声明标记为 `contradi
 | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | 无 | Cloudflare Workers AI。 |
 | `AI_GATEWAY_API_KEY` | 无 | Vercel AI Gateway。 |
 | `SECONDJUDGE_PROVIDER` | `auto` | 强制使用 `typesafe`、`openrouter`、`cloudflare`、`vercel`、`openai-decisions` 或 `compatible`。 |
-| `SECONDJUDGE_MCP_MODEL` | `jev-latest` | 所有工具使用的模型，在启动时解析一次。接受 Jev 别名、带提供方前缀的 OpenRouter Decisions slug 或 Cloudflare Clef 别名。 |
+| `SECONDJUDGE_MCP_MODEL` | `jev-1.16.0` | 所有工具使用的模型，在启动时解析一次。接受 Jev 别名、带提供方前缀的 OpenRouter Decisions slug 或 Cloudflare Clef 别名。 |
 | `SECONDJUDGE_API_BASE_URL` + `SECONDJUDGE_API_KEY` | 无 | 自定义 `compatible`（完整 System One/Jev 端点）或 `openai-decisions` 端点，使用你自己的密钥和模型。 |
 
 **提供方路由：**
 
 - **TypeSafe 直连**：设置 `TYPESAFE_API_KEY` 时为默认选项。
-- **OpenRouter**：通过 `SECONDJUDGE_MCP_MODEL` 使用任意带提供方前缀的 Decisions 模型 slug，包括 `jev-latest`、`google/gemini-decision-*`、`perplexity/pplx-decider-*`、`cloudflare/clef-*`、`liquid/d1.*` 以及免费层级 slug。
+- **OpenRouter**：通过 `SECONDJUDGE_MCP_MODEL` 使用任意带提供方前缀的 Decisions 模型 slug，包括 `jev-1.16.0`（默认）、`jev-latest`、`google/gemini-decision-*`、`perplexity/pplx-decider-*`、`cloudflare/clef-*`、`liquid/d1.*` 以及免费层级 slug。
 - **Cloudflare Workers AI**：`clef-flash` 或 `clef`。
 - **Vercel AI Gateway**：`AI_GATEWAY_API_KEY`。
 - **OpenAI 格式 Decisions 端点**：任何使用 OpenAI Decisions API 的端点（OpenAI 或兼容市场），设置 `SECONDJUDGE_PROVIDER=openai-decisions`、base URL、密钥和模型。

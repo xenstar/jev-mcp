@@ -16,11 +16,11 @@
   [![][node-shield]][node-link]
 </p>
 
-The default setup uses **Jev Latest on OpenRouter**:
+The default setup uses **Jev 1.16 on OpenRouter**:
 
 - MCP command: `npx -y secondjudge-mcp`
 - Provider: `openrouter`
-- Model: `jev-latest`
+- Model: `jev-1.16.0` (OpenRouter slug `typesafe/jev-1.16`)
 - Credential: `OPENROUTER_API_KEY` — create one at https://openrouter.ai/settings/keys
 
 Second Judge also supports TypeSafe direct, Cloudflare Workers AI, Vercel AI Gateway, and OpenAI-format or Jev-compatible endpoints. The flow below lets the user keep the default or choose another route without editing config by hand. It starts with a Node.js 22+ check and harness detection, then configures the MCP server and installs the calling rule and skill idempotently.
@@ -45,7 +45,7 @@ Use this flow whether the user installs now or asks to reconfigure later.
 
 0. **Check Node.js and detect the harness.** Run `node --version`. If the command is missing or the major version is below 22, help the user install Node.js 22+ before continuing — for example `winget install OpenJS.NodeJS.LTS` on Windows, `brew install node@22` on macOS, or `nvm install 22` / `fnm install 22` — or show the exact command if installers cannot be run; verify `node --version` reports v22 or newer before continuing. Never claim Node.js was installed automatically. Identify which harness the user is installing into from the running client and the config paths that exist, then use its per-harness guide; if more than one harness is installed, ask which one to wire.
 1. **Inspect first.** Using the harness detected in step 0, find whether it has a user-scope or project-scope config. Check for an existing `secondjudge` server and reuse/update it instead of creating a duplicate. Check whether `OPENROUTER_API_KEY` is already available in the environment or existing config; never print or echo an existing key.
-2. **Ask for the route.** Ask: “Use Jev Latest on OpenRouter (default), or choose another provider/model?” If the user already named a provider or model, skip the question.
+2. **Ask for the route.** Ask: “Use Jev 1.16 on OpenRouter (default), or choose another provider/model?” If the user already named a provider or model, skip the question.
 3. **Collect the credential safely.**
    - **Default OpenRouter:** ask the user to create or copy an OpenRouter API key at https://openrouter.ai/settings/keys, copy it to the clipboard, and say when it is copied.
    - Read the clipboard locally inside the tool/process that writes the config. Do not ask the user to paste a key into chat, and do not print it, log it, or put it in shell history.
@@ -63,7 +63,7 @@ Use this flow whether the user installs now or asks to reconfigure later.
 ```text
 OPENROUTER_API_KEY=<your key>
 SECONDJUDGE_PROVIDER=openrouter
-SECONDJUDGE_MCP_MODEL=jev-latest
+SECONDJUDGE_MCP_MODEL=jev-1.16.0
 ```
 
 Setting `SECONDJUDGE_PROVIDER=openrouter` explicitly matters when other provider keys (for example `TYPESAFE_API_KEY`) are also present; otherwise auto-selection can choose another carrier.
@@ -111,13 +111,13 @@ Also copy the whole `skills/secondjudge` folder (including `SKILL.md` and `refer
 
 ## Alternative providers and models
 
-If the user chooses something other than Jev Latest on OpenRouter, walk through the matching row step by step, ask for the missing values, then continue at step 4 above.
+If the user chooses something other than Jev 1.16 on OpenRouter, walk through the matching row step by step, ask for the missing values, then continue at step 4 above.
 
 | Choice | `SECONDJUDGE_PROVIDER` | Credentials / endpoint | `SECONDJUDGE_MCP_MODEL` |
 | --- | --- | --- | --- |
-| Jev Latest on OpenRouter (default) | `openrouter` | `OPENROUTER_API_KEY` | `jev-latest` (or pin e.g. `typesafe/jev-1.13`) |
+| Jev 1.16 on OpenRouter (default) | `openrouter` | `OPENROUTER_API_KEY` | `jev-1.16.0` (maps to `typesafe/jev-1.16`; `jev-latest` remains the floating alias) |
 | Another OpenRouter Decisions model | `openrouter` | `OPENROUTER_API_KEY` | provider-qualified slug, e.g. `google/gemini-decision-2` |
-| TypeSafe direct | `typesafe` | `TYPESAFE_API_KEY` from https://console.typesafe.ai/settings/keys | `jev-latest` or a pinned `jev-*` alias |
+| TypeSafe direct | `typesafe` | `TYPESAFE_API_KEY` from https://console.typesafe.ai/settings/keys | `jev-1.16.0` or another pinned `jev-*` model; `jev-latest` for the floating alias |
 | Cloudflare Workers AI | `cloudflare` | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` (or `SECONDJUDGE_CLOUDFLARE_API_TOKEN`) | `clef-flash` or `clef` |
 | Vercel AI Gateway | `vercel` | `AI_GATEWAY_API_KEY` | leave the package default unless you have a documented Gateway model override; see [CONFIGURATION.md](../CONFIGURATION.md#vercel) |
 | OpenAI-format Decisions endpoint | `openai-decisions` | `SECONDJUDGE_API_BASE_URL` + `SECONDJUDGE_API_KEY` | required; use the provider’s model ID |
@@ -140,7 +140,7 @@ For one shared process across multiple harnesses, start the server with the same
 
 ```bash
 # Set OPENROUTER_API_KEY, SECONDJUDGE_PROVIDER=openrouter, and
-# SECONDJUDGE_MCP_MODEL=jev-latest in the environment first.
+# SECONDJUDGE_MCP_MODEL=jev-1.16.0 in the environment first.
 npx -y secondjudge-mcp --http
 ```
 

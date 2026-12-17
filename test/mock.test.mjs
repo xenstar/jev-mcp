@@ -149,7 +149,7 @@ test("compatible provider sends the standard request to the configured endpoint"
 });
 
 test("compatible provider parses verdicts and reports the endpoint usage and default model", async () => {
-  // SECONDJUDGE_MCP_MODEL is unset: the global jev-latest default must reach the wire,
+  // SECONDJUDGE_MCP_MODEL is unset: the global jev-1.16.0 default must reach the wire,
   // and the usage echoed by the endpoint must reach the tool result verbatim.
   await withMock(
     (request) => ({ relation_claim0: pick("supports", Object.keys(request.questions.relation_claim0.criteria)) }),
@@ -163,8 +163,8 @@ test("compatible provider parses verdicts and reports the endpoint usage and def
       assert.equal(body.results[0].action, "auto");
       assert.equal(body.summary.verified, 1);
       assert.deepEqual(body.usage, { input_tokens: 42, output_tokens: 7 });
-      assert.equal(body.model, "jev-latest");
-      assert.equal(requests[0].body.model, "jev-latest");
+      assert.equal(body.model, "jev-1.16.0");
+      assert.equal(requests[0].body.model, "jev-1.16.0");
     },
     compatibleEnv,
     { usage: { input_tokens: 42, output_tokens: 7 } },
@@ -570,9 +570,10 @@ test("openrouter provider redacts a reflected key from error bodies", async () =
 test("openrouter provider uses the latest alias and reports the effective model", async () => {
   const answers = { c0: { type: "choice", choice: "supports", probabilities: { supports: 1, contradicts: 0, says_nothing: 0 } } };
   for (const [model, requested, returned, expected] of [
-    [undefined, "~typesafe/jev-latest", "typesafe/jev-1.13-20260917", "typesafe/jev-1.13-20260917"],
+    [undefined, "typesafe/jev-1.16", "typesafe/jev-1.16-20261216", "typesafe/jev-1.16-20261216"],
     ["~typesafe/jev-latest", "~typesafe/jev-latest", undefined, "~typesafe/jev-latest"],
     ["typesafe/jev-1.13", "typesafe/jev-1.13", undefined, "typesafe/jev-1.13"],
+    ["jev-1.16.0", "typesafe/jev-1.16", undefined, "typesafe/jev-1.16"],
   ]) {
     await withMock(
       answers,
@@ -609,6 +610,7 @@ test("openrouter provider passes provider-qualified models through unchanged and
     ["~google/gemini-decision-1", "~google/gemini-decision-1", "available"],
     ["vendor/unlisted-decision-model", "vendor/unlisted-decision-model", "unverified"],
     ["jev-1.14", "typesafe/jev-1.14", "verified"],
+    ["jev-1.16.0", "typesafe/jev-1.16", "verified"],
   ]) {
     await withMock(
       answers,
@@ -2253,7 +2255,7 @@ test("secondjudge_screen still passes on complete benign answers", async () => {
     assert.equal(body.recommendation.action, "pass");
     assert.equal(body.probabilities.injection, 0.02);
     assertWireResult(result, {
-      tool: "secondjudge_screen", model: "jev-latest", model_status: "verified", provider: "typesafe",
+      tool: "secondjudge_screen", model: "jev-1.16.0", model_status: "verified", provider: "typesafe",
       probabilities: { injection: 0.02, substance: 0.9, relevance: 0.9 },
       thresholds: { block_at: 0.75, review_at: 0.25 },
       recommendation: { action: "pass", reason: "no signals above thresholds" },
@@ -2281,7 +2283,7 @@ test("secondjudge_find still ranks candidates on complete answers", async () => 
     assert.equal(body.top[0].id, "a");
     assert.equal(body.exists_verdict, "answered");
     assertWireResult(result, {
-      tool: "secondjudge_find", model: "jev-latest", model_status: "verified", provider: "typesafe", query: FIND_ARGS.query,
+      tool: "secondjudge_find", model: "jev-1.16.0", model_status: "verified", provider: "typesafe", query: FIND_ARGS.query,
       exists: 0.95, exists_verdict: "answered",
       top: [
         { id: "a", probability: 0.95, text: FIND_ARGS.candidates[0].text },
@@ -2311,7 +2313,7 @@ test("secondjudge_verify still returns verified verdicts on a complete response"
     assert.equal(body.results[0].verdict, "verified");
     assert.equal(body.summary.verified, 1);
     assertWireResult(result, {
-      tool: "secondjudge_verify", model: "jev-latest", model_status: "verified", provider: "typesafe", auto_accept: 0.8, subject_at: 0.5,
+      tool: "secondjudge_verify", model: "jev-1.16.0", model_status: "verified", provider: "typesafe", auto_accept: 0.8, subject_at: 0.5,
       summary: { verified: 1, contradicted: 0, unsupported: 0, needs_review: 0 },
       results: [{
         id: "claim0", claim: VERIFY_ARGS.claims[0], verdict: "verified",

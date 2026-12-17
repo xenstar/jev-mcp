@@ -17,8 +17,8 @@ Before installing, check `node --version`. If Node.js is missing or older than 2
 
 Confirm whether the config path above exists and whether it should be user-scope or project-scope; if it is ambiguous or missing, ask me before creating a new file.
 
-Default to Jev Latest on OpenRouter: `[mcp_servers.secondjudge]` with command `npx`, args `["-y", "secondjudge-mcp"]`,
-and env `SECONDJUDGE_PROVIDER=openrouter` and `SECONDJUDGE_MCP_MODEL=jev-latest`, plus `OPENROUTER_API_KEY`.
+Default to Jev 1.16 on OpenRouter: `[mcp_servers.secondjudge]` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter` and `SECONDJUDGE_MCP_MODEL=jev-1.16.0`, plus `OPENROUTER_API_KEY`.
 
 First check whether OPENROUTER_API_KEY is already available in my process or user environment; if so, wire it
 with `env_vars = ["OPENROUTER_API_KEY"]` and never print it. Otherwise ask whether I want the default or another
@@ -46,7 +46,7 @@ env_vars = ["OPENROUTER_API_KEY"]
 
 [mcp_servers.secondjudge.env]
 SECONDJUDGE_PROVIDER = "openrouter"
-SECONDJUDGE_MCP_MODEL = "jev-latest"
+SECONDJUDGE_MCP_MODEL = "jev-1.16.0"
 ```
 
 Set `OPENROUTER_API_KEY` in your user environment before starting Codex. If you cannot set an environment variable, put `OPENROUTER_API_KEY = "sk-or-..."` in the `env` table of this user-only config instead (never commit it).
@@ -54,7 +54,7 @@ Set `OPENROUTER_API_KEY` in your user environment before starting Codex. If you 
 The direct CLI equivalent for the entry is:
 
 ```bash
-codex mcp add secondjudge --env SECONDJUDGE_PROVIDER=openrouter --env SECONDJUDGE_MCP_MODEL=jev-latest -- npx -y secondjudge-mcp
+codex mcp add secondjudge --env SECONDJUDGE_PROVIDER=openrouter --env SECONDJUDGE_MCP_MODEL=jev-1.16.0 -- npx -y secondjudge-mcp
 ```
 
 After using the CLI, add `env_vars = ["OPENROUTER_API_KEY"]` to the generated entry if Codex does not automatically inherit it.

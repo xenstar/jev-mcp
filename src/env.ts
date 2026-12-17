@@ -8,7 +8,7 @@
 
 import { resolveModelProfile, type ResolvedModelProfile, type ModelStatus } from "./models.js";
 
-export const DEFAULT_MODEL = "jev-latest";
+export const DEFAULT_MODEL = "jev-1.16.0";
 
 /** Resolve the configured model from an environment object. */
 export function configuredModel(env: NodeJS.ProcessEnv = process.env): string {

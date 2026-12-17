@@ -88,7 +88,7 @@ The payoff: when your agent says "done", you can trust the evidence behind it an
 
 ## ⚡ Quick start
 
-Requires **Node.js 22+**. The agent install prompt below checks for it and helps install it if missing. The default setup uses **Jev Latest on OpenRouter**; create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). Other providers are supported below.
+Requires **Node.js 22+**. The agent install prompt below checks for it and helps install it if missing. The default setup uses **Jev 1.16 on OpenRouter**; create a key at [openrouter.ai/settings/keys](https://openrouter.ai/settings/keys). Other providers are supported below.
 
 ### 1. Let your agent install it (easiest)
 
@@ -104,7 +104,7 @@ Before installing, check `node --version`. If Node.js is missing or older than 2
 
 Detect which harness I am using and whether the install should be user-scope or project-scope. Use the per-harness guide and the config paths that exist; if more than one harness is installed, ask me which one to wire. Merge into my existing config without removing other servers.
 
-Default to Jev Latest on OpenRouter: `OPENROUTER_API_KEY`, `SECONDJUDGE_PROVIDER=openrouter`, and `SECONDJUDGE_MCP_MODEL=jev-latest`. First check whether OPENROUTER_API_KEY is already available and reuse it without printing it. Otherwise ask whether I want the default or another provider/model. For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my clipboard, then read the clipboard locally without echoing it, store it safely, and clear the clipboard. Never ask me to paste the key into chat or write it to a committed file. If I choose another provider/model, walk me through the options in docs/install/README.md step by step.
+Default to Jev 1.16 on OpenRouter: `OPENROUTER_API_KEY`, `SECONDJUDGE_PROVIDER=openrouter`, and `SECONDJUDGE_MCP_MODEL=jev-1.16.0`. First check whether OPENROUTER_API_KEY is already available and reuse it without printing it. Otherwise ask whether I want the default or another provider/model. For the default, ask me to copy an OpenRouter API key from https://openrouter.ai/settings/keys to my clipboard, then read the clipboard locally without echoing it, store it safely, and clear the clipboard. Never ask me to paste the key into chat or write it to a committed file. If I choose another provider/model, walk me through the options in docs/install/README.md step by step.
 
 After installing, tell me to restart/reload my harness, verify the `secondjudge_*` tools load, run one smoke test with `secondjudge_probability`, and show me model, model_status, provider, and usage.
 
@@ -205,7 +205,7 @@ For manual setups, copy the [`skills/secondjudge/`](skills/secondjudge/) folder 
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
-        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+        "SECONDJUDGE_MCP_MODEL": "jev-1.16.0"
       }
     }
   }
@@ -218,7 +218,7 @@ Some MCP clients filter the environment or use their own environment-reference s
 
 ```bash
 # Set OPENROUTER_API_KEY, SECONDJUDGE_PROVIDER=openrouter, and
-# SECONDJUDGE_MCP_MODEL=jev-latest in the environment first.
+# SECONDJUDGE_MCP_MODEL=jev-1.16.0 in the environment first.
 npx -y secondjudge-mcp --http
 ```
 
@@ -303,7 +303,7 @@ More patterns in [examples/](examples/): gate harness tool calls with hooks, or 
 
 ## ⚙️ Configuration
 
-Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and model. The default package model is `jev-latest`. Full provider notes: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and model. The default package model is `jev-1.16.0` (pinned Jev 1.16 LTSafe; OpenRouter maps it to `typesafe/jev-1.16`). Full provider notes: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 <details>
 <summary><strong>Show environment variables and provider options</strong></summary>
@@ -315,13 +315,13 @@ Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and mo
 | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | none | Cloudflare Workers AI. |
 | `AI_GATEWAY_API_KEY` | none | Vercel AI Gateway. |
 | `SECONDJUDGE_PROVIDER` | `auto` | Force `typesafe`, `openrouter`, `cloudflare`, `vercel`, `openai-decisions`, or `compatible`. |
-| `SECONDJUDGE_MCP_MODEL` | `jev-latest` | Model for all tools, resolved once at startup. Accepts Jev aliases, provider-qualified OpenRouter Decisions slugs, or Cloudflare Clef aliases. |
+| `SECONDJUDGE_MCP_MODEL` | `jev-1.16.0` | Model for all tools, resolved once at startup. Accepts Jev aliases, provider-qualified OpenRouter Decisions slugs, or Cloudflare Clef aliases. |
 | `SECONDJUDGE_API_BASE_URL` + `SECONDJUDGE_API_KEY` | none | Custom `compatible` (full System One/Jev endpoint) or `openai-decisions` endpoint with your own key and model. |
 
 **Provider routes:**
 
 - **TypeSafe direct**: default when `TYPESAFE_API_KEY` is set.
-- **OpenRouter**: any provider-qualified Decisions model slug via `SECONDJUDGE_MCP_MODEL`, including `jev-latest`, `google/gemini-decision-*`, `perplexity/pplx-decider-*`, `cloudflare/clef-*`, `liquid/d1.*`, and free-tier slugs.
+- **OpenRouter**: any provider-qualified Decisions model slug via `SECONDJUDGE_MCP_MODEL`, including `jev-1.16.0` (default), `jev-latest`, `google/gemini-decision-*`, `perplexity/pplx-decider-*`, `cloudflare/clef-*`, `liquid/d1.*`, and free-tier slugs.
 - **Cloudflare Workers AI**: `clef-flash` or `clef`.
 - **Vercel AI Gateway**: `AI_GATEWAY_API_KEY`.
 - **OpenAI-format Decisions endpoints**: any endpoint speaking the OpenAI Decisions API (OpenAI or compatible marketplaces), with `SECONDJUDGE_PROVIDER=openai-decisions`, base URL, key, and model.
