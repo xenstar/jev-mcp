@@ -96,6 +96,18 @@ test("trajectory question schema enforces key, count, and criteria limits", () =
   );
 });
 
+test("trajectory question schema requires instructions with actionable guidance", () => {
+  const missing = trajectoryQuestionsSchema.safeParse({ q: { type: "noul" } });
+  assert.equal(missing.success, false);
+  assert.match(missing.error.issues[0].message, /requires an `instructions` string/);
+
+  const blank = trajectoryQuestionsSchema.safeParse({
+    q: { type: "choice", instructions: "   ", criteria: { a: "A", b: "B" } },
+  });
+  assert.equal(blank.success, false);
+  assert.match(blank.error.issues[0].message, /must not be blank/);
+});
+
 test("trajectory validation detects each supported format", () => {
   const langsmith = [
     { role: "human", content: "Book a flight." },
