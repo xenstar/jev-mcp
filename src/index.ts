@@ -30,7 +30,7 @@ Usage:
   secondjudge-mcp http            Start one shared stateless HTTP server (/mcp)
   secondjudge-mcp serve           Alias for http
   secondjudge-mcp --http          Legacy flag for http mode
-  secondjudge-mcp evidence init|run|verify <directory> <task>   Private local checks
+  secondjudge-mcp evidence init|run|verify <directory> <task>   Opt-in Enhanced Verification
   secondjudge-mcp --version       Print the package version
   secondjudge-mcp --help          Show this help
 
@@ -49,6 +49,12 @@ HTTP configuration (environment):
   SECONDJUDGE_MCP_AUTH_TOKEN          Bearer token; required when HOST is non-loopback
   SECONDJUDGE_MCP_MAX_CONCURRENCY     Max simultaneous requests (default 16)
   SECONDJUDGE_MCP_PATH_TOKEN=1        Also accept /mcp/<token> (opt-in)
+
+Enhanced Verification (environment):
+  SECONDJUDGE_ENHANCED_VERIFICATION=true   Enable the evidence CLI (disabled by default)
+  SECONDJUDGE_EVIDENCE_SHARING=local|cloud  Allow collected evidence to reach your provider (default local)
+  SECONDJUDGE_REQUIRE_ZDR=true             Require ZDR routing (OpenRouter; Vercel also needs
+                                           SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION=true)
 
 The same install exposes both modes: choose stdio or http at launch time.
 `;

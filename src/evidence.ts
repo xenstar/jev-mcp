@@ -3,6 +3,8 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, rmSync, wr
 import { askLocal, localError } from "./local.js";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { hash, inside, inspect, policySchema, repoHead, requireProof, Review, runChecks, snapshot, type Policy } from "./collector.js";
+import { ConfigError, enhancedVerificationEnabled, evidenceSharingMode, zdrEnforcementError } from "./config.js";
+import { configuredModel } from "./env.js";
 
 const stale = "Evidence changed or expired. Run the checks again.";
 const invalid = "Missing or invalid receipt. Run the checks again.";
@@ -13,19 +15,10 @@ function read(path: string) {
   return readFileSync(path, "utf8");
 }
 
-async function judge(policy: Policy, before: ReturnType<typeof snapshot>, checks: ReturnType<typeof runChecks>) {
-  if (!policy.local) return { status: "checks_only", confirmed: 0 };
-  const { model, port } = policy.local;
-  const tests = inspect(checks.map(({ output }, i) =>
-    `Check ${i + 1} ${JSON.stringify(policy.checks[i])}, exit 0:\n${output}`).join("\n"));
-  const { evaluateGate } = await import("./server.js");
-  const response = await evaluateGate({ request: policy.request, claims: policy.claims, tests, diff: before.diff,
-    evidence: [{ id: "patch", text: before.diff }, { id: "checks", text: tests },
-      ...before.extra.map(({ id, text }) => ({ id, text }))] }, async (state, questions) => {
-    try { return await askLocal(port, model, state, questions); }
-    catch { throw new Review(localError); }
-  });
-  const result = JSON.parse(response.content[0].text);
+type Approval = { status: "approved"; confirmed: number; review: "local" | "cloud"; provider: string; model: string };
+type Verdict = { status: "checks_only"; confirmed: 0 } | Approval;
+
+function gateReview(policy: Policy, result: any, review: Approval["review"], provider: string, model: string): Approval {
   const confirmed = result.verification?.summary?.verified;
   const issues = policy.claims.flatMap((_, i) => {
     const claim = result.verification?.results?.[i];
@@ -34,8 +27,58 @@ async function judge(policy: Policy, before: ReturnType<typeof snapshot>, checks
   requireProof(result.truncated === false, "Incomplete evidence. Check the review limits and split the change.");
   requireProof(!issues.length && confirmed === policy.claims.length,
     "Review the evidence for claim numbers: " + issues.join(", ") + ".");
-  requireProof(result.action === "auto", "Local patch review needs attention. Inspect the change and required checks.");
-  return { status: "approved", confirmed };
+  requireProof(result.action === "auto",
+    `${review === "cloud" ? "Cloud" : "Local"} patch review needs attention. Inspect the change and required checks.`);
+  return { status: "approved", confirmed, review, provider,
+    model: typeof result.model === "string" && result.model ? result.model : model };
+}
+
+async function judge(policy: Policy, before: ReturnType<typeof snapshot>, checks: ReturnType<typeof runChecks>): Promise<Verdict> {
+  if (!policy.local && evidenceSharingMode() !== "cloud") return { status: "checks_only", confirmed: 0 };
+  const tests = inspect(checks.map(({ output }, i) =>
+    `Check ${i + 1} ${JSON.stringify(policy.checks[i])}, exit 0:\n${output}`).join("\n"));
+  const { evaluateGate } = await import("./server.js");
+  const input = { request: policy.request, claims: policy.claims, tests, diff: before.diff,
+    evidence: [{ id: "patch", text: before.diff }, { id: "checks", text: tests },
+      ...before.extra.map(({ id, text }) => ({ id, text }))] };
+
+  if (policy.local) {
+    const { model, port } = policy.local;
+    const response = await evaluateGate(input, async (state, questions) => {
+      try { return await askLocal(port, model, state, questions); }
+      catch { throw new Review(localError); }
+    });
+    return gateReview(policy, JSON.parse(response.content[0].text), "local", "local", model);
+  }
+
+  // Explicit cloud permission. Resolve and validate the route before any
+  // evidence is sent; unsupported ZDR requirements fail closed here.
+  let providerModule: typeof import("./provider.js");
+  let provider: string;
+  let model: string;
+  try {
+    providerModule = await import("./provider.js");
+    provider = providerModule.resolveDecisionProvider();
+    if (provider === "local") {
+      throw new Review("SECONDJUDGE_EVIDENCE_SHARING=cloud requires a cloud provider. Configure policy.local for loopback review.");
+    }
+    const zdrProblem = zdrEnforcementError(provider);
+    if (zdrProblem) throw new Review(zdrProblem);
+    model = configuredModel();
+  } catch (error) {
+    if (error instanceof Review || error instanceof ConfigError) throw error;
+    if (error instanceof Error && error.message.startsWith("SECONDJUDGE_")) throw new Review(error.message);
+    throw new Review("Cloud review needs provider setup. Check your configured provider and model.");
+  }
+  let response;
+  try {
+    response = await evaluateGate(input, (state, questions, signal) =>
+      providerModule.askDecisionModel(state, questions, model, signal));
+  } catch (error) {
+    if (error instanceof Review || error instanceof ConfigError) throw error;
+    throw new Review("Cloud review failed. Check provider configuration and connectivity.");
+  }
+  return gateReview(policy, JSON.parse(response.content[0].text), "cloud", provider, model);
 }
 
 function init(dir: string, repo: string, task: string) {
@@ -78,7 +121,8 @@ async function perform(mode: string, dir: string, repo: string, task: string) {
   const { payload, signature } = JSON.parse(read(receipt));
   requireProof(typeof payload === "string" && typeof signature === "string" &&
     verify(null, Buffer.from(payload), publicKey, Buffer.from(signature, "base64")), invalid);
-  const proof = JSON.parse(payload);
+  const proof = JSON.parse(payload) as { at: number; identity: string; status: string; confirmed?: number;
+    review?: string; provider?: string; model?: string };
   const age = Date.now() - proof.at;
   requireProof(identity === proof.identity && age >= 0 && age <= 900_000, stale);
   const count = policy.checks.length;
@@ -86,13 +130,22 @@ async function perform(mode: string, dir: string, repo: string, task: string) {
     console.log(`Second Judge: ${count} local check(s) passed. Claims still need review. No model called.`);
     return 2;
   }
-  requireProof(policy.local && proof.status === "approved" && proof.confirmed === policy.claims.length, invalid);
-  console.log(`Second Judge: approved by local review. ${count} check(s) passed; ${proof.confirmed} claim(s) confirmed. Receipt ${hash(payload).slice(0, 16)}.`);
+  const localApproval = proof.review === "local" && Boolean(policy.local);
+  const cloudApproval = proof.review === "cloud" && evidenceSharingMode() === "cloud";
+  requireProof(proof.status === "approved" && proof.confirmed === policy.claims.length &&
+    (localApproval || cloudApproval) && typeof proof.provider === "string" && typeof proof.model === "string", invalid);
+  if (cloudApproval) {
+    console.log(`Second Judge: approved by cloud review (${proof.provider}/${proof.model}). ${count} check(s) passed; ${proof.confirmed} claim(s) confirmed. Receipt ${hash(payload).slice(0, 16)}.`);
+  } else {
+    console.log(`Second Judge: approved by local review. ${count} check(s) passed; ${proof.confirmed} claim(s) confirmed. Receipt ${hash(payload).slice(0, 16)}.`);
+  }
   return 0;
 }
 
 export async function evidenceCli(args: string[]) {
   try {
+    requireProof(enhancedVerificationEnabled(),
+      "Enhanced Verification is disabled. Set SECONDJUDGE_ENHANCED_VERIFICATION=true to enable the evidence CLI.");
     const [mode, path, task] = args;
     requireProof(args.length === 3 && ["init", "run", "verify"].includes(mode) && isAbsolute(path) && task.trim(),
       "Usage: evidence init|run|verify <absolute private directory> <task>");
@@ -109,7 +162,9 @@ export async function evidenceCli(args: string[]) {
     try { return await perform(mode, dir, repo, task); }
     finally { rmdirSync(lock); }
   } catch (e) {
-    const reason = e instanceof Review ? e.message : "Check setup, policy, receipt and file access. Rerun after resolving any active check.";
+    const reason = e instanceof Review || e instanceof ConfigError
+      ? e.message
+      : "Check setup, policy, receipt and file access. Rerun after resolving any active check.";
     console.error(`Second Judge: needs review. ${reason}`);
     return 1;
   }

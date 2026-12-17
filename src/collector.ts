@@ -44,7 +44,7 @@ export function inside(root: string, file: string) {
   return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
 }
 
-// Best-effort exclusions. No material goes to a cloud provider, even on a match failure.
+// Best-effort exclusions. Sensitive-path matches stop the check; unmatched text can still be shared only when SECONDJUDGE_EVIDENCE_SHARING=cloud is explicitly set.
 const privatePath = /(^|\/)(?:\.git|\.ssh|\.aws|\.gnupg|\.env[^/]*|\.npmrc|\.netrc|id_(?:rsa|ed25519)|[^/]*(?:credentials?|secrets?|private[_-]?key)[^/]*|[^/]+\.(?:pem|key|p12|pfx|kdbx))(?:\/|$)/i;
 const privateText = /-----BEGIN [^\n]*PRIVATE KEY-----|\bBearer\s+[a-z0-9._~+/=-]{8,}|(?:api[_-]?key|password|token|secret)["']?\s*[:=]\s*["']?[^\s"']{6,}|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[\w-]{12,}|:\/\/[^\s/:]+:[^\s/]+@/i;
 export function inspect(text: string) {
