@@ -1,0 +1,209 @@
+// Offline checks for the OpenCode completion-gate plugin: legacy 1.x server
+// hooks and the OpenCode 2.x setup(ctx) adapter (tool/session/event hooks).
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+
+const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "sj-opencode-gate-"));
+process.env.USERPROFILE = tmpHome;
+process.env.HOME = tmpHome;
+
+const require = createRequire(import.meta.url);
+const plugin = require("../examples/opencode-gate/secondjudge-gate.js");
+const { parseStatusChange, findTaskFile, RECEIPT_RE, injectDod } = plugin.server._internals;
+const AUDIT_FILE = path.join(tmpHome, ".config", "opencode", "secondjudge-audit.jsonl");
+
+function readAudit() {
+  if (!fs.existsSync(AUDIT_FILE)) return [];
+  return fs.readFileSync(AUDIT_FILE, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+}
+
+function makeProject(name) {
+  const root = path.join(tmpHome, "projects", name);
+  fs.mkdirSync(path.join(root, "backlog", "tasks"), { recursive: true });
+  fs.writeFileSync(path.join(root, "backlog", "config.yml"), "project_name: demo\nstatuses: [To Do, Done]\n", "utf8");
+  return root;
+}
+
+function writeTask(root, id, extra = "") {
+  const file = path.join(root, "backlog", "tasks", id.toLowerCase() + " - demo-task.md");
+  fs.writeFileSync(file, "---\nid: " + id + "\ntitle: demo\nstatus: In Progress\n---\n\nWork.\n" + extra, "utf8");
+  return file;
+}
+
+async function waitFor(predicate, label) {
+  for (let i = 0; i < 100; i += 1) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.fail("timed out waiting for " + label);
+}
+
+after(() => {
+  fs.rmSync(tmpHome, { recursive: true, force: true });
+});
+
+test("export shape satisfies both OpenCode 1.x and 2.x loaders", () => {
+  assert.equal(typeof plugin.server, "function");
+  assert.equal(typeof plugin.setup, "function");
+  assert.equal(plugin.id, "secondjudge-gate");
+  assert.deepEqual(Object.keys(plugin), ["server"]);
+  assert.deepEqual(Object.keys(plugin).map((k) => plugin[k]).filter((v) => typeof v === "function"), [plugin.server]);
+});
+
+test("helpers: status parsing, task lookup, receipt regex, DoD injection", () => {
+  assert.deepEqual(parseStatusChange("backlog task edit JM-1 -s Done"), { status: "Done", ids: ["JM-1"] });
+  assert.deepEqual(parseStatusChange('backlog task edit JM-1 --status="Done" JM-2 -s Done'), { status: "Done", ids: ["JM-1", "JM-2"] });
+  assert.equal(parseStatusChange("backlog task edit JM-1 -s 'In Progress'"), null);
+  assert.equal(parseStatusChange("backlog task view JM-1"), null);
+  assert.equal(RECEIPT_RE.test("🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — all claims verified."), true);
+  assert.equal(RECEIPT_RE.test("🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)"), true);
+  assert.equal(RECEIPT_RE.test("🧑‍⚖️ Second Judge: ✅ Passed — secondjudge_gate — verified."), true);
+  assert.equal(RECEIPT_RE.test("SecondJudge: secondjudge_gate | accepted | ok"), true);
+  assert.equal(RECEIPT_RE.test("Second Judge: checked"), false);
+
+  const root = makeProject("helpers");
+  const task = writeTask(root, "JM-9");
+  assert.equal(findTaskFile(root, "JM-9").file, task);
+  assert.equal(findTaskFile(root, "jm-9").content.includes("Work."), true);
+  assert.equal(findTaskFile(root, "JM-99"), null);
+  const cfg = injectDod(root);
+  assert.equal(cfg, path.join(root, "backlog", "config.yml"));
+  assert.match(fs.readFileSync(cfg, "utf8"), /definition_of_done:/);
+  assert.equal(injectDod(root), cfg);
+  assert.equal((fs.readFileSync(cfg, "utf8").match(/definition_of_done:/g) || []).length, 1);
+});
+
+test("1.x server hooks block Done without a receipt, allow it with one, and track audit", async () => {
+  const root = makeProject("legacy");
+  writeTask(root, "JM-1");
+  const hooks = await plugin.server({ directory: root });
+
+  await assert.rejects(
+    () => hooks["tool.execute.before"]({ tool: "bash", sessionID: "s-legacy" }, { args: { command: "backlog task edit JM-1 -s Done", workdir: root } }),
+    /Second Judge gate blocked marking JM-1 Done/
+  );
+  assert.equal(readAudit().at(-1).type, "blocked");
+  assert.equal(readAudit().at(-1).sessionID, "s-legacy");
+
+  writeTask(root, "JM-2", "\n🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — verified.\n");
+  await hooks["tool.execute.before"]({ tool: "bash", sessionID: "s-legacy" }, { args: { command: "backlog task edit JM-2 -s Done", workdir: root } });
+
+  await hooks["tool.execute.after"]({ tool: "edit", sessionID: "s-legacy" }, { args: { filePath: "x" } });
+  let out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
+  assert.match(out.system.join("\n"), /\[Second Judge\]/);
+
+  await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "s-legacy" }, { args: {} });
+  assert.equal(readAudit().at(-1).type, "judge_call");
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
+  assert.equal(out.system.length, 0);
+
+  await hooks.event({ event: { type: "session.idle", properties: { sessionID: "s-legacy" } } });
+  const idle = readAudit().at(-1);
+  assert.equal(idle.type, "session_idle");
+  assert.equal(idle.unjudged, false);
+  assert.equal(idle.judgeCalls, 1);
+});
+
+test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows Done", async () => {
+  const root = makeProject("v2");
+  writeTask(root, "JM-3");
+  const toolHooks = new Map();
+  const sessionHooks = new Map();
+  const queued = [];
+  let wake = null;
+  let aborted = false;
+  const ctx = {
+    directory: root,
+    tool: { hook: async (name, cb) => { toolHooks.set(name, cb); } },
+    session: { hook: async (name, cb) => { sessionHooks.set(name, cb); } },
+    event: {
+      subscribe: (opts) => {
+        const signal = opts && opts.signal;
+        if (signal) signal.addEventListener("abort", () => { aborted = true; if (wake) wake(); });
+        return {
+          async *[Symbol.asyncIterator]() {
+            while (!aborted) {
+              if (queued.length === 0) await new Promise((resolve) => { wake = resolve; });
+              while (queued.length) yield queued.shift();
+            }
+          },
+        };
+      },
+    },
+  };
+
+  const cleanup = await plugin.setup(ctx);
+  assert.equal(typeof cleanup, "function");
+  assert.equal(toolHooks.has("execute.before"), true);
+  assert.equal(toolHooks.has("execute.after"), true);
+  assert.equal(sessionHooks.has("context"), true);
+
+  const before = toolHooks.get("execute.before");
+  const afterHook = toolHooks.get("execute.after");
+  const context = sessionHooks.get("context");
+
+  await assert.rejects(
+    () => before({ tool: "bash", sessionID: "s-v2", input: { command: "backlog task edit JM-3 -s Done" } }),
+    /Second Judge gate blocked marking JM-3 Done/
+  );
+  assert.equal(readAudit().at(-1).type, "blocked");
+  assert.equal(readAudit().at(-1).sessionID, "s-v2");
+
+  writeTask(root, "JM-4", "\n🧑‍⚖️ Second Judge: ✅ Accepted — secondjudge_gate — verified.\n");
+  await before({ tool: "bash", sessionID: "s-v2", input: { command: "backlog task edit JM-4 -s Done" } });
+
+  // A failed edit must not count as dirty; a completed edit must.
+  await afterHook({ tool: "edit", sessionID: "s-v2", status: "error", input: { filePath: "x" }, error: "nope" });
+  let ev = { sessionID: "s-v2", system: [] };
+  await context(ev);
+  assert.equal(ev.system.length, 0);
+
+  await afterHook({ tool: "edit", sessionID: "s-v2", status: "completed", input: { filePath: "x" }, result: { content: [{ type: "text", text: "ok" }] } });
+  ev = { sessionID: "s-v2", system: [] };
+  await context(ev);
+  assert.match(ev.system.map((p) => p.text).join("\n"), /\[Second Judge\]/);
+
+  await afterHook({ tool: "secondjudge_gate", sessionID: "s-v2", status: "completed", input: {}, result: { content: [] } });
+  assert.equal(readAudit().at(-1).type, "judge_call");
+  ev = { sessionID: "s-v2", system: [] };
+  await context(ev);
+  assert.equal(ev.system.length, 0);
+
+  queued.push({ type: "session.created", data: { sessionID: "s-v2", info: { id: "s-v2", directory: root } }, location: { directory: root } });
+  queued.push({ type: "session.idle", data: { sessionID: "s-v2" }, location: { directory: root } });
+  if (wake) wake();
+  await waitFor(() => readAudit().some((r) => r.type === "session_idle" && r.sessionID === "s-v2"), "session_idle audit");
+  const idle = readAudit().filter((r) => r.type === "session_idle").at(-1);
+  assert.equal(idle.unjudged, false);
+  assert.equal(idle.judgeCalls, 1);
+
+  queued.push({ type: "session.deleted", data: { sessionID: "s-v2" }, location: { directory: root } });
+  if (wake) wake();
+  cleanup();
+  assert.equal(aborted, true);
+});
+
+test("2.x setup(ctx) injects DoD after backlog init and is a no-op for a non-2.x ctx", async () => {
+  let result;
+  assert.equal(await plugin.setup({}), undefined);
+  assert.equal(await plugin.setup(null), undefined);
+
+  const root = makeProject("v2init");
+  const toolHooks = new Map();
+  const ctx = {
+    directory: root,
+    tool: { hook: async (name, cb) => { toolHooks.set(name, cb); } },
+  };
+  await plugin.setup(ctx);
+  await toolHooks.get("execute.after")({ tool: "bash", sessionID: "s-init", status: "completed", input: { command: "backlog init", workdir: root }, result: { content: [] } });
+  assert.match(fs.readFileSync(path.join(root, "backlog", "config.yml"), "utf8"), /definition_of_done:/);
+  const dod = readAudit().filter((r) => r.type === "dod_injected").at(-1);
+  assert.equal(dod.sessionID, "s-init");
+  assert.equal(path.basename(dod.file), "config.yml");
+});
