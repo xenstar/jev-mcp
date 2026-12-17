@@ -6,7 +6,7 @@ https://openrouter.ai/models?output_modalities=decisions
 
 OpenRouter detail pages linked from the six landing-page cards:
 
-- Jev: https://openrouter.ai/~typesafe/jev-latest
+- Jev: https://openrouter.ai/typesafe/jev-1.16
 - Clef 2: https://openrouter.ai/cloudflare/clef-2
 - Gemini Decision 2: https://openrouter.ai/google/gemini-decision-2
 - Decider V1.3: https://openrouter.ai/perplexity/pplx-decider-v1.3:free

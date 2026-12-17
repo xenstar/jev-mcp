@@ -13,8 +13,8 @@ Before installing, check `node --version`. If Node.js is missing or older than 2
 
 Confirm whether the config path above exists and whether it should be user-scope or project-scope; if it is ambiguous or missing, ask me before creating a new file.
 
-Default to Jev Latest on OpenRouter: server name `secondjudge`, command `npx`, args `["-y", "secondjudge-mcp"]`,
-and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and `OPENROUTER_API_KEY`.
+Default to Jev 1.16 on OpenRouter: server name `secondjudge`, command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-1.16.0`, and `OPENROUTER_API_KEY`.
 
 First check whether OPENROUTER_API_KEY is already available; if not, ask whether I want the default or
 another provider/model. For the default, ask me to copy an OpenRouter API key from
@@ -41,7 +41,7 @@ Use the root key your client expects (`mcpServers` for most clients; `mcp` for O
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
-        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+        "SECONDJUDGE_MCP_MODEL": "jev-1.16.0"
       }
     }
   }

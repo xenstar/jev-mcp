@@ -299,7 +299,7 @@ function resolve(env: NodeJS.ProcessEnv): DecisionProvider {
     if (missing.length > 0) {
       throw new Error(
         `SECONDJUDGE_PROVIDER=compatible but ${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set. ` +
-          "SECONDJUDGE_MCP_MODEL is optional and defaults to jev-latest.",
+          "SECONDJUDGE_MCP_MODEL is optional and defaults to jev-1.16.0.",
       );
     }
     return "compatible";

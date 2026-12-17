@@ -18,8 +18,8 @@ Before installing, check `node --version`. If Node.js is missing or older than 2
 
 Confirm whether the config path above exists and whether it should be user-scope or project-scope; if it is ambiguous or missing, ask me before creating a new file.
 
-Default to Jev Latest on OpenRouter: `amp.mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
-and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and
+Default to Jev 1.16 on OpenRouter: `amp.mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-1.16.0`, and
 `OPENROUTER_API_KEY=${OPENROUTER_API_KEY}`.
 
 Merge into my existing settings without removing other keys. First check whether OPENROUTER_API_KEY is
@@ -47,7 +47,7 @@ Set `OPENROUTER_API_KEY` in the environment Amp launches from, then merge this i
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
-        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+        "SECONDJUDGE_MCP_MODEL": "jev-1.16.0"
       }
     }
   }

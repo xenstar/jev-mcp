@@ -35,12 +35,12 @@ export const OPENROUTER_LATEST = "~typesafe/jev-latest";
 
 /** The evaluated baseline. Every Jev family spelling resolves here. */
 export const DEFAULT_MODEL_PROFILE: ModelProfile = Object.freeze({
-  id: "jev-latest",
+  id: "jev-1.16.0",
   provider: "any",
   protocol: "decisions",
   status: "verified",
-  aliases: ["jev", "typesafe/jev", "typesafe/jev-latest", "~typesafe/jev-latest"],
-  notes: "TypeSafe Jev family; the default and only model evaluated by this project so far.",
+  aliases: ["jev", "jev-1.16", "jev-latest", "typesafe/jev", "typesafe/jev-latest", "~typesafe/jev-latest"],
+  notes: "Jev 1.16 LTSafe (pinned jev-1.16.0; OpenRouter slug typesafe/jev-1.16). The Jev family is the verified baseline; the Phase 3 report was measured on Jev 1.14.",
 });
 
 // Static capability snapshot of decision models offered by providers we support.
@@ -107,6 +107,8 @@ export function openrouterModelSlug(model: string): string {
     return OPENROUTER_LATEST;
   }
   if (model.startsWith("typesafe/") || model.startsWith("~")) return model;
+  const patchZero = /^jev-(\d+\.\d+)\.0$/.exec(model);
+  if (patchZero) return `typesafe/jev-${patchZero[1]}`;
   if (/^jev(?:-|$)/.test(model)) return `typesafe/${model}`;
   return model;
 }
@@ -119,6 +121,8 @@ export function openrouterModelSlug(model: string): string {
 export function cloudflareModelSlug(model: string): string {
   if (model.startsWith("typesafe/") || model.startsWith("@cf/")) return model;
   if (model === "jev-latest" || model === "jev") return "typesafe/jev";
+  const patchZero = /^jev-(\d+\.\d+)\.0$/.exec(model);
+  if (patchZero) return `typesafe/jev-${patchZero[1]}`;
   if (/^jev-/.test(model)) return `typesafe/${model}`;
   if (model === "clef" || model === "clef-flash") return `@cf/cloudflare/${model}`;
   if (model.startsWith("cloudflare/")) return `@cf/${model}`;

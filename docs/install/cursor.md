@@ -20,8 +20,8 @@ Before installing, check `node --version`. If Node.js is missing or older than 2
 
 Confirm whether the config path above exists and whether it should be user-scope or project-scope; if it is ambiguous or missing, ask me before creating a new file.
 
-Default to Jev Latest on OpenRouter: `mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
-and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-latest`, and
+Default to Jev 1.16 on OpenRouter: `mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-1.16.0`, and
 `OPENROUTER_API_KEY=${env:OPENROUTER_API_KEY}`.
 
 Merge into my existing `mcpServers` object without removing other servers. First check whether
@@ -49,7 +49,7 @@ Set `OPENROUTER_API_KEY` in your environment before starting Grok Build, then me
       "env": {
         "OPENROUTER_API_KEY": "${env:OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
-        "SECONDJUDGE_MCP_MODEL": "jev-latest"
+        "SECONDJUDGE_MCP_MODEL": "jev-1.16.0"
       }
     }
   }

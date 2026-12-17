@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Changed the default decision model to Jev 1.16 LTSafe (`jev-1.16.0`). OpenRouter maps it to `typesafe/jev-1.16`; `jev-latest` remains supported as the floating latest alias.
+
 ## 0.16.0
 
 - Added the **Ask SJ shortcut**: start a request with `ask sj` or `ask Second Judge` and the skill routes it to the matching one of the twelve tools (for example, `ask sj verify "tests pass" against this log` calls `secondjudge_verify`). The MCP server also advertises the routing in its initialize instructions, and the README includes examples for all twelve tools; no thirteenth tool is added.

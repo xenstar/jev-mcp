@@ -8,6 +8,7 @@ test("OpenRouter mapping preserves bare Jev aliases and passes provider-qualifie
   assert.equal(openrouterModelSlug("~typesafe/jev-latest"), "~typesafe/jev-latest");
   assert.equal(openrouterModelSlug("jev"), "typesafe/jev");
   assert.equal(openrouterModelSlug("jev-1.14"), "typesafe/jev-1.14");
+  assert.equal(openrouterModelSlug("jev-1.16.0"), "typesafe/jev-1.16");
   assert.equal(openrouterModelSlug("typesafe/jev-1.13"), "typesafe/jev-1.13");
   assert.equal(openrouterModelSlug("google/gemini-decision-1"), "google/gemini-decision-1");
   assert.equal(openrouterModelSlug("perplexity/pplx-decider-flash-v1.3:free"), "perplexity/pplx-decider-flash-v1.3:free");
@@ -20,6 +21,7 @@ test("OpenRouter mapping preserves bare Jev aliases and passes provider-qualifie
 test("Cloudflare mapping keeps Jev and routes Clef models", () => {
   assert.equal(cloudflareModelSlug("jev-latest"), "typesafe/jev");
   assert.equal(cloudflareModelSlug("jev-1.14"), "typesafe/jev-1.14");
+  assert.equal(cloudflareModelSlug("jev-1.16.0"), "typesafe/jev-1.16");
   assert.equal(cloudflareModelSlug("typesafe/jev-1.13"), "typesafe/jev-1.13");
   assert.equal(cloudflareModelSlug("clef"), "@cf/cloudflare/clef");
   assert.equal(cloudflareModelSlug("clef-flash"), "@cf/cloudflare/clef-flash");
@@ -29,7 +31,7 @@ test("Cloudflare mapping keeps Jev and routes Clef models", () => {
 });
 
 test("model profiles label verified, available, and unverified models", () => {
-  for (const jev of ["jev-latest", "jev", "jev-1.14", "typesafe/jev-latest", "typesafe/jev-1.13-20260917", "~typesafe/jev-latest"]) {
+  for (const jev of ["jev-latest", "jev", "jev-1.14", "jev-1.16.0", "typesafe/jev-latest", "typesafe/jev-1.13-20260917", "~typesafe/jev-latest"]) {
     assert.equal(isJevModel(jev), true, jev);
     assert.equal(resolveModelProfile(jev).status, "verified", jev);
   }
