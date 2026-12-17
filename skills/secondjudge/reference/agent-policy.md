@@ -4,6 +4,7 @@ This file holds the long-form policy referenced by the short mandatory-trigger b
 
 ## Scope and authority
 - Second Judge is advisory. System safety, permissions, explicit user instructions, policies, test results, and deterministic evidence remain authoritative.
+- The mandatory-trigger rule and receipt contract are advisory instructions to the agent, not a hard enforcement mechanism. Only an installed harness hook (for example the optional OpenCode completion-gate plugin) can block an action; when no such hook is installed, describe what was actually checked rather than claiming a gate enforced it.
 - Follow any higher-priority requirement for a formal gate (for example a project's own binding gate rule).
 - Use deterministic tools first: `rg` for exact strings, paths, symbols, and regex matches; native tools and scripts for file operations, command execution, tests, schemas, arithmetic, dates, and permission checks. Do not ask Second Judge to replace deterministic search.
 - Obey explicitly named skills and policy-required skill triggers. Second Judge cannot override skill precedence.
@@ -44,8 +45,9 @@ This file holds the long-form policy referenced by the short mandatory-trigger b
 - For low-cost models, let the agent generate the plan or patch normally, then apply the same Second Judge checks and fallback.
 
 ## Receipt contract
-## Receipt contract
 Every final answer, task summary, and backlog final summary ends with a short, plain-language Second Judge receipt. Lead with the outcome and whether the reader needs to act. Write for a non-technical reader: no unexplained tool names, field names, or scores, and keep the tool name in parentheses only for traceability.
+
+Receipts must be truthful and describe only what actually ran. Write `✅ Checked and approved` only when the matching Second Judge tool actually ran for this work and returned an accepted or verified result for the change or claims being summarized. Never write it when no Second Judge tool ran, when a deterministic local check (exact search, arithmetic, test exit code, schema validation) decided the matter, when the tool was unavailable, or when the result was `review`, `escalate`, `unsupported`, `unknown`, `invalid_response`, low confidence, or `refused`. For those outcomes use the matching needs-review or failed receipt; when no Second Judge check ran, use `➖ Not checked — <reason>`. Report deterministic local checks separately as evidence, not as a Second Judge approval, and never present these advisory rules as a hard gate that blocked something.
 
 - ✅ Pass:
   `🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)`

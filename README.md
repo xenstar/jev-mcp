@@ -93,7 +93,7 @@ Requires **Node.js 22+**. The agent install prompt below checks for it and helps
 
 ### 1. Let your agent install it (easiest)
 
-Paste this prompt into your coding agent. It checks for Node.js 22+, detects your harness, registers Second Judge, stores your provider key safely, copies the skill when supported, adds the mandatory-trigger rule and receipt contract (idempotently, so re-runs do not duplicate it), and runs a smoke test.
+Paste this prompt into your coding agent. It checks for Node.js 22+, detects your harness, registers Second Judge, stores your provider key safely, copies the skill when supported, adds the mandatory-trigger rule and truthful receipt contract (idempotently, so re-runs do not duplicate it), and runs a smoke test.
 
 <details>
 <summary><strong>Copy the install prompt for your agent</strong></summary>

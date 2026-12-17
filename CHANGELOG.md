@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Added optional private evidence collection, offline receipt verification and a loopback Decisions provider. See the README for trust boundaries and exit codes.
+- Made the installed agent rule and skill receipt contract truthful: an approved receipt is allowed only after the matching Second Judge tool actually ran and accepted or verified the work; deterministic checks are evidence, not judge approval; `Not checked` is required when no check ran; advisory rules are distinguished from installed hard gates. Propagated through install guidance, the detailed agent policy, and repository instructions.
+- Reduced duplicate gate input without losing evidence: `secondjudge_gate` replaces exact duplicate evidence (matching `diff`, `tests`, file diffs, or an earlier evidence item) with explicit structured references reported in `deduplication`, and adds opt-in `SECONDJUDGE_MCP_MAX_REQUEST_CHARS` to fail closed before sending oversized serialized decision requests with measured size and remediation.
 
 - Added opt-in **Enhanced Verification** controls: `SECONDJUDGE_ENHANCED_VERIFICATION=true` enables the evidence CLI, `SECONDJUDGE_EVIDENCE_SHARING=cloud` explicitly permits configured-provider review, and `SECONDJUDGE_REQUIRE_ZDR=true` adds OpenRouter `provider.zdr: true`, requires Vercel ZDR, and fails closed on unsupported routes before evidence transfer (JM-75).
 - Hardened Enhanced Verification: cloud receipts bind provider, requested model, ZDR requirement/enforcement and endpoint route; policy `target: "commit"` rejects unstaged and non-ignored untracked files; added `evidence clean` with dry-run/retention and a mocked Vercel ZDR wire test.

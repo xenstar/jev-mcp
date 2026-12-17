@@ -2190,11 +2190,129 @@ test("secondjudge_gate rejects evidence over the item cap before calling Jev", a
 test("secondjudge_gate rejects evidence over the aggregate character budget before calling Jev", async () => {
   await withMock(() => ({}), async (client, requests) => {
     // Under the 16-item cap, over the 200,000-character aggregate budget.
-    const evidence = Array.from({ length: 5 }, (_, i) => ({ id: `e${i}`, text: "y".repeat(45_000) }));
+    const evidence = Array.from({ length: 5 }, (_, i) => ({ id: `e${i}`, text: "y".repeat(45_000) + String(i) }));
     const result = await client.callTool({ name: "secondjudge_gate", arguments: { ...GATE_ARGS, evidence } });
     assert.equal(result.isError, true);
     assert.equal(requests.length, 0);
   });
+});
+
+test("secondjudge_gate sends exact duplicate evidence once as structured references", async () => {
+  const sharedTests = "parser rejects empty input: PASS\nunique test line";
+  const unique = "coverage report: 100%";
+  await withMock(() => ({
+    ...STRONG_REVIEW,
+    safe_to_apply: { noul: 0.95 },
+    claim_0: pick("verified", CLAIM_KEYS),
+  }), async (client, requests) => {
+    const result = await client.callTool({
+      name: "secondjudge_gate",
+      arguments: {
+        ...REVIEW_ARGS,
+        tests: sharedTests,
+        claims: GATE_ARGS.claims,
+        evidence: [
+          { id: "test-log", text: sharedTests },
+          { id: "diff-copy", text: REVIEW_ARGS.diff },
+          { id: "extra", text: unique },
+          { id: "extra-copy", text: unique },
+        ],
+      },
+    });
+    const body = payload(result);
+    assert.equal(body.action, "auto");
+    assert.equal(requests.length, 1);
+    const state = requests[0].body.state;
+    assert.deepEqual(state.evidence, [
+      { id: "test-log", ref: "tests" },
+      { id: "diff-copy", ref: "diff" },
+      { id: "extra", text: unique },
+      { id: "extra-copy", ref: "evidence:extra" },
+    ]);
+    assert.equal(state.tests, sharedTests);
+    assert.equal(state.diff, REVIEW_ARGS.diff);
+    assert.match(state.evidence_reference_rule, /Evidence items with ref/);
+    assert.match(requests[0].body.questions.claim_0.instructions, /evidence item with ref/);
+    assert.deepEqual(body.deduplication, {
+      evidence_items: 3,
+      chars_saved: sharedTests.length + REVIEW_ARGS.diff.length + unique.length,
+      refs: [
+        { id: "test-log", ref: "tests" },
+        { id: "diff-copy", ref: "diff" },
+        { id: "extra-copy", ref: "evidence:extra" },
+      ],
+    });
+    // Unique evidence text and every evidence id remain present; nothing was dropped.
+    assert.equal(state.evidence.length, 4);
+    assert.equal(state.evidence.find((item) => item.id === "extra").text, unique);
+    assert.equal(body.verification.results[0].claim, GATE_ARGS.claims[0]);
+  });
+});
+
+test("secondjudge_gate per-file mode references duplicate file diffs and tests", async () => {
+  const sharedTests = "parser rejects empty input: PASS";
+  await withMock(() => ({
+    ...strongFileAnswers(0),
+    ...strongFileAnswers(1),
+    claim_0: pick("verified", CLAIM_KEYS),
+  }), async (client, requests) => {
+    const result = await client.callTool({
+      name: "secondjudge_gate",
+      arguments: {
+        ...FILES_ARGS,
+        tests: sharedTests,
+        claims: GATE_ARGS.claims,
+        evidence: [
+          { id: "test-log", text: sharedTests },
+          { id: "parser-diff", text: FILES_ARGS.files[0].diff },
+          { id: "cli-diff", text: FILES_ARGS.files[1].diff },
+        ],
+      },
+    });
+    const body = payload(result);
+    assert.equal(body.action, "auto");
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].body.state.evidence, [
+      { id: "test-log", ref: "tests" },
+      { id: "parser-diff", ref: "files[0].diff" },
+      { id: "cli-diff", ref: "files[1].diff" },
+    ]);
+    assert.equal(body.deduplication.chars_saved, sharedTests.length + FILES_ARGS.files[0].diff.length + FILES_ARGS.files[1].diff.length);
+  });
+});
+
+test("secondjudge_gate enforces opt-in request size limit before sending and explains remediation", async () => {
+  const repeated = "duplicate".repeat(100);
+  await withMock(() => ({}), async (client, requests) => {
+    const result = await client.callTool({
+      name: "secondjudge_gate",
+      arguments: {
+        ...GATE_ARGS,
+        tests: repeated,
+        evidence: [...GATE_ARGS.evidence, { id: "repeat", text: repeated }],
+      },
+    });
+    assert.equal(result.isError, true);
+    const body = payload(result);
+    assert.equal(body.tool, "secondjudge_gate");
+    assert.match(body.error, /Decision request is [\d,]+ characters/);
+    assert.match(body.error, /SECONDJUDGE_MCP_MAX_REQUEST_CHARS=500/);
+    assert.match(body.error, /No request was sent/);
+    assert.match(body.error, /Remove repeated evidence or split the review/);
+    assert.ok(body.request_chars > 500);
+    assert.equal(body.max_request_chars, 500);
+    assert.equal(body.deduplication.evidence_items, 1);
+    assert.equal(requests.length, 0);
+  }, (port) => compatibleEnv(port, { SECONDJUDGE_MCP_MAX_REQUEST_CHARS: "500" }));
+});
+
+test("secondjudge_gate fails closed on invalid request size limit configuration before sending", async () => {
+  await withMock(() => ({}), async (client, requests) => {
+    const result = await client.callTool({ name: "secondjudge_gate", arguments: GATE_ARGS });
+    assert.equal(result.isError, true);
+    assert.match(payload(result).error, /SECONDJUDGE_MCP_MAX_REQUEST_CHARS must be a positive integer/);
+    assert.equal(requests.length, 0);
+  }, (port) => compatibleEnv(port, { SECONDJUDGE_MCP_MAX_REQUEST_CHARS: "abc" }));
 });
 
 test("secondjudge_gate makes one request, keeps injected directives in state, and frames every question", async () => {
