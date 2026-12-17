@@ -64,3 +64,8 @@ Reload OpenCode or start a new session. The server should appear in MCP/tool dis
 ## Change later
 
 Follow [Changing provider, model, or key later](README.md#changing-provider-model-or-key-later). Update `mcp.secondjudge.environment` (or add a new key) and restart OpenCode or open a new session.
+## Optional completion gate plugin
+
+To enforce the Backlog.md completion gate in OpenCode, copy [`examples/opencode-gate/secondjudge-gate.js`](../../examples/opencode-gate/secondjudge-gate.js) to `~/.config/opencode/plugins/secondjudge-gate.js`, then reload OpenCode or start a new session. The plugin supports OpenCode 2.x (`setup(ctx)` with tool/session/event hooks) and legacy 1.x `server` hooks. See [`examples/opencode-gate/README.md`](../../examples/opencode-gate/README.md) for install commands, what the gate blocks, audit logging, and troubleshooting `PluginModule.LoadError: Missing key at ["default"]["effect"]`.
+
+If OpenCode opens many project locations, each location may spawn its own local (stdio) MCP server process. If you want one shared process instead, run the shared HTTP server (`secondjudge-mcp --http`) once and point OpenCode at it with an entry such as `"secondjudge": { "type": "remote", "url": "http://127.0.0.1:8080/mcp" }`.

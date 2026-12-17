@@ -1,5 +1,5 @@
 /**
- * Second Judge completion gate for OpenCode.
+ * Second Judge completion gate for OpenCode 2.x (with legacy 1.x server hooks).
  *
  * 1. tool.execute.before: blocks "backlog task edit <ID> -s Done" unless the task
  *    file contains an accepted secondjudge_gate receipt line.
@@ -7,7 +7,12 @@
  *    the new project's backlog config; tracks edits vs secondjudge_* calls.
  * 3. experimental.chat.system.transform: reminds the model to gate/verify when
  *    changes happened since the last secondjudge_* call.
- * 4. event: writes session.end records to secondjudge-audit.jsonl for measurement.
+ * 4. event: writes session.idle/session.end records to secondjudge-audit.jsonl for measurement.
+ *
+ * OpenCode 2.x loads plugins through `setup(ctx)` and passes events such as
+ * { tool, sessionID, input, status, result } to ctx.tool.hook("execute.before" /
+ * "execute.after"). OpenCode 1.x called the legacy `server` function and the
+ * hooks returned below. Both generations share the same core handlers here.
  */
 const fs = require("fs");
 const path = require("path");
@@ -19,6 +24,7 @@ const AUDIT_FILE = path.join(os.homedir(), ".config", "opencode", "secondjudge-a
 
 function audit(record) {
   try {
+    fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true });
     fs.appendFileSync(AUDIT_FILE, JSON.stringify({ ts: new Date().toISOString(), ...record }) + "\n");
   } catch {}
 }
@@ -105,6 +111,10 @@ function injectDod(cwd) {
 const MUTATING_TOOL_RE = /^(edit|write|patch|multiedit|apply_patch|notebookedit)/i;
 const MUTATING_BASH_RE = /(Set-Content|Add-Content|Out-File|New-Item\s+-ItemType\s+File|Remove-Item|Move-Item|Copy-Item|(^|[^0-9])>{1,2}\s*[^&]|sed\s+-i|git\s+(commit|merge|rebase|reset|checkout|switch|cherry-pick)|npm\s+(install|i|run\s+build)|pnpm\s+(install|add|run\s+build)|yarn\s+(install|add)|apply_patch|backlog\s+task\s+(create|edit))/i;
 
+function commandFromArgs(args) {
+  return String((args && (args.command || args.cmd || args.script)) || "");
+}
+
 async function SecondJudgeGatePlugin(ctx) {
   const defaultCwd = (ctx && ctx.directory) || process.cwd();
   const sessions = new Map();
@@ -119,14 +129,17 @@ async function SecondJudgeGatePlugin(ctx) {
     return sessions.get(key);
   };
 
+  const workedCwd = (args, sid) =>
+    args.workdir || args.cwd || args.directory || sessionDirs.get(sid) || defaultCwd;
+
   return {
     "tool.execute.before": async (input, output) => {
       const tool = String((input && input.tool) || "");
       if (!/bash|shell/i.test(tool)) return;
       const args = (output && output.args) || {};
-      const command = String(args.command || "");
+      const command = commandFromArgs(args);
       if (!command) return;
-      const cwd = args.workdir || args.cwd || sessionDirs.get(input && input.sessionID) || defaultCwd;
+      const cwd = workedCwd(args, input && input.sessionID);
       if (!/\bbacklog(?:\.ps1|\.cmd|\.exe)?\s+task\s+edit\b/i.test(command)) return;
       const change = parseStatusChange(command);
       if (!change || !change.ids.length) return;
@@ -151,7 +164,7 @@ async function SecondJudgeGatePlugin(ctx) {
       if (sid) lastActiveSessionId = sid;
       const st = getState(sid);
       const args = (output && output.args) || {};
-      const command = String(args.command || "");
+      const command = commandFromArgs(args);
 
       if (/secondjudge/i.test(tool)) {
         st.judgeCalls += 1;
@@ -161,7 +174,7 @@ async function SecondJudgeGatePlugin(ctx) {
       }
 
       if (/\bbacklog(?:\.ps1|\.cmd|\.exe)?\s+init\b/i.test(command)) {
-        const cwd = args.workdir || args.cwd || sessionDirs.get(sid) || defaultCwd;
+        const cwd = workedCwd(args, sid);
         const file = injectDod(cwd);
         audit({ type: "dod_injected", sessionID: sid, file });
       }
@@ -175,9 +188,10 @@ async function SecondJudgeGatePlugin(ctx) {
       }
     },
 
-    "experimental.chat.system.transform": async (_input, output) => {
+    "experimental.chat.system.transform": async (input, output) => {
+      const sid = input && (input.sessionID || input.sessionId);
+      const active = sid ? sessions.get(sid) : (lastActiveSessionId ? sessions.get(lastActiveSessionId) : null);
       let pending = false;
-      const active = lastActiveSessionId ? sessions.get(lastActiveSessionId) : null;
       if (active) {
         pending = active.dirty && !active.judgedSinceDirty;
       } else {
@@ -188,7 +202,7 @@ async function SecondJudgeGatePlugin(ctx) {
       if (!pending) return;
       output.system = output.system || [];
       output.system.push(
-        "[Second Judge] Files or commands changed since the last secondjudge_* call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)."
+        "[Second Judge] Files or commands changed since the last secondjudge_* call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)"
       );
     },
 
@@ -197,9 +211,7 @@ async function SecondJudgeGatePlugin(ctx) {
       const props = event.properties || {};
       const info = props.info || {};
       const sid = props.sessionID || info.id;
-      if ((event.type === "session.created" || event.type === "session.updated") && sid && info.directory) {
-        sessionDirs.set(sid, info.directory);
-      }
+      if (sid && info.directory) sessionDirs.set(sid, info.directory);
       if (event.type === "session.idle") {
         const st = sid ? sessions.get(sid) : null;
         if (st) {
@@ -222,9 +234,99 @@ async function SecondJudgeGatePlugin(ctx) {
   };
 }
 
-SecondJudgeGatePlugin._internals = { parseStatusChange, findTaskFile, RECEIPT_RE, DOD_ITEM, injectDod };
+SecondJudgeGatePlugin._internals = {
+  parseStatusChange,
+  findTaskFile,
+  RECEIPT_RE,
+  DOD_ITEM,
+  injectDod,
+  commandFromArgs,
+};
+
+// OpenCode 2.x entrypoint. The 2.x loader validates a default plugin definition
+// with an id and an effect or setup function, then calls setup(ctx). The 1.x
+// loader instead iterates Object.values(module.exports) and accepts a function
+// or { server: fn }. Keeping server enumerable and id/setup non-enumerable, and
+// assigning module.exports from a variable (not an object literal), keeps both
+// loaders happy under raw CJS and ESM/Bun interop.
+async function setupV2(ctx) {
+  if (!(ctx && ctx.tool && typeof ctx.tool.hook === "function")) return undefined;
+  const directory =
+    (ctx && ctx.directory) ||
+    (ctx.location && typeof ctx.location.directory === "string" && ctx.location.directory) ||
+    process.cwd();
+  const hooks = await SecondJudgeGatePlugin({ directory });
+
+  await ctx.tool.hook("execute.before", async (e) => {
+    if (!e) return;
+    await hooks["tool.execute.before"](
+      { tool: e.tool, sessionID: e.sessionID },
+      { args: e.input || {} }
+    );
+  });
+
+  await ctx.tool.hook("execute.after", async (e) => {
+    if (!e || e.status !== "completed") return;
+    await hooks["tool.execute.after"](
+      { tool: e.tool, sessionID: e.sessionID },
+      { args: e.input || {}, output: e.result && e.result.output }
+    );
+  });
+
+  if (ctx.session && typeof ctx.session.hook === "function") {
+    await ctx.session.hook("context", async (e) => {
+      if (!e || !Array.isArray(e.system)) return;
+      const sid = e.sessionID || e.sessionId || (e.session && e.session.id);
+      const out = { system: [] };
+      await hooks["experimental.chat.system.transform"]({ sessionID: sid }, out);
+      for (const line of out.system) e.system.push({ type: "text", text: String(line) });
+    });
+  }
+
+  let stop = null;
+  if (ctx.event && typeof ctx.event.subscribe === "function") {
+    const ac = new AbortController();
+    stop = () => ac.abort();
+    (async () => {
+      for await (const ev of ctx.event.subscribe({ signal: ac.signal })) {
+        if (!ev || typeof ev.type !== "string") continue;
+        const data = (ev.data || ev.properties || {});
+        const info = (data.info && typeof data.info === "object") ? data.info : {};
+        const location = (ev.location && typeof ev.location === "object" && ev.location.directory) ||
+          (data.location && typeof data.location === "object" && data.location.directory) ||
+          (typeof ev.directory === "string" && ev.directory) ||
+          undefined;
+        const sid = data.sessionID || info.id || data.id;
+        const dir = info.directory || location;
+        if (!sid && !dir) continue;
+        try {
+          await hooks.event({
+            event: {
+              type: ev.type,
+              properties: {
+                ...data,
+                ...(sid ? { sessionID: sid } : {}),
+                ...((sid || dir) ? { info: { ...info, ...(sid ? { id: sid } : {}), ...(dir ? { directory: dir } : {}) } } : {}),
+              },
+              ...(sid ? { sessionID: sid } : {}),
+            },
+          });
+        } catch {
+          // one bad event must not end the subscription
+        }
+      }
+    })().catch(() => {});
+  }
+  return stop || undefined;
+}
 
 const secondJudgeGateExport = { server: SecondJudgeGatePlugin };
+Object.defineProperty(secondJudgeGateExport, "setup", {
+  value: setupV2,
+  enumerable: false,
+  writable: false,
+  configurable: false,
+});
 Object.defineProperty(secondJudgeGateExport, "id", {
   value: "secondjudge-gate",
   enumerable: false,
