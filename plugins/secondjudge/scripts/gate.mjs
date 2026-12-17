@@ -27,6 +27,11 @@ export const SHELL_TOOL_RE = /^(?:Bash|Shell|exec_command|exec|local_shell|power
 export const MUTATING_TOOL_RE = /^(?:Edit|Write|Patch|MultiEdit|NotebookEdit|apply_patch)$/i;
 export const MUTATING_BASH_RE =
   /(Set-Content|Add-Content|Out-File|New-Item\s+-ItemType\s+File|Remove-Item|Move-Item|Copy-Item|(^|[^0-9])>{1,2}\s*[^&]|sed\s+-i|git\s+(commit|merge|rebase|reset|checkout|switch|cherry-pick)|npm\s+(install|i|run\s+build)|pnpm\s+(install|add|run\s+build)|yarn\s+(install|add)|apply_patch|backlog\s+task\s+(create|edit))/i;
+// Only tools that actually adjudicate the work clear the unjudged flag.
+// Utility primitives (find, classify, rerank, extract, probability, audit,
+// compare, decide, screen, trajectory) may count as Second Judge usage but
+// must not make an edited worktree look judged.
+export const ADJUDICATIVE_TOOL_RE = /(?:^|[._:\/-])(?:secondjudge[_-])?(?:gate|verify|review)$/i;
 
 const AUDIT_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -205,6 +210,10 @@ export function cwdOf(payload) {
   return payload.cwd || payload.workdir || payload.directory || process.cwd();
 }
 
+export function isAdjudicativeSecondJudgeCall(payload = {}) {
+  return isSecondJudgeCall(payload) && ADJUDICATIVE_TOOL_RE.test(rawToolName(payload));
+}
+
 function payloadInput(payload) {
   return payload.tool_input ?? payload.toolInput ?? payload.args ?? null;
 }
@@ -258,10 +267,11 @@ export function postToolUse(payload = {}, env = process.env) {
 
   if (isSecondJudgeCall(payload)) {
     const state = loadState(sid, env);
+    const adjudicative = isAdjudicativeSecondJudgeCall(payload);
     state.judgeCalls += 1;
-    state.judgedSinceDirty = true;
+    if (adjudicative) state.judgedSinceDirty = true;
     saveState(sid, state, env);
-    audit({ type: "judge_call", sessionID: sid, tool: rawTool }, env);
+    audit({ type: "judge_call", sessionID: sid, tool: rawTool, adjudicative }, env);
     return null;
   }
 
