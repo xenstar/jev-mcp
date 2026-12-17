@@ -31,6 +31,33 @@ runtime, so the secret is not stored in the task, script, or Codex config. If an
 older Second Judge alias such as `jev` exists, remove it with
 `codex mcp remove jev`. Confirm `codex mcp list` shows one `secondjudge` entry.
 
+## Completion gate plugin (optional)
+
+The [Codex completion gate plugin](../../plugins/secondjudge/) ports the
+OpenCode completion gate to Codex hooks. It bundles the Second Judge skill and
+hooks only, with **no MCP server**, so it keeps the single `secondjudge`
+registration above unchanged.
+
+```powershell
+codex plugin marketplace add xenstar/second-judge
+codex plugin add secondjudge@second-judge
+```
+
+For a local checkout, pass the checkout root instead:
+`codex plugin marketplace add E:\AI Projects\OpenCode\JevMCP`. Restart Codex,
+then review and trust the four hooks in `/hooks`. Codex requires trust for new
+or changed hooks.
+
+The plugin blocks `backlog task edit <ID> -s Done` without an accepted
+`secondjudge_gate` receipt, injects the Definition of Done gate item after
+`backlog init`, reminds the agent when edits are unjudged, writes
+`~/.codex/secondjudge-audit.jsonl`, and shows an advisory Stop reminder by
+default. Set `SECONDJUDGE_GATE_STRICT=1` in the environment that launches Codex
+to turn the Stop reminder into a blocking decision (still skipped when
+`stop_hook_active` prevents loops). See
+[plugins/secondjudge/README.md](../../plugins/secondjudge/README.md) for
+behavior, verification, and limits.
+
 ## Let your agent install it
 
 Paste this into Codex:

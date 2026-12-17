@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Added the optional Codex completion gate plugin under `plugins/secondjudge/` and a root Codex marketplace manifest (`.agents/plugins/marketplace.json`). It ships a portable Agent Plugins manifest plus a synchronized `.codex-plugin` compatibility overlay, and ports the OpenCode gate to Codex `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, and `Stop` hooks: blocks Backlog.md Done transitions without an accepted `secondjudge_gate` receipt, injects the Definition of Done gate item after `backlog init`, tracks unjudged edits per session, writes `~/.codex/secondjudge-audit.jsonl`, and stays advisory at Stop unless `SECONDJUDGE_GATE_STRICT=1` is set (respecting `stop_hook_active`). The plugin bundles the Second Judge skill and hooks only, with no MCP server, and offline tests cover manifests, helpers, hooks, audit records, and CLI fail-open behavior.
+
 ## 0.17.0
 
 ### Added: trajectory evaluation

@@ -127,7 +127,7 @@ Wrap the rule in HTML comment markers so re-runs update the existing block inste
 
 Also copy the whole `skills/secondjudge` folder (including `SKILL.md`, `reference/tools.md`, and `reference/agent-policy.md`) into the harness's skills directory (for example `~/.agents/skills/secondjudge` for Codex/OpenCode/generic agents), replacing any older copy rather than duplicating it. The skill carries the detailed tool conventions, `reference/agent-policy.md` carries the full evidence/fallback policy, and the rule block is the always-on reminder that makes agents actually call it.
 
-For OpenCode, the optional [completion gate plugin](../../examples/opencode-gate/) blocks `backlog task edit <ID> -s Done` until the task file contains an accepted `secondjudge_gate` receipt and injects the default gate item into new Backlog.md projects.
+For OpenCode, the optional [completion gate plugin](../../examples/opencode-gate/) blocks `backlog task edit <ID> -s Done` until the task file contains an accepted `secondjudge_gate` receipt and injects the default gate item into new Backlog.md projects. For Codex, the optional [Codex completion gate plugin](../../plugins/secondjudge/) provides the same gate through Codex hooks and a marketplace entry (`codex plugin marketplace add xenstar/second-judge`, then `codex plugin add secondjudge@second-judge`) without registering a second MCP server.
 
 ## Alternative providers and models
 
