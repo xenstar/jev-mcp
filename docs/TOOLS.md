@@ -633,6 +633,15 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --policy guard-policy.json --
 - Fail-closed offline: a trajectory validation failure or model-call failure becomes a per-item `status: "error"` with `guard.action: "review"`, `guard.reason: "evaluation_error"`, and an `error` string; it never becomes `continue` or aborts the other items. Exit code 0 means a report was produced (inspect `summary.error`); invalid arguments, unreadable files, or invalid input/policy/baseline JSON exit 1.
 - Baseline deltas: `comparison` contains `baseline_label`, `current_label`, and `deltas` for status counts, actions, failure modes, metrics, evidence spans, and usage. A mean-probability delta is `null` when the mode was absent on either side; counts still show the change. Offline runs are advisory evidence for prompt/agent iteration, not an automatic deployment gate.
 
+**Post-run hook and observation report (`trajectory-hook` / `trajectory-report`):** opt in with `SECONDJUDGE_TRAJECTORY_HOOK=1` and `OPENROUTER_API_KEY`, then configure `npx -y secondjudge-mcp trajectory-hook` as a Stop/SessionEnd hook. It accepts a Claude Code style `transcript_path` payload (adding `last_assistant_message` when needed) or an inline `{"trajectory": ...}` object, evaluates with the guard preset, appends a `secondjudge_trajectory_hook` observation (full `item` with results/evidence/usage, session metadata, `mini_report`) to `~/.secondjudge/trajectory-evaluations.jsonl` (override with `--log` / `SECONDJUDGE_TRAJECTORY_LOG`; `--no-log` disables), and returns a Claude Stop-hook JSON `systemMessage` with a compact mini report (action, failure mode/scores, what to fix, evidence). Default is advisory-only; `--guard` / `SECONDJUDGE_TRAJECTORY_GUARD=1` applies `retry` as a Stop `decision: "block"` with a corrective `reason` only when `stop_hook_active` is not true, while `stop`/`review` remain user warnings. `--json` prints the observation + `mini_report` for custom harnesses; `--quiet` suppresses only the user-facing report; `--policy <file>` or `SECONDJUDGE_TRAJECTORY_POLICY` tunes guard thresholds. The hook fails open (exit 0 with a REVIEW warning or note) and exits silently when disabled. Aggregate observations with:
+
+```sh
+secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --label prompt-v2
+secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --baseline baseline.json
+```
+
+The report uses the same `secondjudge_trajectory_eval` shape and baseline deltas as `trajectory-eval`. Exit 0 means a report was produced; invalid arguments or unreadable/invalid observation or baseline JSON exit 1. See [examples/trajectory-hook.md](../examples/trajectory-hook.md).
+
 ## When to call which tool
 
 - `secondjudge_verify`: one or more claims against evidence you already have.

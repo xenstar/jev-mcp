@@ -17,6 +17,12 @@ const wantsVersion = args.includes("--version") || args.includes("-v");
 if (args[0]?.toLowerCase() === "trajectory-eval") {
   const { runTrajectoryEvalCli } = await import("./trajectory-eval.js");
   process.exitCode = await runTrajectoryEvalCli(args.slice(1));
+} else if (args[0]?.toLowerCase() === "trajectory-hook") {
+  const { runTrajectoryHookCli } = await import("./trajectory-hook.js");
+  process.exitCode = await runTrajectoryHookCli(args.slice(1));
+} else if (args[0]?.toLowerCase() === "trajectory-report") {
+  const { runTrajectoryReportCli } = await import("./trajectory-hook.js");
+  process.exitCode = await runTrajectoryReportCli(args.slice(1));
 } else {
 
 function packageVersion(): string {
@@ -37,6 +43,10 @@ Usage:
   secondjudge-mcp --http          Legacy flag for http mode
   secondjudge-mcp trajectory-eval --input <runs.jsonl> [options]
                                   Offline guard report; see trajectory-eval --help
+  secondjudge-mcp trajectory-hook [options]
+                                  Opt-in post-run Stop hook + mini report; see trajectory-hook --help
+  secondjudge-mcp trajectory-report --input <observations.jsonl> [options]
+                                  Aggregate hook observations; see trajectory-report --help
   secondjudge-mcp --version       Print the package version
   secondjudge-mcp --help          Show this help
 

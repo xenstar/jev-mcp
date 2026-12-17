@@ -342,6 +342,14 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseli
 
 Each JSONL line (or JSON-array entry) is `{"id": "optional", "label": "optional", "trajectory": ...}`. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md#trajectory-evaluation-raven-1) and [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory).
 
+**Post-run trajectory hook (opt-in):** set `OPENROUTER_API_KEY` and `SECONDJUDGE_TRAJECTORY_HOOK=1`, then register `npx -y secondjudge-mcp trajectory-hook` as a Stop/SessionEnd hook. At the end of each request it evaluates the completed trajectory with the guard preset, shows a compact mini report (action, failure mode, scores, what to fix, evidence), and appends the full evidence result to `~/.secondjudge/trajectory-evaluations.jsonl`. The hook is advisory-only by default; `SECONDJUDGE_TRAJECTORY_GUARD=1` enables guard actions (retry blocks a Stop unless `stop_hook_active`, while stop/review stay user warnings). Aggregate saved runs with:
+
+```sh
+secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --baseline baseline.json
+```
+
+See [examples/trajectory-hook.md](examples/trajectory-hook.md) for Claude Code setup, guard behavior, privacy, and costs.
+
 Keys and model IDs keep their upstream names. Results report `model_status` as `verified`, `available`, or `unverified`. Thresholds are tuned to Jev defaults, so re-tune them when switching models.
 
 </details>
