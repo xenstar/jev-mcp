@@ -60,6 +60,7 @@ const KNOWN_PROFILES: readonly ModelProfile[] = [
   { id: "openai/gpt-6-luna-decisions", provider: "openrouter", protocol: "decisions", status: "available" },
   { id: "liquid/d1.2", provider: "openrouter", protocol: "decisions", status: "available" },
   { id: "nace-ai/drex-v2.0", provider: "openrouter", protocol: "decisions", status: "available", notes: "Phase 3 2026-12-15: 80/80 valid but behind Jev 1.14 on accuracy/Brier; dominated by Liquid d1.3 Ultra on quality, cost, and latency. 2026-12-16 re-run returned 404 No endpoints found." },
+  { id: "langchain/raven-1", provider: "openrouter", protocol: "decisions", status: "available", notes: "LangChain Trajectory Model (beta; free until 2027-01-01 00:00 UTC). Served only through OpenRouter POST /api/v1/decisions and used only by secondjudge_trajectory; the general judgment tools stay on the configured default model." },
   { id: "liquid/d1.3-ultra", provider: "openrouter", protocol: "decisions", status: "verified", notes: "Passed Phase 3 2026-12-15: 98.8% top-label accuracy, noul/score Brier 0.0005/0.0012, 51/51 MCP e2e, 35% cheaper than Jev 1.14; only miss was one borderline severity item." },
   { id: "baseten/groundhog-1", provider: "openrouter", protocol: "decisions", status: "available" },
   { id: "microsoft/microsoft-decision-1.1", provider: "openrouter", protocol: "decisions", status: "available" },

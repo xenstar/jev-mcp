@@ -41,7 +41,7 @@ Works with **Claude Code · Codex · Grok Build (formerly Cursor) · OpenCode ·
 - ✨ [Features](#-features)
 - ⚡ [Quick start](#-quick-start)
 - 🔌 [Install by harness](#-install-by-harness)
-- 🧰 [The 12 tools](#-the-12-tools)
+- 🧰 [The 13 tools](#-the-13-tools)
 - 🛡️ [Example: when your agent says "done"](#-example-when-your-agent-says-done)
 - 📊 [Performance and proof](#-performance-and-proof)
 - ⚙️ [Configuration](#-configuration)
@@ -77,7 +77,8 @@ The payoff: when your agent says "done", you can trust the evidence behind it an
 
 ## ✨ Features
 
-- [x] 🧑‍⚖️ **12 typed judgment tools**: verification, screening, review, gating, search by meaning, classification, extraction, audit, comparison, decisions, and probability in one MCP server.
+- [x] 🧑‍⚖️ **13 typed judgment tools**: verification, screening, review, gating, search by meaning, classification, extraction, audit, comparison, decisions, probability, and optional agent-trajectory evaluation in one MCP server.
+- [x] 🧭 **Optional trajectory evaluation**: `secondjudge_trajectory` uses LangChain's raven-1 Trajectory Model through OpenRouter to answer typed `noul`, `choice`, and `score` questions about an agent trajectory, with evidence spans mapped back to the trace. The other 12 tools keep the configured default decision model.
 - [x] 🎯 **Calibrated, fail-closed answers**: probability distributions, verdicts, confidence scores, and `auto` / `review` / `escalate` labels. Low-confidence or malformed answers never pass silently.
 - [x] ⚡ **Fast and cheap**: ~5 ms of local server overhead, with live OpenRouter calls typically 400–600 ms, for a fraction of a cent per check ([benchmarks](docs/BENCHMARKS.md)); cheap enough to re-check claims a frontier model is too slow or too expensive to verify.
 - [x] 🖼️ **Multimodal inputs**: attach text, images, audio, video, and PDFs (up to 16 media items per call) through OpenRouter or a compatible endpoint when your model supports that modality.
@@ -141,10 +142,10 @@ Your agent calls `secondjudge_verify` and gets back `contradicted` with a confid
 
 ### 4. Shortcut: `ask sj`
 
-You do not need to remember any of the 12 tool names. Start a request with **`ask sj`** (or **`ask Second Judge`**) and describe what you want judged. Your agent reads the bundled skill, picks the right MCP tool automatically, fills the arguments from your message and context, and calls it.
+You do not need to remember any of the 13 tool names. Start a request with **`ask sj`** (or **`ask Second Judge`**) and describe what you want judged. Your agent reads the bundled skill, picks the right MCP tool automatically, fills the arguments from your message and context, and calls it.
 
 <details>
-<summary><strong>See all 12 <code>ask sj</code> examples</strong></summary>
+<summary><strong>See all 13 <code>ask sj</code> examples</strong></summary>
 
 | Say this | Agent calls | What you get |
 | --- | --- | --- |
@@ -160,10 +161,11 @@ You do not need to remember any of the 12 tool names. Start a request with **`as
 | `ask sj audit these extracted values against <source>` | `secondjudge_audit` | Pass/wrong/unknown per value against its source |
 | `ask sj review this diff before I call it done: <diff>` | `secondjudge_review` | Composite scores, `safe_to_apply`, and action |
 | `ask sj gate this patch and the claim "tests pass" using <log>` | `secondjudge_gate` | Patch review plus completion-claim verification in one call |
+| `ask sj evaluate this agent trajectory for whether it recovered from the failed tool call: <trajectory>` | `secondjudge_trajectory` | Typed answers with evidence spans from raven-1 |
 
 </details>
 
-`ask sj` is a routing shortcut, not a thirteenth tool: it maps your request to one of the twelve `secondjudge_*` tools, keeping the same typed output and fail-closed behavior. If a required input is missing, your agent asks one concise question instead of guessing. The bundled skill (installed automatically by the agent install prompt, or copy `skills/secondjudge` manually) teaches the routing, and the server also advertises it in its initialize instructions.
+`ask sj` is a routing shortcut, not a separate tool of its own: it maps your request to one of the thirteen `secondjudge_*` tools, keeping the same typed output and fail-closed behavior. If a required input is missing, your agent asks one concise question instead of guessing. The bundled skill (installed automatically by the agent install prompt, or copy `skills/secondjudge` manually) teaches the routing, and the server also advertises it in its initialize instructions.
 
 > **Status:** Early software. Product identity and naming: [docs/IDENTITY.md](docs/IDENTITY.md). The npm package is `secondjudge-mcp`.
 
@@ -228,12 +230,12 @@ It listens on `PORT` (default `8080`), serves MCP at `/mcp` (default `http://127
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
-## 🧰 The 12 tools
+## 🧰 The 13 tools
 
-Twelve purpose-built calls, all with typed results and fail-closed handling.
+Thirteen purpose-built calls, all with typed results and fail-closed handling.
 
 <details>
-<summary><strong>See all 12 tools and when to call them</strong></summary>
+<summary><strong>See all 13 tools and when to call them</strong></summary>
 
 | Tool | What it does | Call it when |
 | --- | --- | --- |
@@ -249,8 +251,9 @@ Twelve purpose-built calls, all with typed results and fail-closed handling.
 | `secondjudge_audit` | Audits extracted values against their source before they are trusted. | Catching fabricated or omitted fields. |
 | `secondjudge_review` | Scores a proposed diff for correctness, spec match, test gap, and blast radius. | Before an agent calls a task done. |
 | `secondjudge_gate` | Reviews the patch and verifies completion claims against supplied evidence in one call. | Before a merge or ship. |
+| `secondjudge_trajectory` | Evaluates an agent trajectory with typed `noul`, `choice`, and `score` questions using optional OpenRouter-hosted raven-1, returning answers plus evidence spans. | Reviewing long agent runs, debugging tool use, or judging behavior from a trace. |
 
-Every tool accepts optional multimodal `media` attachments (text, images, audio, video, PDFs) when the provider and model support them, up to 16 items per call.
+Every general decision-model tool accepts optional multimodal `media` attachments (text, images, audio, video, PDFs) when the provider and model support them, up to 16 items per call. `secondjudge_trajectory` is separate: it requires `OPENROUTER_API_KEY` and sends the trajectory itself to raven-1 via OpenRouter `POST /api/v1/decisions`; the other 12 tools keep `SECONDJUDGE_MCP_MODEL` (default `jev-1.16.0`).
 
 </details>
 
@@ -303,7 +306,7 @@ More patterns in [examples/](examples/): gate harness tool calls with hooks, or 
 
 ## ⚙️ Configuration
 
-Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and model. The default package model is `jev-1.16.0` (pinned Jev 1.16 LTSafe; OpenRouter maps it to `typesafe/jev-1.16`). Full provider notes: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and model. The default package model is `jev-1.16.0` (pinned Jev 1.16 LTSafe; OpenRouter maps it to `typesafe/jev-1.16`). `secondjudge_trajectory` is optional and separate: it uses `langchain/raven-1` through OpenRouter's Decisions API and requires `OPENROUTER_API_KEY`. Full provider notes: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 <details>
 <summary><strong>Show environment variables and provider options</strong></summary>
@@ -311,11 +314,12 @@ Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and mo
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `TYPESAFE_API_KEY` | none | TypeSafe direct; the default provider when set. Get one at [console.typesafe.ai/settings/keys](https://console.typesafe.ai/settings/keys). |
-| `OPENROUTER_API_KEY` | none | OpenRouter; used when `TYPESAFE_API_KEY` is absent. Also enables multimodal media inputs and any OpenRouter Decisions model slug. |
+| `OPENROUTER_API_KEY` | none | OpenRouter; used when `TYPESAFE_API_KEY` is absent. Also enables multimodal media inputs, any OpenRouter Decisions model slug, and the required `secondjudge_trajectory` raven-1 route. |
 | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | none | Cloudflare Workers AI. |
 | `AI_GATEWAY_API_KEY` | none | Vercel AI Gateway. |
 | `SECONDJUDGE_PROVIDER` | `auto` | Force `typesafe`, `openrouter`, `cloudflare`, `vercel`, `openai-decisions`, or `compatible`. |
-| `SECONDJUDGE_MCP_MODEL` | `jev-1.16.0` | Model for all tools, resolved once at startup. Accepts Jev aliases, provider-qualified OpenRouter Decisions slugs, or Cloudflare Clef aliases. |
+| `SECONDJUDGE_MCP_MODEL` | `jev-1.16.0` | Model for the 12 general judgment tools, resolved once at startup. Accepts Jev aliases, provider-qualified OpenRouter Decisions slugs, or Cloudflare Clef aliases. |
+| `SECONDJUDGE_TRAJECTORY_MODEL` | `langchain/raven-1` | Trajectory model for `secondjudge_trajectory` only, resolved once at startup. Sent to OpenRouter `POST /api/v1/decisions` (override the base root with `SECONDJUDGE_TRAJECTORY_BASE_URL` or `SECONDJUDGE_OPENROUTER_BASE_URL`). |
 | `SECONDJUDGE_API_BASE_URL` + `SECONDJUDGE_API_KEY` | none | Custom `compatible` (full System One/Jev endpoint) or `openai-decisions` endpoint with your own key and model. |
 
 **Provider routes:**
@@ -326,6 +330,8 @@ Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and mo
 - **Vercel AI Gateway**: `AI_GATEWAY_API_KEY`.
 - **OpenAI-format Decisions endpoints**: any endpoint speaking the OpenAI Decisions API (OpenAI or compatible marketplaces), with `SECONDJUDGE_PROVIDER=openai-decisions`, base URL, key, and model.
 - **Jev/System One-compatible endpoints**: your own endpoint, key, and model with `SECONDJUDGE_PROVIDER=compatible`.
+
+**Trajectory evaluation (optional):** `secondjudge_trajectory` calls LangChain's raven-1 Trajectory Model (beta; free until 2027-01-01 00:00 UTC) through OpenRouter `POST /api/v1/decisions`. Set `OPENROUTER_API_KEY`; the model defaults to `langchain/raven-1`. Send a trajectory (LangSmith, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, or ATIF; up to 5M tokens / 40 MB) and 1-10 typed `noul`, `choice`, or `score` questions. Each answer includes optional probabilities, confidence, legend, and evidence spans; malformed answers or refusals fail closed. See [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory) for the request shape.
 
 Keys and model IDs keep their upstream names. Results report `model_status` as `verified`, `available`, or `unverified`. Thresholds are tuned to Jev defaults, so re-tune them when switching models.
 

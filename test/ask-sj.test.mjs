@@ -20,6 +20,7 @@ const TOOL_NAMES = [
   "secondjudge_audit",
   "secondjudge_review",
   "secondjudge_gate",
+  "secondjudge_trajectory",
 ];
 
 test("server initialize instructions advertise Ask SJ routing", async () => {
@@ -34,13 +35,13 @@ test("server initialize instructions advertise Ask SJ routing", async () => {
     const instructions = client.getInstructions() ?? "";
     assert.match(instructions, /ask sj/i);
     for (const name of TOOL_NAMES) assert.ok(instructions.includes(name), `missing ${name} in server instructions`);
-    assert.equal((await client.listTools()).tools.length, 12);
+    assert.equal((await client.listTools()).tools.length, 13);
   } finally {
     await client.close();
   }
 });
 
-test("skill, README, and docs document Ask SJ routing for all twelve tools", () => {
+test("skill, README, and docs document Ask SJ routing for all thirteen tools", () => {
   const skill = read("skills/secondjudge/SKILL.md");
   const reference = read("skills/secondjudge/reference/tools.md");
   const readme = read("README.md");
@@ -48,7 +49,7 @@ test("skill, README, and docs document Ask SJ routing for all twelve tools", () 
 
   assert.match(skill, /"ask sj"/);
   assert.match(readme, /Shortcut: `ask sj`/);
-  assert.ok((readme.match(/ask sj/g) ?? []).length >= 12, "README needs an example for every tool");
+  assert.ok((readme.match(/ask sj/g) ?? []).length >= 13, "README needs an example for every tool");
   for (const name of TOOL_NAMES) {
     assert.ok(skill.includes(name), `missing ${name} in SKILL.md`);
     assert.ok(reference.includes(name), `missing ${name} in reference/tools.md`);

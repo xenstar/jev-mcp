@@ -23,6 +23,16 @@ export interface AskResult {
   model: string;
 }
 
+export interface TrajectoryAskResult {
+  answers: Record<string, any>;
+  usage: Record<string, unknown>;
+  provider: "openrouter";
+  model: string;
+  response_id?: string;
+  upstream_provider?: string;
+  annotations?: unknown[];
+}
+
 const X_TITLE = "secondjudge-mcp";
 const REFERER = "https://github.com/xenstar/second-judge";
 
@@ -52,6 +62,13 @@ const BASE_RETRY_DELAY_MS = 500;
 const MAX_RETRY_DELAY_MS = 4_000;
 /** Stream-checked ceiling for success and error bodies alike. */
 const MAX_RESPONSE_BYTES = 1_000_000;
+/** Trajectory answers can carry evidence excerpts across up to 10 questions. */
+const MAX_TRAJECTORY_RESPONSE_BYTES = 4_000_000;
+/** Trajectory requests can span large traces; default to a longer deadline. */
+const TRAJECTORY_REQUEST_TIMEOUT_MS = positiveIntFromEnv(
+  "SECONDJUDGE_TRAJECTORY_REQUEST_TIMEOUT_MS",
+  positiveIntFromEnv("SECONDJUDGE_MCP_REQUEST_TIMEOUT_MS", 120_000),
+);
 
 const SAFE_OPENROUTER_ERROR_TYPES = new Set(["max_tokens_exceeded"]);
 
@@ -147,7 +164,11 @@ function backoffDelay(attempt: number, deadline: Deadline): Promise<void> {
  * limit is enforced on the bytes actually read, on success and error paths
  * alike. Never retried: an oversized body is a protocol violation.
  */
-async function readBodyBounded(response: Response, deadline: Deadline): Promise<string> {
+async function readBodyBounded(
+  response: Response,
+  deadline: Deadline,
+  maxBytes: number = MAX_RESPONSE_BYTES,
+): Promise<string> {
   const reader = response.body?.getReader();
   if (!reader) return "";
   const chunks: Uint8Array[] = [];
@@ -171,8 +192,8 @@ async function readBodyBounded(response: Response, deadline: Deadline): Promise<
       const { done, value } = await Promise.race([reader.read(), aborted]);
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_RESPONSE_BYTES) {
-        throw new Error(`Response exceeded ${MAX_RESPONSE_BYTES} bytes after reading ${total}; aborting the read.`);
+      if (total > maxBytes) {
+        throw new Error(`Response exceeded ${maxBytes} bytes after reading ${total}; aborting the read.`);
       }
       chunks.push(value);
     }
@@ -561,4 +582,89 @@ export async function askDecisionModel(
     provider,
     model: cfPayload.model ?? cfSlug,
   };
+}
+
+/**
+ * OpenRouter Decisions API root for the trajectory model. `SECONDJUDGE_TRAJECTORY_BASE_URL`
+ * overrides the shared `SECONDJUDGE_OPENROUTER_BASE_URL`, which overrides the public API
+ * root; the raven-1 endpoint appends `/v1/decisions` to whichever root is configured.
+ */
+export function trajectoryDecisionsUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const root =
+    env.SECONDJUDGE_TRAJECTORY_BASE_URL?.trim() ||
+    env.SECONDJUDGE_OPENROUTER_BASE_URL?.trim() ||
+    "https://openrouter.ai/api";
+  return apiUrl(root, "/v1/decisions");
+}
+
+/**
+ * Call the LangChain Trajectory Model (raven-1) through OpenRouter's
+ * `POST /api/v1/decisions` endpoint. This path is deliberately separate from
+ * askDecisionModel: raven-1 uses the /v1 route and OPENROUTER_API_KEY, and the
+ * general judgment tools keep their configured provider/default model.
+ */
+export async function askTrajectoryModel(
+  state: unknown,
+  questions: Record<string, unknown>,
+  model: string,
+  signal?: AbortSignal,
+): Promise<TrajectoryAskResult> {
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error(
+      "OPENROUTER_API_KEY is required for secondjudge_trajectory; raven-1 is served through OpenRouter's Decisions API.",
+    );
+  }
+  const deadline = deadlineSignal(signal, TRAJECTORY_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetchWithResilience(
+      trajectoryDecisionsUrl(process.env),
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": REFERER,
+          "X-Title": X_TITLE,
+          "X-OpenRouter-Title": X_TITLE,
+        },
+        body: JSON.stringify({ model, state, questions }),
+      },
+      deadline,
+    );
+    const bodyText = await readBodyBounded(response, deadline, MAX_TRAJECTORY_RESPONSE_BYTES);
+    if (!response.ok) {
+      const code = safeOpenRouterErrorType(bodyText);
+      throw new Error(`OpenRouter trajectory API ${response.status}${code ? ` (${code})` : ""}`);
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(bodyText);
+    } catch {
+      throw new Error(`OpenRouter trajectory API ${response.status} returned an unparseable response`);
+    }
+    if (!isRecord(body)) {
+      throw new Error(`OpenRouter trajectory API ${response.status} returned an invalid response`);
+    }
+    if (Object.hasOwn(body, "model") && (typeof body.model !== "string" || !body.model.trim())) {
+      throw new Error(`OpenRouter trajectory API ${response.status} returned an invalid model`);
+    }
+    if (body.usage !== undefined && body.usage !== null && !isRecord(body.usage)) {
+      throw new Error(`OpenRouter trajectory API ${response.status} returned an invalid usage block`);
+    }
+    // A non-object answers envelope becomes an empty map, and every requested
+    // question fails closed as invalid_response.
+    const result: TrajectoryAskResult = {
+      answers: isRecord(body.answers) ? body.answers : {},
+      usage: isRecord(body.usage) ? body.usage : { input_tokens: 0, output_tokens: 0 },
+      provider: "openrouter",
+      model: typeof body.model === "string" && body.model.trim() ? body.model : model,
+    };
+    if (typeof body.id === "string" && body.id.trim()) result.response_id = body.id;
+    if (typeof body.provider === "string" && body.provider.trim()) result.upstream_provider = body.provider;
+    if (Array.isArray(body.annotations)) result.annotations = body.annotations;
+    return result;
+  } finally {
+    deadline.dispose();
+  }
 }

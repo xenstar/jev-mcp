@@ -1,6 +1,6 @@
 # Contributing to Second Judge
 
-Thanks for considering a contribution. Second Judge is a small MCP server with a narrow scope: twelve typed judgment tools over a configurable decision model, with question design kept in the server so every caller gets well-formed judgments.
+Thanks for considering a contribution. Second Judge is a small MCP server with a narrow scope: twelve general typed judgment tools over a configurable decision model, plus one optional trajectory tool (`secondjudge_trajectory`), with question design kept in the server so every caller gets well-formed judgments.
 
 ## Ways to help (no code required)
 
@@ -35,7 +35,7 @@ Both suites must pass before a pull request can merge. If you add behavior, add 
 
 - Keep changes small and scoped to one tool or one helper.
 - New judgments belong in the tool questions and criteria, not in post-processing that second-guesses the model.
-- Do not add tools without opening an issue first describing the judgment you want and why the existing twelve do not cover it.
+- Do not add tools without opening an issue first describing the judgment you want and why the existing thirteen do not cover it.
 - Update the README and docs/TOOLS.md for any tool whose arguments or results change.
 - Preserve fail-closed behavior: malformed or low-confidence answers must route to review/escalate, not pass.
 - By contributing, you agree your contribution is licensed under the MIT License.

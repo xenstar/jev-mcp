@@ -55,7 +55,7 @@ test("http and serve subcommands select the same shared HTTP mode", async () => 
     try {
       assert.equal((await fetch(new URL("/health", url))).status, 200);
       const listed = await listTools(url);
-      assert.equal(listed.names.length, 12);
+      assert.equal(listed.names.length, 13);
     } finally {
       await stop();
     }
@@ -67,7 +67,7 @@ test("--http serves multiple clients concurrently from one shared process", asyn
   try {
     const clients = await Promise.all(Array.from({ length: 4 }, () => listTools(url)));
     for (const listed of clients) {
-      assert.equal(listed.names.length, 12);
+      assert.equal(listed.names.length, 13);
       assert.ok(listed.names.includes("secondjudge_verify"));
     }
   } finally {
@@ -88,7 +88,7 @@ test("--http serves 2025-era and 2026-07-28 clients statelessly behind a bearer 
 
     const legacy = await listTools(url);
     assert.equal(legacy.era, "legacy");
-    assert.equal(legacy.names.length, 12);
+    assert.equal(legacy.names.length, 13);
     assert.ok(legacy.names.includes("secondjudge_verify"));
 
     const modern = await listTools(url, { mode: { pin: "2026-07-28" } });
@@ -169,7 +169,7 @@ test("--http advertises a static tool list and refuses subscriptions/listen with
         (error) => /subscription|limit|not/i.test(String(error?.message ?? error)),
       );
       // ...and the refused listener must not occupy the single concurrency slot.
-      assert.equal((await client.listTools()).tools.length, 12);
+      assert.equal((await client.listTools()).tools.length, 13);
     } finally {
       await client.close();
     }

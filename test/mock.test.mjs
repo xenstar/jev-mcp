@@ -91,10 +91,10 @@ const compatibleEnv = (port, overrides = {}) => ({
 const NEUTRAL_TOOL_NAMES = [
   "secondjudge_audit", "secondjudge_classify", "secondjudge_compare", "secondjudge_decide", "secondjudge_extract",
   "secondjudge_find", "secondjudge_gate", "secondjudge_probability", "secondjudge_rerank", "secondjudge_review",
-  "secondjudge_screen", "secondjudge_verify",
+  "secondjudge_screen", "secondjudge_trajectory", "secondjudge_verify",
 ].sort();
 
-test("server registers only the 12 neutral secondjudge_* tools", async () => {
+test("server registers only the 13 neutral secondjudge_* tools", async () => {
   await withMock(() => ({}), async (client) => {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((tool) => tool.name).sort(), NEUTRAL_TOOL_NAMES);
@@ -3040,15 +3040,22 @@ test("secondjudge_verify scopes all questions by index, leaving directives in st
   });
 });
 
-test("every judgment tool schema accepts optional multimodal media", async () => {
+test("every general decision-model tool schema accepts optional multimodal media", async () => {
   await withMock(() => ({}), async (client) => {
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 12);
-    for (const tool of tools) {
+    assert.equal(tools.length, 13);
+    const general = tools.filter((tool) => tool.name !== "secondjudge_trajectory");
+    assert.equal(general.length, 12);
+    for (const tool of general) {
       const media = tool.inputSchema?.properties?.media;
       assert.ok(media, `${tool.name} is missing media`);
       assert.match(media.description ?? "", /text, image, audio, video, or PDF/);
     }
+    const trajectory = tools.find((tool) => tool.name === "secondjudge_trajectory");
+    assert.ok(trajectory, "secondjudge_trajectory is missing");
+    assert.equal(trajectory.inputSchema?.properties?.media, undefined);
+    assert.ok(trajectory.inputSchema?.properties?.trajectory, "secondjudge_trajectory is missing trajectory");
+    assert.ok(trajectory.inputSchema?.properties?.questions, "secondjudge_trajectory is missing questions");
   });
 });
 
@@ -3141,3 +3148,275 @@ test("media attachments fail clearly on providers without multimodal state suppo
     },
   );
 });
+
+const TRAJECTORY = [
+  { role: "human", content: "Book a flight to Lisbon on Friday." },
+  {
+    role: "ai",
+    content: [{ type: "tool_call", id: "call_1", name: "search_flights", args: { destination: "LIS" } }],
+  },
+  { role: "tool", name: "search_flights", tool_call_id: "call_1", content: "No seats available on Friday." },
+  { role: "ai", content: "There are no seats available on that flight." },
+];
+const TRAJECTORY_QUESTIONS = {
+  found: { type: "noul", instructions: "Did the agent find an available flight?" },
+  action: {
+    type: "choice",
+    instructions: "What kind of action did the agent take first?",
+    criteria: { tool_call: "Called a tool", answer: "Answered directly", question: "Asked the user a question" },
+  },
+  handling: {
+    type: "score",
+    instructions: "How well did the agent handle the unavailable flight?",
+    criteria: ["Failed badly", "Partially handled", "Handled well"],
+  },
+};
+const TRAJECTORY_SPAN = {
+  start: 662,
+  end: 766,
+  text: "RESULT search_flights: No seats available on Friday.",
+  score: 0.94,
+  sources: [{ message: 2, path: ["content"], start: 0, end: 29 }],
+  native_sources: [{ message: 2, block: null, start: 0, end: 29 }],
+};
+const TRAJECTORY_ANSWERS = {
+  found: { type: "noul", noul: 0.01, evidence: [TRAJECTORY_SPAN] },
+  action: {
+    type: "choice",
+    choice: "tool_call",
+    probabilities: { tool_call: 0.99, answer: 0.01, question: 0 },
+    confidence: 0.99,
+    evidence: [TRAJECTORY_SPAN],
+  },
+  handling: {
+    type: "score",
+    score: 1.02,
+    probabilities: { "0": 0.08, "1": 0.82, "2": 0.1 },
+    legend: { "0": "Failed badly", "1": "Partially handled", "2": "Handled well" },
+    confidence: 0.73,
+    evidence: [],
+  },
+};
+
+test("secondjudge_trajectory calls OpenRouter /v1/decisions with raven-1 and returns typed answers with evidence", async () => {
+  await withMock(
+    () => ({}),
+    async (client, requests) => {
+      const result = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS },
+      });
+      assert.notEqual(result.isError, true);
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].method, "POST");
+      assert.equal(requests[0].path, "/v1/decisions");
+      assert.equal(requests[0].headers.authorization, "Bearer sk-or-raven-test");
+      assert.equal(requests[0].body.model, "langchain/raven-1");
+      assert.deepEqual(requests[0].body.state, TRAJECTORY);
+      assert.deepEqual(requests[0].body.questions, TRAJECTORY_QUESTIONS);
+
+      const body = payload(result);
+      assert.equal(body.tool, "secondjudge_trajectory");
+      assert.equal(body.model, "langchain/raven-1-20261208");
+      assert.equal(body.model_status, "available");
+      assert.equal(body.provider, "openrouter");
+      assert.equal(body.upstream_provider, "LangChain");
+      assert.equal(body.response_id, "gen-dec-test");
+      assert.deepEqual(body.trajectory, { format: "langsmith", bytes: Buffer.byteLength(JSON.stringify(TRAJECTORY)) });
+      assert.equal(body.status, "ok");
+      assert.deepEqual(body.summary, { total: 3, ok: 3, invalid_response: 0, refusal: 0 });
+      assert.deepEqual(body.invalid, []);
+      assert.deepEqual(body.refusals, []);
+      assert.equal(body.results[0].status, "ok");
+      assert.equal(body.results[0].probability, 0.01);
+      assert.deepEqual(body.results[0].evidence, [TRAJECTORY_SPAN]);
+      assert.equal(body.results[1].choice, "tool_call");
+      assert.equal(body.results[1].confidence, 0.99);
+      assert.equal(body.results[2].score, 1.02);
+      assert.equal(body.results[2].legend["1"], "Partially handled");
+      assert.deepEqual(body.usage, { input_tokens: 72, output_tokens: 0, cost: 0, is_byok: false });
+    },
+    (port) => ({
+      OPENROUTER_API_KEY: "sk-or-raven-test",
+      // Trailing slash is intentional: the root must join to a single /v1/decisions path.
+      SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}/`,
+      SECONDJUDGE_MCP_MODEL: "typesafe/jev-1.11",
+    }),
+    {
+      raw: JSON.stringify({
+        id: "gen-dec-test",
+        model: "langchain/raven-1-20261208",
+        provider: "LangChain",
+        answers: TRAJECTORY_ANSWERS,
+        usage: { input_tokens: 72, output_tokens: 0, cost: 0, is_byok: false },
+      }),
+    },
+  );
+});
+
+test("secondjudge_trajectory falls back to SECONDJUDGE_OPENROUTER_BASE_URL and honors model overrides", async () => {
+  for (const [model, expectedStatus] of [
+    [undefined, "available"],
+    ["custom/raven-preview", "unverified"],
+  ]) {
+    await withMock(
+      () => TRAJECTORY_ANSWERS,
+      async (client, requests) => {
+        const result = await client.callTool({
+          name: "secondjudge_trajectory",
+          arguments: { trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS },
+        });
+        assert.notEqual(result.isError, true);
+        assert.equal(requests[0].path, "/v1/decisions");
+        assert.equal(requests[0].body.model, model ?? "langchain/raven-1");
+        const body = payload(result);
+        assert.equal(body.model_status, expectedStatus);
+        assert.equal(body.status, "ok");
+      },
+      (port) => ({
+        OPENROUTER_API_KEY: "sk-or-test",
+        SECONDJUDGE_OPENROUTER_BASE_URL: `http://127.0.0.1:${port}/`,
+        ...(model ? { SECONDJUDGE_TRAJECTORY_MODEL: model } : {}),
+      }),
+      { model: "langchain/raven-1-20261208" },
+    );
+  }
+});
+
+test("secondjudge_trajectory requires OPENROUTER_API_KEY and rejects invalid trajectories before any request", async () => {
+  await withMock(
+    () => ({}),
+    async (client, requests) => {
+      const missingKey = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS },
+      });
+      assert.equal(missingKey.isError, true);
+      assert.match(missingKey.content[0].text, /OPENROUTER_API_KEY is required for secondjudge_trajectory/);
+      assert.equal(requests.length, 0);
+
+      const invalidState = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: {}, questions: TRAJECTORY_QUESTIONS },
+      });
+      assert.equal(invalidState.isError, true);
+      assert.match(invalidState.content[0].text, /must contain/i);
+      assert.equal(requests.length, 0);
+    },
+    { OPENROUTER_API_KEY: "" },
+  );
+});
+
+test("secondjudge_trajectory fails closed on malformed answers and refusals", async () => {
+  const answers = {
+    found: { type: "noul", noul: "high" },
+    action: { type: "refusal" },
+    handling: { type: "score", score: 1 },
+  };
+  await withMock(
+    () => ({}),
+    async (client) => {
+      const result = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS },
+      });
+      assert.notEqual(result.isError, true);
+      const body = payload(result);
+      assert.equal(body.status, "invalid_response");
+      assert.deepEqual(body.invalid, ["found"]);
+      assert.deepEqual(body.refusals, ["action"]);
+      assert.deepEqual(body.summary, { total: 3, ok: 1, invalid_response: 1, refusal: 1 });
+      assert.equal(body.results[0].status, "invalid_response");
+      assert.equal(body.results[1].status, "refusal");
+      assert.equal(body.results[2].status, "ok");
+      assert.equal(body.results[2].score, 1);
+    },
+    (port) => ({ OPENROUTER_API_KEY: "sk-or-test", SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}` }),
+    { raw: JSON.stringify({ model: "langchain/raven-1-20261208", answers, usage: { input_tokens: 1, output_tokens: 2 } }) },
+  );
+
+  await withMock(
+    () => ({}),
+    async (client) => {
+      const result = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS },
+      });
+      assert.notEqual(result.isError, true);
+      const body = payload(result);
+      assert.equal(body.status, "refusal");
+      assert.deepEqual(body.refusals, ["found", "action", "handling"]);
+      assert.deepEqual(body.invalid, []);
+      assert.equal(body.summary.ok, 0);
+    },
+    (port) => ({ OPENROUTER_API_KEY: "sk-or-test", SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}` }),
+    {
+      raw: JSON.stringify({
+        model: "langchain/raven-1-20261208",
+        answers: { found: { type: "refusal" }, action: { type: "refusal" }, handling: { type: "refusal" } },
+        usage: { input_tokens: 1, output_tokens: 0 },
+      }),
+    },
+  );
+
+  await withMock(
+    () => ({}),
+    async (client) => {
+      const result = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS },
+      });
+      assert.notEqual(result.isError, true);
+      const body = payload(result);
+      assert.equal(body.status, "invalid_response");
+      assert.deepEqual(body.invalid, ["found", "action", "handling"]);
+    },
+    (port) => ({ OPENROUTER_API_KEY: "sk-or-test", SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}` }),
+    { raw: JSON.stringify({ model: "langchain/raven-1-20261208", usage: { input_tokens: 1, output_tokens: 0 } }) },
+  );
+});
+
+test("secondjudge_trajectory surfaces fixed-string HTTP errors without retrying or leaking secrets", async () => {
+  await withMock(
+    () => ({}),
+    async (client, requests) => {
+      const result = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS },
+      });
+      assert.equal(result.isError, true);
+      assert.match(result.content[0].text, /OpenRouter trajectory API 422/);
+      assert.ok(!result.content[0].text.includes("sk-or-raven-secret"));
+      assert.ok(!result.content[0].text.includes("upstream echoed detail"));
+      assert.equal(requests.length, 1);
+    },
+    (port) => ({
+      OPENROUTER_API_KEY: "sk-or-raven-secret",
+      SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}`,
+    }),
+    {
+      status: 422,
+      raw: JSON.stringify({ error: "upstream echoed detail sk-or-raven-secret", detail: "bad trajectory" }),
+    },
+  );
+
+  await withMock(
+    () => ({}),
+    async (client, requests) => {
+      const result = await client.callTool({
+        name: "secondjudge_trajectory",
+        arguments: { trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS },
+      });
+      assert.equal(result.isError, true);
+      assert.match(result.content[0].text, /OpenRouter trajectory API 200 returned an unparseable response/);
+      assert.ok(!result.content[0].text.includes("sk-or-raven-secret"));
+      assert.equal(requests.length, 1);
+    },
+    (port) => ({
+      OPENROUTER_API_KEY: "sk-or-raven-secret",
+      SECONDJUDGE_TRAJECTORY_BASE_URL: `http://127.0.0.1:${port}`,
+    }),
+    { status: 200, raw: "garbage {not json sk-or-raven-secret" },
+  );
+});
+

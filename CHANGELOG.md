@@ -3,6 +3,11 @@
 ## Unreleased
 
 - Changed the default decision model to Jev 1.16 LTSafe (`jev-1.16.0`). OpenRouter maps it to `typesafe/jev-1.16`; `jev-latest` remains supported as the floating latest alias.
+- Added the optional `secondjudge_trajectory` tool for evaluating agent trajectories with LangChain's **raven-1 Trajectory Model** (beta) through OpenRouter's `POST /api/v1/decisions` endpoint.
+  - Accepts LangSmith trajectory messages, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, or ATIF trajectories (message arrays or objects with `messages`, `input`, or `steps`) and enforces the 1–10 question, 5M-token, and 40 MB limits before sending.
+  - Questions are typed `noul`, `choice`, or `score` with safe IDs. Answers include probabilities, confidence, score legend, and evidence spans mapped back into the submitted trajectory; malformed answers or spans fail closed as `invalid_response` and provider refusals surface as `refusal`.
+  - Configured independently with `SECONDJUDGE_TRAJECTORY_MODEL` (default `langchain/raven-1`), `SECONDJUDGE_TRAJECTORY_BASE_URL` (falls back to `SECONDJUDGE_OPENROUTER_BASE_URL`), `SECONDJUDGE_TRAJECTORY_REQUEST_TIMEOUT_MS` (default 120 seconds), and the required `OPENROUTER_API_KEY`. The existing 12 tools keep their model configuration and default `jev-1.16.0` unchanged.
+  - Updated the Ask SJ shortcut, skill reference, README, tool reference, configuration docs, and landing pages for the 13-tool catalog.
 
 ## 0.16.0
 
