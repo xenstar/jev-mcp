@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added optional private evidence collection, offline receipt verification and a loopback Decisions provider. See the README for trust boundaries and exit codes.
+
+- Added opt-in **Enhanced Verification** controls: `SECONDJUDGE_ENHANCED_VERIFICATION=true` enables the evidence CLI, `SECONDJUDGE_EVIDENCE_SHARING=cloud` explicitly permits configured-provider review, and `SECONDJUDGE_REQUIRE_ZDR=true` adds OpenRouter `provider.zdr: true`, requires Vercel ZDR, and fails closed on unsupported routes before evidence transfer (JM-75).
+- Hardened Enhanced Verification: cloud receipts bind provider, requested model, ZDR requirement/enforcement and endpoint route; policy `target: "commit"` rejects unstaged and non-ignored untracked files; added `evidence clean` with dry-run/retention and a mocked Vercel ZDR wire test.
+
 - Changed the default decision model to Jev 1.16 LTSafe (`jev-1.16.0`). OpenRouter maps it to `typesafe/jev-1.16`; `jev-latest` remains supported as the floating latest alias.
 
 ## 0.16.0

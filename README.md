@@ -359,12 +359,47 @@ Yes, as optional `media` attachments through OpenRouter or compatible endpoints 
 
 - **The tools advise; your code enforces.** Set your own thresholds before you block or allow actions.
 - **Treat judged content as untrusted data.** A `pass` on `secondjudge_screen` is a signal, not a guarantee. Honor `block` and `review` in your harness.
-- **It never runs tests or applies patches.** `secondjudge_review` and `secondjudge_gate` evaluate the diff and evidence you supply.
+- **MCP tools never run tests or apply patches.** `secondjudge_review` and `secondjudge_gate` evaluate the diff and evidence you supply.
 - **Verify material facts separately when consequences are high.**
 
 Report vulnerabilities per [SECURITY.md](SECURITY.md).
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
+
+### Private evidence and local review
+
+Enable **Enhanced Verification** with `SECONDJUDGE_ENHANCED_VERIFICATION=true` (disabled by default; standard MCP tool behavior is unchanged). Use `secondjudge-mcp evidence` in a trusted Git working tree. This opt-in CLI runs checks locally. It adds no filesystem or execution tools to the MCP server. Existing MCP calls still use your configured provider.
+
+1. From the repository root, before editing, run `secondjudge-mcp evidence init /absolute/private/T-1 T-1`. Choose a new directory under a protected parent outside the checkout (on Windows, for example, `C:\Private\T-1`). Keep one directory per task. Restrict access with OS permissions. The command creates a signing key, verification key and `policy.json` with the repository, task, base commit and `target`. For work already committed, pin the full starting commit ID.
+2. In the generated policy, keep those fields and fill in the remaining values. Example fields:
+
+```json
+{
+  "target": "commit",
+  "request": "Reject blank parser input",
+  "claims": ["The parser test covers blank input"],
+  "checks": [["/usr/bin/node", "--test", "test/parser.test.mjs"]],
+  "files": []
+}
+```
+
+`"target": "working-tree"` (the default) reviews tracked, staged and non-ignored new files in the working tree. For completion or merge approval, use `"target": "commit"`: it reviews the staged index and requires a clean working tree with no unstaged changes and no non-ignored untracked files. A file used by a check but left untracked is rejected in commit mode instead of silently passing the working-tree check. After committing that exact tree, rerun `run` and `verify`; the receipt is bound to the candidate HEAD and tree.
+
+3. Use the absolute executable path for each trusted command; arguments are separate strings. To compare an installed copy, add `{"root":"/absolute/installed/skill","file":"SKILL.md","matches":"skills/demo/SKILL.md"}` to `files`. The optional `matches` path is relative to the repo. A mismatch stops the run.
+4. Run `secondjudge-mcp evidence run /absolute/private/T-1 T-1`. For a completion hook, **require exit 0 from `secondjudge-mcp evidence verify /absolute/private/T-1 T-1`** immediately before accepting the task. Verification repeats the snapshot and checks the signed receipt offline. Exit 2 means local checks passed with claims awaiting review. Exit 1 requires investigation. Only a successful checks run plus an approved model review yields exit 0 from run/verify. `init` is setup only. The CLI does not install a hook or change Backlog status. Cloud receipts bind the provider, requested model, ZDR requirement and enforcement, and endpoint route; changing any of those makes an older cloud approval fail verification, so rerun the checks.
+
+**Review choices.**
+
+- **Local only (default).** Add `"local":{"port":8123,"model":"your-model"}` to the policy for local claim and patch review. Without a local model and cloud permission, the CLI issues a checks-only receipt (exit 2).
+- **Cloud, explicitly permitted.** Set `SECONDJUDGE_EVIDENCE_SHARING=cloud` to let the evidence CLI use your configured MCP provider when no policy `local` model is set. Collected diff, check output and selected files may leave the machine after the CLI's secret/path filters. Use a provider approved for your code. To require zero-data-retention routing, set `SECONDJUDGE_REQUIRE_ZDR=true`: OpenRouter receives `provider.zdr: true`; Vercel additionally needs `SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION=true`; unsupported providers are refused before transfer. ZDR limits routine storage, not processing; OpenRouter account privacy settings still govern its documented retention exceptions.
+
+Separately, to route ordinary MCP text judgments locally, launch the server with `SECONDJUDGE_PROVIDER=local`, `SECONDJUDGE_LOCAL_PORT=8123` and `SECONDJUDGE_MCP_MODEL=your-model`. Both local routes need a trusted local service implementing `POST http://127.0.0.1:8123/decisions` with `{model,state,questions}` in and `{answers}` out, using the Jev-compatible Decisions format. A generic chat endpoint needs an adapter. The client sends no provider key, rejects redirects and has no cloud fallback in local mode. Check the service's own logging and network policy. Local MCP mode rejects attachments. The evidence policy controls the CLI independently of server settings.
+
+**Retention and cleanup.** Keep one protected directory per task and remove expired task directories explicitly. From outside the repository, preview with `secondjudge-mcp evidence clean /absolute/private --older-than 7d --dry-run` (default 7 days), then omit `--dry-run` to delete only recognized private task directories whose newest file is older than the threshold. Recent directories, directories marked `busy`, unknown files and unrelated entries are kept. The receipt itself expires after 15 minutes; cleanup is a separate maintenance action.
+
+**Scope and limits.** The CLI checks changes since the pinned base (including non-ignored new files in working-tree mode and the staged index in commit mode), the index fingerprint, selected files, and actual check exits and output. It rejects common sensitive paths and secret patterns, binary changes, unsafe paths, excessive input and some zero-test summaries. Detection is heuristic. Review output can include source, paths, arguments and logs, so keep secrets out of commands and files. The receipt retains hashes, check exits, snapshot metadata, time and outcome; raw logs stay out of it. Reconcile files with both staged and unstaged edits first; commit mode additionally refuses any unstaged or non-ignored untracked file. Receipts expire after 15 minutes. Limits include 64 changed files, 12 extra files, 8 checks, 120 seconds per check and 50,000 characters per patch or review item. Split larger changes for review. With Enhanced Verification off, no collection work runs. Offline `verify` stays local and makes no model call; enabling evidence collection adds snapshot, hashing and check time (a small Windows one-file test added about 2.5 seconds for run plus verify over a direct check). Accuracy gains have not been benchmarked; compare both modes on your own tasks before relying on auto-approval.
+
+Use only trusted projects, Git configuration, checks, policies and local services. Checks run with your account privileges and may use the network. A process with access to the signing key or verifier can undermine the receipt. Use an isolated runner and protected state for stronger assurance. Changes outside the snapshot (ignored outputs, remote services, database state and deployments) need their own checks. Passing checks cannot establish test coverage or model accuracy.
 
 ## 💬 Community and support
 

@@ -13,8 +13,9 @@ import {
 } from "./openai-decisions.js";
 import { isRecord } from "./lib.js";
 import { hasMediaParts } from "./media.js";
+import { ConfigError, requireZdr, zdrEnforcementError } from "./config.js";
 
-export type DecisionProvider = "typesafe" | "openrouter" | "cloudflare" | "vercel" | "openai-decisions" | "compatible";
+export type DecisionProvider = "typesafe" | "openrouter" | "cloudflare" | "vercel" | "openai-decisions" | "compatible" | "local";
 
 export interface AskResult {
   answers: Record<string, any>;
@@ -312,13 +313,28 @@ function resolve(env: NodeJS.ProcessEnv): DecisionProvider {
   return resolveUpstreamTransport(env, explicit || "auto").name as DecisionProvider;
 }
 
+export function resolveDecisionProvider(env: NodeJS.ProcessEnv = process.env): DecisionProvider {
+  if ((env.SECONDJUDGE_PROVIDER ?? "").trim().toLowerCase() === "local") return "local";
+  return resolve(env);
+}
+
 export async function askDecisionModel(
   state: unknown,
   questions: Record<string, unknown>,
   model: string,
   signal?: AbortSignal,
 ): Promise<AskResult> {
+  const zdr = requireZdr(process.env);
+  if (process.env.SECONDJUDGE_PROVIDER?.trim().toLowerCase() === "local") {
+    const port = process.env.SECONDJUDGE_LOCAL_PORT ?? "";
+    if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) throw new Error("Set SECONDJUDGE_LOCAL_PORT to a loopback port (1-65535).");
+    if (Array.isArray(state)) throw new Error("Local review accepts text state without media attachments.");
+    const { askLocal } = await import("./local.js");
+    return askLocal(Number(port), model, state, questions, signal);
+  }
   const provider = resolve(process.env);
+  const zdrProblem = zdrEnforcementError(provider, process.env);
+  if (zdrProblem) throw new ConfigError(zdrProblem);
   if (hasMediaParts(state) && provider !== "openrouter" && provider !== "compatible") {
     throw new Error(
       `Media attachments are not supported with the "${provider}" provider; use OpenRouter or a compatible endpoint that accepts multimodal state parts.`,
@@ -387,7 +403,7 @@ export async function askDecisionModel(
           "X-Title": X_TITLE,
           "X-OpenRouter-Title": X_TITLE,
         },
-        body: JSON.stringify({ model: slug, state, questions }),
+        body: JSON.stringify({ model: slug, state, questions, ...(zdr ? { provider: { zdr: true } } : {}) }),
       }, deadline);
       const bodyText = await readBodyBounded(response, deadline);
       if (!response.ok) {

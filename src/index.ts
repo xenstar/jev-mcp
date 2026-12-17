@@ -30,6 +30,8 @@ Usage:
   secondjudge-mcp http            Start one shared stateless HTTP server (/mcp)
   secondjudge-mcp serve           Alias for http
   secondjudge-mcp --http          Legacy flag for http mode
+  secondjudge-mcp evidence init|run|verify <directory> <task>   Opt-in Enhanced Verification
+  secondjudge-mcp evidence clean <private-root> [--older-than 7d] [--dry-run]   Remove expired private state
   secondjudge-mcp --version       Print the package version
   secondjudge-mcp --help          Show this help
 
@@ -49,45 +51,60 @@ HTTP configuration (environment):
   SECONDJUDGE_MCP_MAX_CONCURRENCY     Max simultaneous requests (default 16)
   SECONDJUDGE_MCP_PATH_TOKEN=1        Also accept /mcp/<token> (opt-in)
 
+Enhanced Verification (environment):
+  SECONDJUDGE_ENHANCED_VERIFICATION=true   Enable the evidence CLI (disabled by default)
+  SECONDJUDGE_EVIDENCE_SHARING=local|cloud  Allow collected evidence to reach your provider (default local)
+  SECONDJUDGE_REQUIRE_ZDR=true             Require ZDR routing (OpenRouter; Vercel also needs
+                                           SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION=true)
+
 The same install exposes both modes: choose stdio or http at launch time.
 `;
 
-if (wantsHelp) {
+if (args[0] !== "evidence" && wantsHelp) {
   process.stdout.write(HELP);
   process.exit(0);
 }
-if (wantsVersion) {
+if (args[0] !== "evidence" && wantsVersion) {
   process.stdout.write(packageVersion() + "\n");
   process.exit(0);
 }
 
-// Enable Node's built-in compile cache before loading the MCP SDK/server so
-// repeated stdio spawns reuse compiled bytecode. Feature-detected for older
-// Node 22.x lines; failures (read-only temp, policy) are harmless.
-try {
-  const mod = nodeModule as typeof nodeModule & { enableCompileCache?: () => unknown };
-  if (typeof mod.enableCompileCache === "function") mod.enableCompileCache();
-} catch {}
-
-const positional = args.filter((arg) => !arg.startsWith("-")).map((arg) => arg.toLowerCase());
-const wantsHttp =
-  args.includes("--http") ||
-  positional.includes("http") ||
-  positional.includes("serve") ||
-  (!args.includes("--stdio") && !positional.includes("stdio") && process.env.SECONDJUDGE_MCP_TRANSPORT?.toLowerCase() === "http");
-
-if (wantsHttp) {
-  const [{ serveHttp }, { createServer, MODEL, MODEL_STATUS }] = await Promise.all([
-    import("./http.js"),
-    import("./server.js"),
-  ]);
-  const { url } = await serveHttp(createServer);
-  console.error(`[secondjudge-mcp] ready — model ${MODEL} (${MODEL_STATUS}), stateless HTTP at ${url}`);
+if (args[0] === "evidence") {
+  const { evidenceCli } = await import("./evidence.js");
+  process.exitCode = await evidenceCli(args.slice(1));
 } else {
-  const [{ serveStdio }, { createServer, MODEL, MODEL_STATUS }] = await Promise.all([
-    import("@modelcontextprotocol/server/stdio"),
-    import("./server.js"),
-  ]);
-  serveStdio(createServer);
-  console.error(`[secondjudge-mcp] ready — model ${MODEL} (${MODEL_STATUS})`);
+  await startServer();
+}
+
+async function startServer() {
+  // Enable Node's built-in compile cache before loading the MCP SDK/server so
+  // repeated stdio spawns reuse compiled bytecode. Feature-detected for older
+  // Node 22.x lines; failures (read-only temp, policy) are harmless.
+  try {
+    const mod = nodeModule as typeof nodeModule & { enableCompileCache?: () => unknown };
+    if (typeof mod.enableCompileCache === "function") mod.enableCompileCache();
+  } catch {}
+
+  const positional = args.filter((arg) => !arg.startsWith("-")).map((arg) => arg.toLowerCase());
+  const wantsHttp =
+    args.includes("--http") ||
+    positional.includes("http") ||
+    positional.includes("serve") ||
+    (!args.includes("--stdio") && !positional.includes("stdio") && process.env.SECONDJUDGE_MCP_TRANSPORT?.toLowerCase() === "http");
+
+  if (wantsHttp) {
+    const [{ serveHttp }, { createServer, MODEL, MODEL_STATUS }] = await Promise.all([
+      import("./http.js"),
+      import("./server.js"),
+    ]);
+    const { url } = await serveHttp(createServer);
+    console.error(`[secondjudge-mcp] ready — model ${MODEL} (${MODEL_STATUS}), stateless HTTP at ${url}`);
+  } else {
+    const [{ serveStdio }, { createServer, MODEL, MODEL_STATUS }] = await Promise.all([
+      import("@modelcontextprotocol/server/stdio"),
+      import("./server.js"),
+    ]);
+    serveStdio(createServer);
+    console.error(`[secondjudge-mcp] ready - model ${MODEL} (${MODEL_STATUS})`);
+  }
 }
