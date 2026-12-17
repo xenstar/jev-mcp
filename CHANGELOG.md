@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Strengthened Second Judge trigger guidance: before editing or running code that adds runtime side effects (background work, timers, polling, wake/resume, network, device access), agents call `secondjudge_decide` on self-invented remedies with binding constraints and existing comments as requirements, and `small`, `standard`, `internal`, or `bug-fix-only` work is not an exemption; server instructions and the `secondjudge_decide` schema state the same.
 - Added optional private evidence collection, offline receipt verification and a loopback Decisions provider. See the README for trust boundaries and exit codes.
 - Made the installed agent rule and skill receipt contract truthful: an approved receipt is allowed only after the matching Second Judge tool actually ran and accepted or verified the work; deterministic checks are evidence, not judge approval; `Not checked` is required when no check ran; advisory rules are distinguished from installed hard gates. Propagated through install guidance, the detailed agent policy, and repository instructions.
 - Reduced duplicate gate input without losing evidence: `secondjudge_gate` replaces exact duplicate evidence (matching `diff`, `tests`, file diffs, or an earlier evidence item) with explicit structured references reported in `deduplication`, and adds opt-in `SECONDJUDGE_MCP_MAX_REQUEST_CHARS` to fail closed before sending oversized serialized decision requests with measured size and remediation.

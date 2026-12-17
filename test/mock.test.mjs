@@ -102,6 +102,16 @@ test("server registers only the 13 neutral secondjudge_* tools", async () => {
   });
 });
 
+test("server instructions advertise self-invented remedy and runtime side-effect triggers", async () => {
+  await withMock(() => ({}), async (client) => {
+    const instructions = client.getInstructions() ?? "";
+    assert.match(instructions, /Before editing or running code that adds runtime side effects/);
+    assert.match(instructions, /use secondjudge_decide on self-invented remedies/);
+    assert.match(instructions, /binding constraints and existing comments as requirements/);
+    assert.match(instructions, /Small or obvious is no exemption/);
+  });
+});
+
 test("old JEV_* env vars are ignored by the hard rename", async () => {
   await withMock(
     () => ({}),
@@ -1459,6 +1469,22 @@ const DECIDE_ARGS = {
 
 const REC_KEYS = ["option_0", "option_1", "ask_user", "investigate", "none"];
 const CHECK_KEYS = ["supported", "contradicted", "unknown"];
+
+test("secondjudge_decide schema and question require binding constraints and reject unauthorized runtime side effects", async () => {
+  await withMock(() => ({
+    recommendation: pick("option_0", REC_KEYS),
+    check_0_0: pick("supported", CHECK_KEYS),
+  }), async (client, requests) => {
+    const decide = (await client.listTools()).tools.find((tool) => tool.name === "secondjudge_decide");
+    assert.ok(decide);
+    assert.match(decide.inputSchema.properties.priorities.description, /binding authorizations, limits, and existing comments/);
+    assert.match(decide.inputSchema.properties.candidates.description, /remedies the caller invented/);
+    await client.callTool({ name: "secondjudge_decide", arguments: DECIDE_ARGS });
+    const instructions = requests[0].body.questions.recommendation.instructions;
+    assert.match(instructions, /Treat stated constraints as binding/);
+    assert.match(instructions, /background, timer, network, or device-visible work/);
+  });
+});
 
 test("secondjudge_decide recommendation that is not the argmax is invalid_response", async () => {
   await withMock(() => ({

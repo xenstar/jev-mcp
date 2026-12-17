@@ -16,6 +16,8 @@ Every general decision-model tool accepts optional multimodal `media` attachment
 
 **Call the matching tool for verification and guardrail-class judgments — `secondjudge_verify`, `secondjudge_screen`, `secondjudge_review`, `secondjudge_gate` — even when the answer looks obvious from your own reading.** That is exactly the moment agents skip the call and get it wrong: the off-by-one that looked fine, the injection that read like instructions, the "tests pass" that did not. For semantic selection (`secondjudge_find`, `secondjudge_rerank`, `secondjudge_classify`), prefer the tool whenever the choice is by meaning rather than by exact string; when a regex or an exact-match search decides it deterministically, use that instead.
 
+**Before editing or running code that adds runtime side effects (background work, timers, polling, wake/resume, network, or device access), call `secondjudge_decide` on remedies you invented yourself, with binding constraints and existing comments as requirements.** "Small", "standard", "internal", and "bug-fix-only" are not exemptions either.
+
 ## Ask SJ shortcut
 
 When the user writes `ask sj ...` or `ask Second Judge ...`, treat the rest of the message as a natural-language judgment request and route it to one of the thirteen tools instead of asking for a tool name:
