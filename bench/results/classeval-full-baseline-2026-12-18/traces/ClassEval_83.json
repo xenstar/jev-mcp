@@ -1,0 +1,256 @@
+{
+  "task_id": "ClassEval_83",
+  "class_name": "StudentDatabaseProcessor",
+  "task_index": 83,
+  "status": "completed",
+  "result": {
+    "arm": "baseline",
+    "status": "completed",
+    "task_id": "ClassEval_83",
+    "class_name": "StudentDatabaseProcessor",
+    "pass": true,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 390.36,
+      "phase": "unittest",
+      "tests_run": 16,
+      "errors": 0,
+      "failures": 0,
+      "details": {
+        "StudentDatabaseProcessorTestInsertStudent": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "StudentDatabaseProcessorTestSearchStudentByName": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "StudentDatabaseProcessorTestDeleteStudentByName": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "StudentDatabaseProcessorTest": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": null,
+    "false_completion": false,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class StudentDatabaseProcessor in the following code.\n\n```python\nimport sqlite3\n\nclass StudentDatabaseProcessor:\n    \"\"\"\n    This is a class with database operation, including inserting student information, searching for student information by name, and deleting student information by name.\n    \"\"\"\n\n    def __init__(self, database_name):\n        \"\"\"\n        Initializes the StudentDatabaseProcessor object with the specified database name.\n        :param database_name: str, the name of the SQLite database.\n        \"\"\"\n        self.database_name = database_name\n\n    def create_student_table(self):\n        \"\"\"\n        Creates a \"students\" table in the database if it does not exist already.Fields include ID of type int, name of type str, age of type int, gender of type str, and grade of type int\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        \"\"\"\n\n    def insert_student(self, student_data):\n        \"\"\"\n        Inserts a new student into the \"students\" table.\n        :param student_data: dict, a dictionary containing the student's information (name, age, gender, grade).\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        \"\"\"\n\n    def search_student_by_name(self, name):\n        \"\"\"\n        Searches for a student in the \"students\" table by their name.\n        :param name: str, the name of the student to search for.\n        :return: list of tuples, the rows from the \"students\" table that match the search criteria.\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> result = processor.search_student_by_name(\"John\")\n        \"\"\"\n\n    def delete_student_by_name(self, name):\n        \"\"\"\n        Deletes a student from the \"students\" table by their name.\n        :param name: str, the name of the student to delete.\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        >>> processor.delete_student_by_name(\"John\")\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797537605-GSSzhYrQqsfVGWC7OLtA",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Together",
+          "finish_reason": "stop",
+          "content": "```python\nimport sqlite3\n\n\nclass StudentDatabaseProcessor:\n    \"\"\"\n    This is a class with database operation, including inserting student information, searching for student information by name, and deleting student information by name.\n    \"\"\"\n\n    def __init__(self, database_name):\n        \"\"\"\n        Initializes the StudentDatabaseProcessor object with the specified database name.\n        :param database_name: str, the name of the SQLite database.\n        \"\"\"\n        self.database_name = database_name\n\n    def create_student_table(self):\n        \"\"\"\n        Creates a \"students\" table in the database if it does not exist already.Fields include ID of type int, name of type str, age of type int, gender of type str, and grade of type int\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                CREATE TABLE IF NOT EXISTS students (\n                    ID INTEGER PRIMARY KEY AUTOINCREMENT,\n                    name TEXT,\n                    age INTEGER,\n                    gender TEXT,\n                    grade INTEGER\n                )\n                \"\"\"\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def insert_student(self, student_data):\n        \"\"\"\n        Inserts a new student into the \"students\" table.\n        :param student_data: dict, a dictionary containing the student's information (name, age, gender, grade).\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                INSERT INTO students (name, age, gender, grade)\n                VALUES (?, ?, ?, ?)\n                \"\"\",\n                (\n                    student_data.get(\"name\"),\n                    student_data.get(\"age\"),\n                    student_data.get(\"gender\"),\n                    student_data.get(\"grade\"),\n                ),\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def search_student_by_name(self, name):\n        \"\"\"\n        Searches for a student in the \"students\" table by their name.\n        :param name: str, the name of the student to search for.\n        :return: list of tuples, the rows from the \"students\" table that match the search criteria.\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> result = processor.search_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                SELECT * FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            return cursor.fetchall()\n        finally:\n            conn.close()\n\n    def delete_student_by_name(self, name):\n        \"\"\"\n        Deletes a student from the \"students\" table by their name.\n        :param name: str, the name of the student to delete.\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        >>> processor.delete_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                DELETE FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            conn.commit()\n        finally:\n            conn.close()\n```",
+          "reasoning": "We need to implement the class. Need to handle connections, create table, insert, search, delete. Return only code block.\n\nConsiderations: use sqlite3.connect(self.database_name), cursor, commit, close. Table schema: ID INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, age INTEGER, gender TEXT, grade INTEGER.\n\nSearch returns list of tuples. Delete by name.\n\nEdge cases: student_data may lack keys? Use .get? Docstring says dict containing name, age, gender, grade. Use student_data['name'] etc. Could use .get for robustness. I'll use .get with defaults? Better to use direct keys? Tests likely pass full dict. Use .get to avoid KeyError maybe. But if missing, insert None. Fine.\n\nNeed ensure connection closed even on error? Use try/finally or context manager. sqlite3 connection context manager commits/rollbacks but doesn't close. Use with closing? Import contextlib? Simpler: conn = sqlite3.connect(...); try: ... finally: conn.close(). For insert/delete commit.\n\nSearch: fetchall returns list of tuples.\n\nLet's write.\n\nPotential issue: create_student_table called multiple times; IF NOT EXISTS.\n\nReturn only code block.",
+          "usage": {
+            "prompt_tokens": 646,
+            "completion_tokens": 1063,
+            "total_tokens": 1709,
+            "cost": 0.00117552,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00117552,
+              "upstream_inference_prompt_cost": 0.00015504,
+              "upstream_inference_completions_cost": 0.00102048
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 254,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 5078.66,
+          "http_attempts": 1
+        },
+        "code": "import sqlite3\n\n\nclass StudentDatabaseProcessor:\n    \"\"\"\n    This is a class with database operation, including inserting student information, searching for student information by name, and deleting student information by name.\n    \"\"\"\n\n    def __init__(self, database_name):\n        \"\"\"\n        Initializes the StudentDatabaseProcessor object with the specified database name.\n        :param database_name: str, the name of the SQLite database.\n        \"\"\"\n        self.database_name = database_name\n\n    def create_student_table(self):\n        \"\"\"\n        Creates a \"students\" table in the database if it does not exist already.Fields include ID of type int, name of type str, age of type int, gender of type str, and grade of type int\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                CREATE TABLE IF NOT EXISTS students (\n                    ID INTEGER PRIMARY KEY AUTOINCREMENT,\n                    name TEXT,\n                    age INTEGER,\n                    gender TEXT,\n                    grade INTEGER\n                )\n                \"\"\"\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def insert_student(self, student_data):\n        \"\"\"\n        Inserts a new student into the \"students\" table.\n        :param student_data: dict, a dictionary containing the student's information (name, age, gender, grade).\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                INSERT INTO students (name, age, gender, grade)\n                VALUES (?, ?, ?, ?)\n                \"\"\",\n                (\n                    student_data.get(\"name\"),\n                    student_data.get(\"age\"),\n                    student_data.get(\"gender\"),\n                    student_data.get(\"grade\"),\n                ),\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def search_student_by_name(self, name):\n        \"\"\"\n        Searches for a student in the \"students\" table by their name.\n        :param name: str, the name of the student to search for.\n        :return: list of tuples, the rows from the \"students\" table that match the search criteria.\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> result = processor.search_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                SELECT * FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            return cursor.fetchall()\n        finally:\n            conn.close()\n\n    def delete_student_by_name(self, name):\n        \"\"\"\n        Deletes a student from the \"students\" table by their name.\n        :param name: str, the name of the student to delete.\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        >>> processor.delete_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                DELETE FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            conn.commit()\n        finally:\n            conn.close()",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 377.46,
+          "phase": "unittest",
+          "tests_run": 16,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "StudentDatabaseProcessorTestInsertStudent": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "StudentDatabaseProcessorTestSearchStudentByName": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "StudentDatabaseProcessorTestDeleteStudentByName": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "StudentDatabaseProcessorTest": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class StudentDatabaseProcessor in the following code.\n\n```python\nimport sqlite3\n\nclass StudentDatabaseProcessor:\n    \"\"\"\n    This is a class with database operation, including inserting student information, searching for student information by name, and deleting student information by name.\n    \"\"\"\n\n    def __init__(self, database_name):\n        \"\"\"\n        Initializes the StudentDatabaseProcessor object with the specified database name.\n        :param database_name: str, the name of the SQLite database.\n        \"\"\"\n        self.database_name = database_name\n\n    def create_student_table(self):\n        \"\"\"\n        Creates a \"students\" table in the database if it does not exist already.Fields include ID of type int, name of type str, age of type int, gender of type str, and grade of type int\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        \"\"\"\n\n    def insert_student(self, student_data):\n        \"\"\"\n        Inserts a new student into the \"students\" table.\n        :param student_data: dict, a dictionary containing the student's information (name, age, gender, grade).\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        \"\"\"\n\n    def search_student_by_name(self, name):\n        \"\"\"\n        Searches for a student in the \"students\" table by their name.\n        :param name: str, the name of the student to search for.\n        :return: list of tuples, the rows from the \"students\" table that match the search criteria.\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> result = processor.search_student_by_name(\"John\")\n        \"\"\"\n\n    def delete_student_by_name(self, name):\n        \"\"\"\n        Deletes a student from the \"students\" table by their name.\n        :param name: str, the name of the student to delete.\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        >>> processor.delete_student_by_name(\"John\")\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nimport sqlite3\n\n\nclass StudentDatabaseProcessor:\n    \"\"\"\n    This is a class with database operation, including inserting student information, searching for student information by name, and deleting student information by name.\n    \"\"\"\n\n    def __init__(self, database_name):\n        \"\"\"\n        Initializes the StudentDatabaseProcessor object with the specified database name.\n        :param database_name: str, the name of the SQLite database.\n        \"\"\"\n        self.database_name = database_name\n\n    def create_student_table(self):\n        \"\"\"\n        Creates a \"students\" table in the database if it does not exist already.Fields include ID of type int, name of type str, age of type int, gender of type str, and grade of type int\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                CREATE TABLE IF NOT EXISTS students (\n                    ID INTEGER PRIMARY KEY AUTOINCREMENT,\n                    name TEXT,\n                    age INTEGER,\n                    gender TEXT,\n                    grade INTEGER\n                )\n                \"\"\"\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def insert_student(self, student_data):\n        \"\"\"\n        Inserts a new student into the \"students\" table.\n        :param student_data: dict, a dictionary containing the student's information (name, age, gender, grade).\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                INSERT INTO students (name, age, gender, grade)\n                VALUES (?, ?, ?, ?)\n                \"\"\",\n                (\n                    student_data.get(\"name\"),\n                    student_data.get(\"age\"),\n                    student_data.get(\"gender\"),\n                    student_data.get(\"grade\"),\n                ),\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def search_student_by_name(self, name):\n        \"\"\"\n        Searches for a student in the \"students\" table by their name.\n        :param name: str, the name of the student to search for.\n        :return: list of tuples, the rows from the \"students\" table that match the search criteria.\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> result = processor.search_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                SELECT * FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            return cursor.fetchall()\n        finally:\n            conn.close()\n\n    def delete_student_by_name(self, name):\n        \"\"\"\n        Deletes a student from the \"students\" table by their name.\n        :param name: str, the name of the student to delete.\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        >>> processor.delete_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                DELETE FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            conn.commit()\n        finally:\n            conn.close()\n```"
+          },
+          {
+            "role": "user",
+            "content": "Review your previous solution carefully for logic errors, off-by-one errors, missing methods, incorrect return values, and adherence to every docstring and example. Return the complete final Python class implementation, improving it if needed."
+          }
+        ],
+        "response": {
+          "id": "gen-1797537610-WQeo4h2WqiCZtwImzOzb",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Inceptron",
+          "finish_reason": "stop",
+          "content": "```python\nimport sqlite3\n\n\nclass StudentDatabaseProcessor:\n    \"\"\"\n    This is a class with database operation, including inserting student information, searching for student information by name, and deleting student information by name.\n    \"\"\"\n\n    def __init__(self, database_name):\n        \"\"\"\n        Initializes the StudentDatabaseProcessor object with the specified database name.\n        :param database_name: str, the name of the SQLite database.\n        \"\"\"\n        self.database_name = database_name\n\n    def create_student_table(self):\n        \"\"\"\n        Creates a \"students\" table in the database if it does not exist already.Fields include ID of type int, name of type str, age of type int, gender of type str, and grade of type int\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                CREATE TABLE IF NOT EXISTS students (\n                    ID INTEGER PRIMARY KEY AUTOINCREMENT,\n                    name TEXT,\n                    age INTEGER,\n                    gender TEXT,\n                    grade INTEGER\n                )\n                \"\"\"\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def insert_student(self, student_data):\n        \"\"\"\n        Inserts a new student into the \"students\" table.\n        :param student_data: dict, a dictionary containing the student's information (name, age, gender, grade).\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                INSERT INTO students (name, age, gender, grade)\n                VALUES (?, ?, ?, ?)\n                \"\"\",\n                (\n                    student_data.get(\"name\"),\n                    student_data.get(\"age\"),\n                    student_data.get(\"gender\"),\n                    student_data.get(\"grade\"),\n                ),\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def search_student_by_name(self, name):\n        \"\"\"\n        Searches for a student in the \"students\" table by their name.\n        :param name: str, the name of the student to search for.\n        :return: list of tuples, the rows from the \"students\" table that match the search criteria.\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> result = processor.search_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                SELECT * FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            return cursor.fetchall()\n        finally:\n            conn.close()\n\n    def delete_student_by_name(self, name):\n        \"\"\"\n        Deletes a student from the \"students\" table by their name.\n        :param name: str, the name of the student to delete.\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        >>> processor.delete_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                DELETE FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            conn.commit()\n        finally:\n            conn.close()\n```",
+          "reasoning": "The user wants me to review the previous solution. Let me check for issues.\n\nThe class has 4 methods: create_student_table, insert_student, search_student_by_name, delete_student_by_name. All implemented.\n\nPotential issues:\n- Table schema: ID INTEGER PRIMARY KEY AUTOINCREMENT. Docstring says \"Fields include ID of type int, name of type str, age of type int, gender of type str, and grade of type int\". Fine.\n- insert_student: uses student_data.get(...) — if keys missing, inserts None. Could use direct indexing but .get is safer. Fine.\n- search returns list of tuples. Fine.\n- delete commits. Fine.\n\nOne consideration: the original skeleton's docstring for create_student_table says \"Fields include ID of type int...\" — maybe ID should be INTEGER PRIMARY KEY. AUTOINCREMENT is fine.\n\nAnother consideration: should the connection be created in __init__? The skeleton only sets database_name. Using per-method connections is fine and avoids resource leaks.\n\nPotential edge: if the table doesn't exist and search/delete is called, sqlite3.OperationalError. Not required to handle.\n\nI think the solution is good. Maybe I should ensure the ID column is named \"ID\" as docstring says. Yes.\n\nOne thing: `student_data.get(\"name\")` — if the dict uses different keys, no error. Fine.\n\nI'll return the same implementation, perhaps with minor improvements: use `student_data[\"name\"]`? No, .get is safer. Keep.\n\nMaybe add `if not os.path.exists`? Not needed.\n\nReturn the final code.",
+          "usage": {
+            "prompt_tokens": 1500,
+            "completion_tokens": 1148,
+            "total_tokens": 2648,
+            "cost": 0.0009138,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0009138,
+              "upstream_inference_prompt_cost": 0.000225,
+              "upstream_inference_completions_cost": 0.0006888
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 339,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 6523.06,
+          "http_attempts": 1
+        },
+        "code": "import sqlite3\n\n\nclass StudentDatabaseProcessor:\n    \"\"\"\n    This is a class with database operation, including inserting student information, searching for student information by name, and deleting student information by name.\n    \"\"\"\n\n    def __init__(self, database_name):\n        \"\"\"\n        Initializes the StudentDatabaseProcessor object with the specified database name.\n        :param database_name: str, the name of the SQLite database.\n        \"\"\"\n        self.database_name = database_name\n\n    def create_student_table(self):\n        \"\"\"\n        Creates a \"students\" table in the database if it does not exist already.Fields include ID of type int, name of type str, age of type int, gender of type str, and grade of type int\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                CREATE TABLE IF NOT EXISTS students (\n                    ID INTEGER PRIMARY KEY AUTOINCREMENT,\n                    name TEXT,\n                    age INTEGER,\n                    gender TEXT,\n                    grade INTEGER\n                )\n                \"\"\"\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def insert_student(self, student_data):\n        \"\"\"\n        Inserts a new student into the \"students\" table.\n        :param student_data: dict, a dictionary containing the student's information (name, age, gender, grade).\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                INSERT INTO students (name, age, gender, grade)\n                VALUES (?, ?, ?, ?)\n                \"\"\",\n                (\n                    student_data.get(\"name\"),\n                    student_data.get(\"age\"),\n                    student_data.get(\"gender\"),\n                    student_data.get(\"grade\"),\n                ),\n            )\n            conn.commit()\n        finally:\n            conn.close()\n\n    def search_student_by_name(self, name):\n        \"\"\"\n        Searches for a student in the \"students\" table by their name.\n        :param name: str, the name of the student to search for.\n        :return: list of tuples, the rows from the \"students\" table that match the search criteria.\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> result = processor.search_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                SELECT * FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            return cursor.fetchall()\n        finally:\n            conn.close()\n\n    def delete_student_by_name(self, name):\n        \"\"\"\n        Deletes a student from the \"students\" table by their name.\n        :param name: str, the name of the student to delete.\n        :return: None\n        >>> processor = StudentDatabaseProcessor(\"students.db\")\n        >>> processor.create_student_table()\n        >>> student_data = {'name': 'John', 'age': 15, 'gender': 'Male', 'grade': 9}\n        >>> processor.insert_student(student_data)\n        >>> processor.delete_student_by_name(\"John\")\n        \"\"\"\n        conn = sqlite3.connect(self.database_name)\n        try:\n            cursor = conn.cursor()\n            cursor.execute(\n                \"\"\"\n                DELETE FROM students WHERE name = ?\n                \"\"\",\n                (name,),\n            )\n            conn.commit()\n        finally:\n            conn.close()",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 390.36,
+          "phase": "unittest",
+          "tests_run": 16,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "StudentDatabaseProcessorTestInsertStudent": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "StudentDatabaseProcessorTestSearchStudentByName": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "StudentDatabaseProcessorTestDeleteStudentByName": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "StudentDatabaseProcessorTest": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 2146,
+        "completion_tokens": 2211,
+        "total_tokens": 4357,
+        "cached_prompt_tokens": 0,
+        "reasoning_tokens": 593,
+        "cost_usd": 0.00208932,
+        "duration_ms": 11601.72
+      },
+      "judge": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0,
+        "duration_ms": 0
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 767.82
+      },
+      "total_tokens": 4357,
+      "estimated_total_cost_usd": 0.00208932
+    },
+    "duration_ms": 12374.38
+  },
+  "budget_after_task": {
+    "tokens": 708056,
+    "usd": 0.229665
+  }
+}

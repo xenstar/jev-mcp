@@ -5,7 +5,11 @@ There are two different benchmarks:
 1. **Paired outcome benchmark (customer evidence):** `npm run bench:outcome`
    runs a public GitHub task set with and without the Second Judge review
    workflow and objectively grades hidden tests.
-2. **Key-free release scorecard (internal regression):** `npm run bench`
+2. **ClassEval single-arm outcome benchmark:** `npm run bench:classeval` runs
+   the public ClassEval class-level Python benchmark with the Second Judge
+   treatment and compares it against a known baseline score
+   (`--baseline-passes` / `--baseline`).
+3. **Key-free release scorecard (internal regression):** `npm run bench`
    verifies MCP contracts, workflows, fail-closed behavior, and runtime
    mechanics with controlled answers. It is not evidence of model uplift.
 
@@ -58,6 +62,68 @@ for the honest limits: HumanEval is small and public, the solver may be near
 ceiling, grading is subprocess isolation rather than an OS security sandbox,
 and the benchmark measures a harness-mediated review loop rather than an
 autonomous repository agent.
+
+## ClassEval single-arm outcome benchmark
+
+HumanEval is saturated for current DeepSeek Flash checkpoints (the recorded
+baseline was 161/164 = 98.2%), so it cannot show meaningful headroom. ClassEval
+is a public 100-task **class-level** Python benchmark (`FudanSELab/ClassEval`,
+pinned in `bench/datasets/` with a SHA-256 check): each task supplies a class
+skeleton with docstrings and requires one complete class implementation, graded
+by the official unittest suites.
+
+Because the baseline score can be established once and reused, the runner is
+single-arm by default:
+
+```powershell
+# Only new run: Second Judge treatment, compared against a known baseline score
+node --use-system-ca bench/outcome-classeval.mjs `
+  --baseline-passes 40 --baseline-n 100 `
+  --baseline-source "published DeepSeek score" `
+  --python .venv-bench\Scripts\python.exe `
+  --out bench/results/classeval-treatment
+
+# Optional: if no baseline score exists yet, establish it once with the
+# identical prompt, parameters, and grader, then reuse its summary.json
+node --use-system-ca bench/outcome-classeval.mjs --arm baseline `
+  --python .venv-bench\Scripts\python.exe `
+  --out bench/results/classeval-baseline
+node --use-system-ca bench/outcome-classeval.mjs `
+  --baseline bench/results/classeval-baseline/summary.json `
+  --python .venv-bench\Scripts\python.exe `
+  --out bench/results/classeval-treatment
+```
+
+`npm run build` and `OPENROUTER_API_KEY` are required. Thirteen tasks import
+third-party packages; create a local venv once:
+
+```powershell
+python -m venv .venv-bench
+.venv-bench\Scripts\python.exe -m pip install numpy==1.26.4 pandas==2.2.3 scipy==1.13.1 `
+  python-docx openpyxl beautifulsoup4 gensim nltk PyPDF2 reportlab pillow
+.venv-bench\Scripts\python.exe -c "import nltk; [nltk.download(p, download_dir=r'.venv-bench\share\nltk_data', quiet=True) for p in ['punkt','punkt_tab','averaged_perceptron_tagger','averaged_perceptron_tagger_eng','wordnet','omw-1.4']]"
+```
+
+Three tasks are excluded from the graded set (97 valid tasks) because their
+official reference solutions fail on this machine for environment reasons
+unrelated to the solver: `ClassEval_17` (2024 dates are no longer upcoming),
+`ClassEval_31` (exact float equality differs by platform), and `ClassEval_48`
+(hardcoded benchmark-author hostname). All 97 remaining reference solutions
+pass the grader. The report records the exclusions explicitly.
+
+- `--arm baseline` runs the solver with a generic self-review turn.
+- `--arm treatment` (default) sends the candidate to `secondjudge_review`
+  through the compiled MCP server and feeds the compact result back before the
+  second solver call.
+- `--baseline-passes N --baseline-n M [--baseline-source TEXT]` compares the
+  treatment directly with an already-known score, such as 40/100 (unpaired
+  comparison; no baseline run is needed).
+- `--baseline <summary.json>` compares the treatment with a one-time recorded
+  baseline summary. It reports absolute difference and relative failure
+  reduction; the baseline must use the same prompt, parameters, and grader for
+  a like-for-like comparison.
+- `--pilot N` / `--limit N` select a deterministic subset; `--resume <dir>`
+  continues missing tasks; token and USD budgets fail closed as in `outcome.mjs`.
 
 ## Internal release scorecard
 

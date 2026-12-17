@@ -422,7 +422,7 @@ export async function callJudgeReview(judgeClient, task, code) {
   };
 }
 
-async function callSolver({
+export async function callSolver({
   apiKey,
   model,
   messages,
@@ -774,7 +774,7 @@ export async function runTask({ task, taskIndex, opts, apiKey, judgeClient, budg
   };
 }
 
-async function queryKeyUsage(apiKey) {
+export async function queryKeyUsage(apiKey) {
   try {
     const response = await fetch(DEFAULTS.keyUrl, {
       headers: { Authorization: `Bearer ${apiKey}` },

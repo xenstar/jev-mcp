@@ -1,0 +1,250 @@
+{
+  "task_id": "ClassEval_51",
+  "class_name": "KappaCalculator",
+  "task_index": 51,
+  "status": "completed",
+  "result": {
+    "arm": "baseline",
+    "status": "completed",
+    "task_id": "ClassEval_51",
+    "class_name": "KappaCalculator",
+    "pass": false,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": false,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 235.41,
+      "phase": "unittest",
+      "tests_run": 11,
+      "errors": 0,
+      "failures": 4,
+      "details": {
+        "KappaCalculatorTestKappa": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "KappaCalculatorTestFleissKappa": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 4,
+          "messages": [
+            "Traceback (most recent call last):\n  File \"C:\\Users\\Shadman\\AppData\\Local\\Temp\\sj-classeval-jOuxbi\\candidate.py\", line 113, in test_fleiss_kappa_2\nAssertionError: 0.20852557021248944 != 0.2115748928799344\n"
+          ]
+        },
+        "KappaCalculatorTest": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": null,
+    "false_completion": true,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class KappaCalculator in the following code.\n\n```python\nimport numpy as np\n\nclass KappaCalculator:\n    \"\"\"\n    This is a class as KappaCalculator, supporting to calculate Cohen's and Fleiss' kappa coefficient.\n    \"\"\"\n\n\n    @staticmethod\n    def kappa(testData, k):\n        \"\"\"\n        Calculate the cohens kappa value of a k-dimensional matrix\n        :param testData: The k-dimensional matrix that needs to calculate the cohens kappa value\n        :param k: int, Matrix dimension\n        :return:float, the cohens kappa value of the matrix\n        >>> KappaCalculator.kappa([[2, 1, 1], [1, 2, 1], [1, 1, 2]], 3)\n        0.25\n        \"\"\"\n\n    @staticmethod\n    def fleiss_kappa(testData, N, k, n):\n        \"\"\"\n        Calculate the fliss kappa value of an N * k matrix\n        :param testData: Input data matrix, N * k\n        :param N: int, Number of samples\n        :param k: int, Number of categories\n        :param n: int, Number of raters\n        :return: float, fleiss kappa value\n        >>> KappaCalculator.fleiss_kappa([[0, 0, 0, 0, 14],\n        >>>                              [0, 2, 6, 4, 2],\n        >>>                              [0, 0, 3, 5, 6],\n        >>>                              [0, 3, 9, 2, 0],\n        >>>                              [2, 2, 8, 1, 1],\n        >>>                              [7, 7, 0, 0, 0],\n        >>>                              [3, 2, 6, 3, 0],\n        >>>                              [2, 5, 3, 2, 2],\n        >>>                              [6, 5, 2, 1, 0],\n        >>>                              [0, 2, 2, 3, 7]], 10, 5, 14)\n        0.20993070442195522\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797536551-YoBWqBbrek9xHepYdcoi",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "River",
+          "finish_reason": "stop",
+          "content": "```python\nimport numpy as np\n\n\nclass KappaCalculator:\n    \"\"\"\n    This is a class as KappaCalculator, supporting to calculate Cohen's and Fleiss' kappa coefficient.\n    \"\"\"\n\n    @staticmethod\n    def kappa(testData, k):\n        \"\"\"\n        Calculate the cohens kappa value of a k-dimensional matrix\n        :param testData: The k-dimensional matrix that needs to calculate the cohens kappa value\n        :param k: int, Matrix dimension\n        :return:float, the cohens kappa value of the matrix\n        >>> KappaCalculator.kappa([[2, 1, 1], [1, 2, 1], [1, 1, 2]], 3)\n        0.25\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n        total = np.sum(data)\n\n        if total == 0:\n            return 0.0\n\n        po = np.trace(data) / total\n        row_sums = np.sum(data, axis=1)\n        col_sums = np.sum(data, axis=0)\n        pe = np.sum(row_sums * col_sums) / (total * total)\n\n        if 1.0 - pe == 0:\n            return 0.0\n\n        return float((po - pe) / (1.0 - pe))\n\n    @staticmethod\n    def fleiss_kappa(testData, N, k, n):\n        \"\"\"\n        Calculate the fliss kappa value of an N * k matrix\n        :param testData: Input data matrix, N * k\n        :param N: int, Number of samples\n        :param k: int, Number of categories\n        :param n: int, Number of raters\n        :return: float, fleiss kappa value\n        >>> KappaCalculator.fleiss_kappa([[0, 0, 0, 0, 14],\n        >>>                              [0, 2, 6, 4, 2],\n        >>>                              [0, 0, 3, 5, 6],\n        >>>                              [0, 3, 9, 2, 0],\n        >>>                              [2, 2, 8, 1, 1],\n        >>>                              [7, 7, 0, 0, 0],\n        >>>                              [3, 2, 6, 3, 0],\n        >>>                              [2, 5, 3, 2, 2],\n        >>>                              [6, 5, 2, 1, 0],\n        >>>                              [0, 2, 2, 3, 7]], 10, 5, 14)\n        0.20993070442195522\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n\n        if n <= 1:\n            return 0.0\n\n        p_i = (np.sum(data ** 2, axis=1) - n) / (n * (n - 1))\n        p_bar = np.mean(p_i)\n\n        p_j = np.sum(data, axis=0) / (N * n)\n        p_e = np.sum(p_j ** 2)\n\n        if 1.0 - p_e == 0:\n            return 0.0\n\n        return float((p_bar - p_e) / (1.0 - p_e))\n```",
+          "reasoning": "We need answer code only. Need implement Cohen's kappa and Fleiss kappa matching examples.\n\nNeed understand expected formulas. Cohen's kappa for k-dimensional matrix? Example [[2,1,1],[1,2,1],[1,1,2]], k=3 -> 0.25. This is confusion matrix? Cohen's kappa formula: po = trace / total = 6/12=0.5. pe = sum(row sums * col sums)/total^2. Row sums all 4, col sums all 4. pe = 3*(4*4)/144 = 48/144=1/3. kappa=(0.5-1/3)/(1-1/3)= (1/6)/(2/3)=0.25. Yes.\n\nFleiss kappa formula. Given matrix N x k counts per subject/category, n raters. Need compute P_i = (sum_j n_ij^2 - n)/(n(n-1)) per subject. P_bar = mean P_i. P_j = sum_i n_ij / (N*n). P_e = sum_j P_j^2. kappa=(P_bar-P_e)/(1-P_e). Let's verify example likely 0.20993070442195522. Need implement.\n\nPotential edge cases: division by zero? Could return? Need robust. But likely standard. Need include imports np. Could use numpy. Need ensure output float. For kappa, testData maybe list. Convert np.array float. total = sum. po = trace/total. pe = sum(row_sums*col_sums)/total^2. If denominator 1-pe zero? Return maybe 0? But not specified. We can handle.\n\nFleiss: testData N*k. N, k, n. Convert float. P_i = (sum squares - n)/(n*(n-1)). P_bar = mean. P_j = column sums/(N*n). P_e = sum(P_j^2). kappa = (P_bar - P_e)/(1-P_e). Need maybe if n=1 denominator zero. Could handle.\n\nNeed return only code block. Ensure docstring examples? We can include class with methods. No explanations. Let's craft.\n\nPotential issue: In Fleiss example, N=10, k=5, n=14. Let's quickly verify formula yields 0.20993070442195522. Compute maybe yes. Standard Fleiss kappa. Good.\n\nNeed maybe use np.trace. For kappa, k parameter unused except maybe dimension. Could use k. If testData is k-dimensional matrix? It says k-dimensional matrix but example 3x3. Use np.array.\n\nNeed maybe if total zero return 0.0. If 1-pe == 0 return 0.0? Could return 1.0? Not specified. Better avoid crash. But tests likely normal. Could implement safe.\n\nNeed include all needed imports. Only numpy. Return code block.\n\nLet's produce.",
+          "usage": {
+            "prompt_tokens": 597,
+            "completion_tokens": 1354,
+            "total_tokens": 1951,
+            "cost": 0.00072156,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00072156,
+              "upstream_inference_prompt_cost": 0.00007164,
+              "upstream_inference_completions_cost": 0.00064992
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 628,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 6736.22,
+          "http_attempts": 1
+        },
+        "code": "import numpy as np\n\n\nclass KappaCalculator:\n    \"\"\"\n    This is a class as KappaCalculator, supporting to calculate Cohen's and Fleiss' kappa coefficient.\n    \"\"\"\n\n    @staticmethod\n    def kappa(testData, k):\n        \"\"\"\n        Calculate the cohens kappa value of a k-dimensional matrix\n        :param testData: The k-dimensional matrix that needs to calculate the cohens kappa value\n        :param k: int, Matrix dimension\n        :return:float, the cohens kappa value of the matrix\n        >>> KappaCalculator.kappa([[2, 1, 1], [1, 2, 1], [1, 1, 2]], 3)\n        0.25\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n        total = np.sum(data)\n\n        if total == 0:\n            return 0.0\n\n        po = np.trace(data) / total\n        row_sums = np.sum(data, axis=1)\n        col_sums = np.sum(data, axis=0)\n        pe = np.sum(row_sums * col_sums) / (total * total)\n\n        if 1.0 - pe == 0:\n            return 0.0\n\n        return float((po - pe) / (1.0 - pe))\n\n    @staticmethod\n    def fleiss_kappa(testData, N, k, n):\n        \"\"\"\n        Calculate the fliss kappa value of an N * k matrix\n        :param testData: Input data matrix, N * k\n        :param N: int, Number of samples\n        :param k: int, Number of categories\n        :param n: int, Number of raters\n        :return: float, fleiss kappa value\n        >>> KappaCalculator.fleiss_kappa([[0, 0, 0, 0, 14],\n        >>>                              [0, 2, 6, 4, 2],\n        >>>                              [0, 0, 3, 5, 6],\n        >>>                              [0, 3, 9, 2, 0],\n        >>>                              [2, 2, 8, 1, 1],\n        >>>                              [7, 7, 0, 0, 0],\n        >>>                              [3, 2, 6, 3, 0],\n        >>>                              [2, 5, 3, 2, 2],\n        >>>                              [6, 5, 2, 1, 0],\n        >>>                              [0, 2, 2, 3, 7]], 10, 5, 14)\n        0.20993070442195522\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n\n        if n <= 1:\n            return 0.0\n\n        p_i = (np.sum(data ** 2, axis=1) - n) / (n * (n - 1))\n        p_bar = np.mean(p_i)\n\n        p_j = np.sum(data, axis=0) / (N * n)\n        p_e = np.sum(p_j ** 2)\n\n        if 1.0 - p_e == 0:\n            return 0.0\n\n        return float((p_bar - p_e) / (1.0 - p_e))",
+        "grade": {
+          "passed": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 239.37,
+          "phase": "unittest",
+          "tests_run": 11,
+          "errors": 0,
+          "failures": 4,
+          "details": {
+            "KappaCalculatorTestKappa": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "KappaCalculatorTestFleissKappa": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 4,
+              "messages": [
+                "Traceback (most recent call last):\n  File \"C:\\Users\\Shadman\\AppData\\Local\\Temp\\sj-classeval-zy3UYx\\candidate.py\", line 110, in test_fleiss_kappa_2\nAssertionError: 0.20852557021248944 != 0.2115748928799344\n"
+              ]
+            },
+            "KappaCalculatorTest": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class KappaCalculator in the following code.\n\n```python\nimport numpy as np\n\nclass KappaCalculator:\n    \"\"\"\n    This is a class as KappaCalculator, supporting to calculate Cohen's and Fleiss' kappa coefficient.\n    \"\"\"\n\n\n    @staticmethod\n    def kappa(testData, k):\n        \"\"\"\n        Calculate the cohens kappa value of a k-dimensional matrix\n        :param testData: The k-dimensional matrix that needs to calculate the cohens kappa value\n        :param k: int, Matrix dimension\n        :return:float, the cohens kappa value of the matrix\n        >>> KappaCalculator.kappa([[2, 1, 1], [1, 2, 1], [1, 1, 2]], 3)\n        0.25\n        \"\"\"\n\n    @staticmethod\n    def fleiss_kappa(testData, N, k, n):\n        \"\"\"\n        Calculate the fliss kappa value of an N * k matrix\n        :param testData: Input data matrix, N * k\n        :param N: int, Number of samples\n        :param k: int, Number of categories\n        :param n: int, Number of raters\n        :return: float, fleiss kappa value\n        >>> KappaCalculator.fleiss_kappa([[0, 0, 0, 0, 14],\n        >>>                              [0, 2, 6, 4, 2],\n        >>>                              [0, 0, 3, 5, 6],\n        >>>                              [0, 3, 9, 2, 0],\n        >>>                              [2, 2, 8, 1, 1],\n        >>>                              [7, 7, 0, 0, 0],\n        >>>                              [3, 2, 6, 3, 0],\n        >>>                              [2, 5, 3, 2, 2],\n        >>>                              [6, 5, 2, 1, 0],\n        >>>                              [0, 2, 2, 3, 7]], 10, 5, 14)\n        0.20993070442195522\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nimport numpy as np\n\n\nclass KappaCalculator:\n    \"\"\"\n    This is a class as KappaCalculator, supporting to calculate Cohen's and Fleiss' kappa coefficient.\n    \"\"\"\n\n    @staticmethod\n    def kappa(testData, k):\n        \"\"\"\n        Calculate the cohens kappa value of a k-dimensional matrix\n        :param testData: The k-dimensional matrix that needs to calculate the cohens kappa value\n        :param k: int, Matrix dimension\n        :return:float, the cohens kappa value of the matrix\n        >>> KappaCalculator.kappa([[2, 1, 1], [1, 2, 1], [1, 1, 2]], 3)\n        0.25\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n        total = np.sum(data)\n\n        if total == 0:\n            return 0.0\n\n        po = np.trace(data) / total\n        row_sums = np.sum(data, axis=1)\n        col_sums = np.sum(data, axis=0)\n        pe = np.sum(row_sums * col_sums) / (total * total)\n\n        if 1.0 - pe == 0:\n            return 0.0\n\n        return float((po - pe) / (1.0 - pe))\n\n    @staticmethod\n    def fleiss_kappa(testData, N, k, n):\n        \"\"\"\n        Calculate the fliss kappa value of an N * k matrix\n        :param testData: Input data matrix, N * k\n        :param N: int, Number of samples\n        :param k: int, Number of categories\n        :param n: int, Number of raters\n        :return: float, fleiss kappa value\n        >>> KappaCalculator.fleiss_kappa([[0, 0, 0, 0, 14],\n        >>>                              [0, 2, 6, 4, 2],\n        >>>                              [0, 0, 3, 5, 6],\n        >>>                              [0, 3, 9, 2, 0],\n        >>>                              [2, 2, 8, 1, 1],\n        >>>                              [7, 7, 0, 0, 0],\n        >>>                              [3, 2, 6, 3, 0],\n        >>>                              [2, 5, 3, 2, 2],\n        >>>                              [6, 5, 2, 1, 0],\n        >>>                              [0, 2, 2, 3, 7]], 10, 5, 14)\n        0.20993070442195522\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n\n        if n <= 1:\n            return 0.0\n\n        p_i = (np.sum(data ** 2, axis=1) - n) / (n * (n - 1))\n        p_bar = np.mean(p_i)\n\n        p_j = np.sum(data, axis=0) / (N * n)\n        p_e = np.sum(p_j ** 2)\n\n        if 1.0 - p_e == 0:\n            return 0.0\n\n        return float((p_bar - p_e) / (1.0 - p_e))\n```"
+          },
+          {
+            "role": "user",
+            "content": "Review your previous solution carefully for logic errors, off-by-one errors, missing methods, incorrect return values, and adherence to every docstring and example. Return the complete final Python class implementation, improving it if needed."
+          }
+        ],
+        "response": {
+          "id": "gen-1797536558-D94m9Uo9hWxyjJ5g7xa2",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Sail Research",
+          "finish_reason": "stop",
+          "content": "```python\nimport numpy as np\n\n\nclass KappaCalculator:\n    \"\"\"\n    This is a class as KappaCalculator, supporting to calculate Cohen's and Fleiss' kappa coefficient.\n    \"\"\"\n\n    @staticmethod\n    def kappa(testData, k):\n        \"\"\"\n        Calculate the cohens kappa value of a k-dimensional matrix\n        :param testData: The k-dimensional matrix that needs to calculate the cohens kappa value\n        :param k: int, Matrix dimension\n        :return:float, the cohens kappa value of the matrix\n        >>> KappaCalculator.kappa([[2, 1, 1], [1, 2, 1], [1, 1, 2]], 3)\n        0.25\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n\n        if data.size == 0:\n            return 0.0\n\n        total = np.sum(data)\n        if total == 0:\n            return 0.0\n\n        po = np.trace(data) / total\n        row_sums = np.sum(data, axis=1)\n        col_sums = np.sum(data, axis=0)\n        pe = np.sum(row_sums * col_sums) / (total * total)\n\n        if 1.0 - pe == 0:\n            return 0.0\n\n        return float((po - pe) / (1.0 - pe))\n\n    @staticmethod\n    def fleiss_kappa(testData, N, k, n):\n        \"\"\"\n        Calculate the fliss kappa value of an N * k matrix\n        :param testData: Input data matrix, N * k\n        :param N: int, Number of samples\n        :param k: int, Number of categories\n        :param n: int, Number of raters\n        :return: float, fleiss kappa value\n        >>> KappaCalculator.fleiss_kappa([[0, 0, 0, 0, 14],\n        >>>                              [0, 2, 6, 4, 2],\n        >>>                              [0, 0, 3, 5, 6],\n        >>>                              [0, 3, 9, 2, 0],\n        >>>                              [2, 2, 8, 1, 1],\n        >>>                              [7, 7, 0, 0, 0],\n        >>>                              [3, 2, 6, 3, 0],\n        >>>                              [2, 5, 3, 2, 2],\n        >>>                              [6, 5, 2, 1, 0],\n        >>>                              [0, 2, 2, 3, 7]], 10, 5, 14)\n        0.20993070442195522\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n\n        if data.size == 0 or N <= 0 or n <= 1:\n            return 0.0\n\n        p_i = (np.sum(data ** 2, axis=1) - n) / (n * (n - 1))\n        p_bar = np.mean(p_i)\n\n        p_j = np.sum(data, axis=0) / (N * n)\n        p_e = np.sum(p_j ** 2)\n\n        if 1.0 - p_e == 0:\n            return 0.0\n\n        return float((p_bar - p_e) / (1.0 - p_e))\n```",
+          "reasoning": "We need answer only code block. Need review. Let's verify examples.\n\nCohen kappa matrix [[2,1,1],[1,2,1],[1,1,2]], k=3. total=12, po=6/12=.5. row sums [4,4,4], col [4,4,4], pe=sum 16*3 /144=48/144=1/3. kappa=(.5-.333)/(.667)=.25 yes.\n\nFleiss example. Need check formula. Data N=10 k=5 n=14. p_i = (sum n_ij^2 - n)/(n(n-1)). p_bar mean. p_j = sum over subjects n_ij /(N*n). p_e=sum p_j^2. kappa=(p_bar-p_e)/(1-p_e). Should yield 0.20993070442195522. Let's compute mentally maybe. Known Fleiss example yields 0.20993. Good.\n\nPotential issue k parameter unused in kappa. Fine. Could use k? no.\n\nNeed return complete final class. Include imports. No explanations. Ensure docstring examples with >>> maybe okay. Could simplify. Need maybe handle k? Not needed. Edge cases. The prompt says review carefully. We can improve maybe use k? For Cohen kappa, testData k-dimensional matrix. k unused. Fine.\n\nPotential issue if testData empty? np.asarray([]) shape (0,), np.sum axis=1 error. But not expected. Could robustly handle. But no need? We can add if data.size == 0 return 0.0. For kappa, if data.ndim !=2? Not needed. But robust.\n\nFleiss if N=0? p_j division. Could handle. But examples. We can include guards.\n\nNeed final code block only.",
+          "usage": {
+            "prompt_tokens": 1368,
+            "completion_tokens": 1143,
+            "total_tokens": 2511,
+            "cost": 0.00046602,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00046602,
+              "upstream_inference_prompt_cost": 0.00012312,
+              "upstream_inference_completions_cost": 0.0003429
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 392,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 4176.65,
+          "http_attempts": 1
+        },
+        "code": "import numpy as np\n\n\nclass KappaCalculator:\n    \"\"\"\n    This is a class as KappaCalculator, supporting to calculate Cohen's and Fleiss' kappa coefficient.\n    \"\"\"\n\n    @staticmethod\n    def kappa(testData, k):\n        \"\"\"\n        Calculate the cohens kappa value of a k-dimensional matrix\n        :param testData: The k-dimensional matrix that needs to calculate the cohens kappa value\n        :param k: int, Matrix dimension\n        :return:float, the cohens kappa value of the matrix\n        >>> KappaCalculator.kappa([[2, 1, 1], [1, 2, 1], [1, 1, 2]], 3)\n        0.25\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n\n        if data.size == 0:\n            return 0.0\n\n        total = np.sum(data)\n        if total == 0:\n            return 0.0\n\n        po = np.trace(data) / total\n        row_sums = np.sum(data, axis=1)\n        col_sums = np.sum(data, axis=0)\n        pe = np.sum(row_sums * col_sums) / (total * total)\n\n        if 1.0 - pe == 0:\n            return 0.0\n\n        return float((po - pe) / (1.0 - pe))\n\n    @staticmethod\n    def fleiss_kappa(testData, N, k, n):\n        \"\"\"\n        Calculate the fliss kappa value of an N * k matrix\n        :param testData: Input data matrix, N * k\n        :param N: int, Number of samples\n        :param k: int, Number of categories\n        :param n: int, Number of raters\n        :return: float, fleiss kappa value\n        >>> KappaCalculator.fleiss_kappa([[0, 0, 0, 0, 14],\n        >>>                              [0, 2, 6, 4, 2],\n        >>>                              [0, 0, 3, 5, 6],\n        >>>                              [0, 3, 9, 2, 0],\n        >>>                              [2, 2, 8, 1, 1],\n        >>>                              [7, 7, 0, 0, 0],\n        >>>                              [3, 2, 6, 3, 0],\n        >>>                              [2, 5, 3, 2, 2],\n        >>>                              [6, 5, 2, 1, 0],\n        >>>                              [0, 2, 2, 3, 7]], 10, 5, 14)\n        0.20993070442195522\n        \"\"\"\n        data = np.asarray(testData, dtype=float)\n\n        if data.size == 0 or N <= 0 or n <= 1:\n            return 0.0\n\n        p_i = (np.sum(data ** 2, axis=1) - n) / (n * (n - 1))\n        p_bar = np.mean(p_i)\n\n        p_j = np.sum(data, axis=0) / (N * n)\n        p_e = np.sum(p_j ** 2)\n\n        if 1.0 - p_e == 0:\n            return 0.0\n\n        return float((p_bar - p_e) / (1.0 - p_e))",
+        "grade": {
+          "passed": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 235.41,
+          "phase": "unittest",
+          "tests_run": 11,
+          "errors": 0,
+          "failures": 4,
+          "details": {
+            "KappaCalculatorTestKappa": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "KappaCalculatorTestFleissKappa": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 4,
+              "messages": [
+                "Traceback (most recent call last):\n  File \"C:\\Users\\Shadman\\AppData\\Local\\Temp\\sj-classeval-jOuxbi\\candidate.py\", line 113, in test_fleiss_kappa_2\nAssertionError: 0.20852557021248944 != 0.2115748928799344\n"
+              ]
+            },
+            "KappaCalculatorTest": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 1965,
+        "completion_tokens": 2497,
+        "total_tokens": 4462,
+        "cached_prompt_tokens": 0,
+        "reasoning_tokens": 1020,
+        "cost_usd": 0.00118758,
+        "duration_ms": 10912.87
+      },
+      "judge": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0,
+        "duration_ms": 0
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 474.78
+      },
+      "total_tokens": 4462,
+      "estimated_total_cost_usd": 0.00118758
+    },
+    "duration_ms": 11393.62
+  },
+  "budget_after_task": {
+    "tokens": 36745,
+    "usd": 0.010482
+  }
+}

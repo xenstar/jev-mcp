@@ -97,6 +97,110 @@ node --use-system-ca bench/outcome.mjs --out bench/results/outcome-full
 estimated-spend ceiling. Keep `npm run bench` for internal regression checks;
 it is not outcome evidence.
 
+## ClassEval single-arm outcome benchmark — 2026-12-18 (JM-85)
+
+HumanEval is saturated for this solver (98.2% baseline), so it cannot show
+meaningful headroom. This benchmark uses **ClassEval**, a public 100-task
+class-level Python benchmark: each task supplies a class skeleton with
+docstrings and requires a complete class implementation, graded by the
+official unittest suites.
+
+- **Dataset:** [`FudanSELab/ClassEval`](https://github.com/FudanSELab/ClassEval),
+  pinned to commit `e22643b9f1c9df889886e38b47d54d845d9b4658`. Dataset SHA-256:
+  `50a1ac0e4d0c238573c10c0ab11feae00b14a80ae9e4c9cc28148707ecf0b6a2`.
+  License: MIT (`bench/datasets/ClassEval-LICENSE.txt`).
+- **Valid set:** 97 of 100 tasks. `ClassEval_17` (2024 date assumptions),
+  `ClassEval_31` (platform-dependent exact float equality), and `ClassEval_48`
+  (hardcoded author hostname) are excluded because their official reference
+  solutions fail on this environment. All 97 remaining reference solutions
+  pass the grader.
+- **Solver:** `deepseek/deepseek-v4.1-flash-1214`, temperature 0, max 8,192
+  tokens per call, two solver calls.
+- **Judge:** `jev-1.16.0` through the compiled Second Judge MCP server
+  (`secondjudge_review`).
+- **Grading:** official ClassEval unittest suites in a separate Python
+  subprocess with a minimal environment and 20-second timeout. Hidden tests are
+  never sent to the solver or judge.
+- **Harness:** [`bench/outcome-classeval.mjs`](../bench/outcome-classeval.mjs);
+  raw traces and machine-readable results are under
+  [`bench/results/classeval-full-baseline-2026-12-18`](../bench/results/classeval-full-baseline-2026-12-18/REPORT.md)
+  and
+  [`bench/results/classeval-full-treatment-2026-12-18`](../bench/results/classeval-full-treatment-2026-12-18/REPORT.md).
+
+### Single-arm logic
+
+Only the Second Judge treatment needs to be run. It is compared with an
+already-known baseline score—either a supplied score (`--baseline-passes N
+--baseline-n M`) or a previously recorded `summary.json` (`--baseline`). No
+paired baseline run is required. For this recorded run, no published score for
+this pinned DeepSeek checkpoint and exact 97-task subset was available, so the
+baseline was established once with the identical prompt, parameters, and
+grader; the treatment run then reused that fixed reference.
+
+### Results
+
+| Metric | Known baseline | Second Judge treatment |
+| --- | ---: | ---: |
+| Hidden-test pass rate | **52/97 (53.6%)** | **53/97 (54.6%)** |
+| Wilson 95% CI | 43.7%–63.2% | 44.7%–64.2% |
+| Failures | 45 | 44 |
+| False completions | 38 | 38 |
+| Judge final actions (auto / review / escalate) | n/a | 0 / 3 / 88 |
+| Judge auto-approvals that failed | n/a | 0 |
+| Counted tokens | 874,994 | 1,299,687 |
+| Estimated cost | $0.278897 | $0.284330 |
+| Mean / median / p95 task time | 36.70 / 29.09 / 86.78 s | 38.34 / 32.70 / 82.68 s |
+
+### What the result means
+
+- **Observed difference:** +1 task (+1.03 percentage points), or a 2.2%
+  relative reduction in the observed failure count (45 to 44). This is
+  exploratory and unpaired; it is **not** a demonstrated performance multiplier.
+- **Attempt analysis:** attempt 1 passed 53 tasks for baseline and 52 for
+  treatment; effective final passes were 52 and 53. Both arms had **0 rescues**
+  (a first submitted implementation failing, then the final implementation
+  passing) and **1 regression** each (`ClassEval_37`).
+- **Where the +1 came from:** treatment-only passes were `ClassEval_5`,
+  `ClassEval_33`, and `ClassEval_58`; baseline-only passes were
+  `ClassEval_13` and `ClassEval_98`. `ClassEval_5` and `ClassEval_58` already
+  passed on treatment attempt 1, and `ClassEval_13` and `ClassEval_98` already
+  passed on baseline attempt 1. The net difference reflects first-attempt run
+  variance, not a rescue caused by the review feedback.
+- **Judge behavior:** across all 166 successful judge calls, the action was
+  `escalate` 160 times and `review` 6 times, never `auto`. The review payload
+  exposed scores, confidence, and reason codes rather than a concrete defect
+  description, so the feedback gave the solver little actionable signal to fix
+  a wrong implementation.
+- **Why this matters:** ClassEval has real headroom (53.6% baseline), unlike
+  HumanEval. But the current `secondjudge_review` feedback loop did not improve
+  the outcome on this run. Do not market this result as a 5–10× or 50× uplift.
+
+### Honest scope
+
+This is one solver snapshot, one judge model, one prompt loop, and 97 public
+tasks. It measures a harness-mediated review-and-revision workflow, not an
+autonomous repository agent. The three excluded tasks and the 97-vs-100
+denominator mean these figures are not directly comparable to a published
+100-task leaderboard without checking the exact task set and grader.
+
+Reproduce (one new treatment run against a known baseline score):
+
+```powershell
+npm run build
+node --use-system-ca bench/outcome-classeval.mjs --arm treatment --baseline-passes 40 --baseline-n 100 --baseline-source "published baseline" --python .venv-bench\Scripts\python.exe --out bench/results/classeval-treatment
+```
+
+Or establish the pinned baseline once and reuse it:
+
+```powershell
+node --use-system-ca bench/outcome-classeval.mjs --arm baseline --python .venv-bench\Scripts\python.exe --out bench/results/classeval-baseline
+node --use-system-ca bench/outcome-classeval.mjs --arm treatment --baseline bench/results/classeval-baseline/summary.json --python .venv-bench\Scripts\python.exe --out bench/results/classeval-treatment
+```
+
+`OPENROUTER_API_KEY` is required. Defaults stop at 2.5M counted tokens or a $2
+estimated-spend ceiling. Use `--pilot N` or `--limit N` for a deterministic
+subset and `--resume <dir>` to continue an interrupted run.
+
 ## Internal release scorecard — 2026-12-17 (JM-79)
 
 Measured from the JM-79 working tree based on `f9f958b`: Windows 11 x64,

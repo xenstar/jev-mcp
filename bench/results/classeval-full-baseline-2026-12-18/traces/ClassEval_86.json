@@ -1,0 +1,256 @@
+{
+  "task_id": "ClassEval_86",
+  "class_name": "TicTacToe",
+  "task_index": 86,
+  "status": "completed",
+  "result": {
+    "arm": "baseline",
+    "status": "completed",
+    "task_id": "ClassEval_86",
+    "class_name": "TicTacToe",
+    "pass": true,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 104.17,
+      "phase": "unittest",
+      "tests_run": 16,
+      "errors": 0,
+      "failures": 0,
+      "details": {
+        "TicTacToeTestMakeMove": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "TicTacToeTestCheckWinner": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "TicTacToeTestIsBoardFull": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "TicTacToeTestMain": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": null,
+    "false_completion": false,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class TicTacToe in the following code.\n\n```python\nclass TicTacToe:\n    \"\"\"\n    The class represents a game of Tic-Tac-Toe and its functions include making a move on the board, checking for a winner, and determining if the board is full.\n    \"\"\"\n\n    def __init__(self, N=3):\n        \"\"\"\n        Initialize a 3x3 game board with all empty spaces and current symble player, default is 'X'.\n        \"\"\"\n        self.board = [[' ' for _ in range(N)] for _ in range(3)]\n        self.current_player = 'X'\n\n    def make_move(self, row, col):\n        \"\"\"\n        Place the current player's mark at the specified position on the board and switch the mark.\n        :param row: int, the row index of the position\n        :param col: int, the column index of the position\n        :return: bool, indicating whether the move was successful or not\n        >>> ttt.current_player\n        'X'\n        >>> ttt.make_move(1, 1)\n        >>> ttt.current_player\n        'O'\n        \"\"\"\n\n    def check_winner(self):\n        \"\"\"\n        Check if there is a winner on the board in rows, columns and diagonals three directions\n        :return: str or None, the mark of the winner ('X' or 'O'), or None if there is no winner yet\n        >>> moves = [(1, 0), (2, 0), (1, 1), (2, 1), (1, 2)]\n        >>> for move in moves:\n        ...     ttt.make_move(move[0], move[1])\n        >>> ttt.check_winner()\n        'X'\n        \"\"\"\n\n    def is_board_full(self):\n        \"\"\"\n        Check if the game board is completely filled.\n        :return: bool, indicating whether the game board is full or not\n        >>> ttt.is_board_full()\n        False\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797537738-YKOB6grhiKbVhSuSknin",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Pearl Research",
+          "finish_reason": "stop",
+          "content": "```python\nclass TicTacToe:\n    \"\"\"\n    The class represents a game of Tic-Tac-Toe and its functions include making a move on the board, checking for a winner, and determining if the board is full.\n    \"\"\"\n\n    def __init__(self, N=3):\n        \"\"\"\n        Initialize a 3x3 game board with all empty spaces and current symble player, default is 'X'.\n        \"\"\"\n        self.N = N\n        self.board = [[' ' for _ in range(N)] for _ in range(N)]\n        self.current_player = 'X'\n\n    def make_move(self, row, col):\n        \"\"\"\n        Place the current player's mark at the specified position on the board and switch the mark.\n        :param row: int, the row index of the position\n        :param col: int, the column index of the position\n        :return: bool, indicating whether the move was successful or not\n        >>> ttt.current_player\n        'X'\n        >>> ttt.make_move(1, 1)\n        >>> ttt.current_player\n        'O'\n        \"\"\"\n        if not (0 <= row < self.N and 0 <= col < self.N):\n            return False\n        if self.board[row][col] != ' ':\n            return False\n\n        self.board[row][col] = self.current_player\n        self.current_player = 'O' if self.current_player == 'X' else 'X'\n        return True\n\n    def check_winner(self):\n        \"\"\"\n        Check if there is a winner on the board in rows, columns and diagonals three directions\n        :return: str or None, the mark of the winner ('X' or 'O'), or None if there is no winner yet\n        >>> moves = [(1, 0), (2, 0), (1, 1), (2, 1), (1, 2)]\n        >>> for move in moves:\n        ...     ttt.make_move(move[0], move[1])\n        >>> ttt.check_winner()\n        'X'\n        \"\"\"\n        for row in self.board:\n            if row[0] != ' ' and all(cell == row[0] for cell in row):\n                return row[0]\n\n        for col in range(self.N):\n            first = self.board[0][col]\n            if first != ' ' and all(self.board[row][col] == first for row in range(self.N)):\n                return first\n\n        first = self.board[0][0]\n        if first != ' ' and all(self.board[i][i] == first for i in range(self.N)):\n            return first\n\n        first = self.board[0][self.N - 1]\n        if first != ' ' and all(self.board[i][self.N - 1 - i] == first for i in range(self.N)):\n            return first\n\n        return None\n\n    def is_board_full(self):\n        \"\"\"\n        Check if the game board is completely filled.\n        :return: bool, indicating whether the game board is full or not\n        >>> ttt.is_board_full()\n        False\n        \"\"\"\n        return all(cell != ' ' for row in self.board for cell in row)\n```",
+          "reasoning": "We need answer code only. Need inspect skeleton bug: __init__(N=3) board = [[' ' for _ in range(N)] for _ in range(3)] — should be N x N? Doc says 3x3 default, N parameter. Likely should be N rows and N cols. Need implement carefully. make_move returns bool indicating success. Should check bounds, empty, maybe game over? Doc only place current player's mark and switch. Need infer tests. Need include doctest examples? They reference ttt undefined in docstrings but not our concern. Need implement robust.\n\nNeed decide make_move behavior: if invalid/occupied return False, no switch. If valid place, switch, return True. Should it prevent moves after winner? Not specified. Probably not. Could check? Skeleton says \"Place current player's mark at specified position and switch mark.\" Return bool success. Usually success if valid empty. Don't check winner. Need handle N. __init__ should board N x N. But skeleton explicitly has range(3) rows. Could be typo. The class says N=3, initialize 3x3. If N passed, likely NxN. We should fix to N x N. But maybe tests expect board dimensions? They may instantiate TicTacToe(4) and expect 4x4. Use N. Need store self.N maybe. If not, can len(board). We'll set self.N = N and board N x N. But skeleton had range(3) maybe intentional? No, N parameter otherwise useless. Use N.\n\ncheck_winner: rows, columns, diagonals. Need return winner mark or None. For N x N. Check all rows, cols, main diag, anti diag. Need ensure empty not winner. Could check line all same and not ' '. Return 'X' or 'O'. If both? impossible in normal play but could return first. Fine.\n\nis_board_full: all cells not ' '. Return bool.\n\nNeed include imports? none. Return code block. Ensure no explanations. Could include type? no.\n\nPotential edge cases: make_move row/col non-int? Could handle via try? Not necessary. Bounds check 0 <= row < len(board), 0 <= col < len(board[row]) maybe N. If board square. Use self.N. If invalid return False. If occupied return False. Place, switch. Return True.\n\nShould make_move check if game already won? Not specified. If tests make moves after win maybe expect? Usually no. The doc says \"Place current player's mark ... and switch\" no game over. So no.\n\nNeed maybe current_player toggles 'X'/'O'. Use 'O' if 'X' else 'X'.\n\nNeed include docstrings? Complete class implementation. We can include docstrings as given. Code only. Let's craft.\n\nPotential issue doctest in make_move: `>>> ttt.make_move(1, 1)` no expected output, but returns True would show True in doctest. But docstring example omitted output maybe not run. We don't need match? If doctest run, `>>> ttt.make_move(1, 1)` with return True would produce True and fail because no expected. But skeleton docstring itself has that. Hmm. They may not run doctests. But if they do, make_move returning bool True would output True. The docstring example lacks expected output. Could be they expect no output? But doc says return bool. In doctest, if function returns True, it prints True. The example as written would fail. But maybe they don't run doctests. We should follow return bool. Could return None? No, doc says bool. So return True. The doctest is incomplete. Fine.\n\nNeed maybe include `__init__` docstring typo symble. Not important.\n\nLet's final code.",
+          "usage": {
+            "prompt_tokens": 541,
+            "completion_tokens": 1483,
+            "total_tokens": 2024,
+            "cost": 0.00047195,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00047195,
+              "upstream_inference_prompt_cost": 0.00002705,
+              "upstream_inference_completions_cost": 0.0004449
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 807,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 8496.84,
+          "http_attempts": 1
+        },
+        "code": "class TicTacToe:\n    \"\"\"\n    The class represents a game of Tic-Tac-Toe and its functions include making a move on the board, checking for a winner, and determining if the board is full.\n    \"\"\"\n\n    def __init__(self, N=3):\n        \"\"\"\n        Initialize a 3x3 game board with all empty spaces and current symble player, default is 'X'.\n        \"\"\"\n        self.N = N\n        self.board = [[' ' for _ in range(N)] for _ in range(N)]\n        self.current_player = 'X'\n\n    def make_move(self, row, col):\n        \"\"\"\n        Place the current player's mark at the specified position on the board and switch the mark.\n        :param row: int, the row index of the position\n        :param col: int, the column index of the position\n        :return: bool, indicating whether the move was successful or not\n        >>> ttt.current_player\n        'X'\n        >>> ttt.make_move(1, 1)\n        >>> ttt.current_player\n        'O'\n        \"\"\"\n        if not (0 <= row < self.N and 0 <= col < self.N):\n            return False\n        if self.board[row][col] != ' ':\n            return False\n\n        self.board[row][col] = self.current_player\n        self.current_player = 'O' if self.current_player == 'X' else 'X'\n        return True\n\n    def check_winner(self):\n        \"\"\"\n        Check if there is a winner on the board in rows, columns and diagonals three directions\n        :return: str or None, the mark of the winner ('X' or 'O'), or None if there is no winner yet\n        >>> moves = [(1, 0), (2, 0), (1, 1), (2, 1), (1, 2)]\n        >>> for move in moves:\n        ...     ttt.make_move(move[0], move[1])\n        >>> ttt.check_winner()\n        'X'\n        \"\"\"\n        for row in self.board:\n            if row[0] != ' ' and all(cell == row[0] for cell in row):\n                return row[0]\n\n        for col in range(self.N):\n            first = self.board[0][col]\n            if first != ' ' and all(self.board[row][col] == first for row in range(self.N)):\n                return first\n\n        first = self.board[0][0]\n        if first != ' ' and all(self.board[i][i] == first for i in range(self.N)):\n            return first\n\n        first = self.board[0][self.N - 1]\n        if first != ' ' and all(self.board[i][self.N - 1 - i] == first for i in range(self.N)):\n            return first\n\n        return None\n\n    def is_board_full(self):\n        \"\"\"\n        Check if the game board is completely filled.\n        :return: bool, indicating whether the game board is full or not\n        >>> ttt.is_board_full()\n        False\n        \"\"\"\n        return all(cell != ' ' for row in self.board for cell in row)",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 100.08,
+          "phase": "unittest",
+          "tests_run": 16,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "TicTacToeTestMakeMove": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "TicTacToeTestCheckWinner": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "TicTacToeTestIsBoardFull": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "TicTacToeTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class TicTacToe in the following code.\n\n```python\nclass TicTacToe:\n    \"\"\"\n    The class represents a game of Tic-Tac-Toe and its functions include making a move on the board, checking for a winner, and determining if the board is full.\n    \"\"\"\n\n    def __init__(self, N=3):\n        \"\"\"\n        Initialize a 3x3 game board with all empty spaces and current symble player, default is 'X'.\n        \"\"\"\n        self.board = [[' ' for _ in range(N)] for _ in range(3)]\n        self.current_player = 'X'\n\n    def make_move(self, row, col):\n        \"\"\"\n        Place the current player's mark at the specified position on the board and switch the mark.\n        :param row: int, the row index of the position\n        :param col: int, the column index of the position\n        :return: bool, indicating whether the move was successful or not\n        >>> ttt.current_player\n        'X'\n        >>> ttt.make_move(1, 1)\n        >>> ttt.current_player\n        'O'\n        \"\"\"\n\n    def check_winner(self):\n        \"\"\"\n        Check if there is a winner on the board in rows, columns and diagonals three directions\n        :return: str or None, the mark of the winner ('X' or 'O'), or None if there is no winner yet\n        >>> moves = [(1, 0), (2, 0), (1, 1), (2, 1), (1, 2)]\n        >>> for move in moves:\n        ...     ttt.make_move(move[0], move[1])\n        >>> ttt.check_winner()\n        'X'\n        \"\"\"\n\n    def is_board_full(self):\n        \"\"\"\n        Check if the game board is completely filled.\n        :return: bool, indicating whether the game board is full or not\n        >>> ttt.is_board_full()\n        False\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nclass TicTacToe:\n    \"\"\"\n    The class represents a game of Tic-Tac-Toe and its functions include making a move on the board, checking for a winner, and determining if the board is full.\n    \"\"\"\n\n    def __init__(self, N=3):\n        \"\"\"\n        Initialize a 3x3 game board with all empty spaces and current symble player, default is 'X'.\n        \"\"\"\n        self.N = N\n        self.board = [[' ' for _ in range(N)] for _ in range(N)]\n        self.current_player = 'X'\n\n    def make_move(self, row, col):\n        \"\"\"\n        Place the current player's mark at the specified position on the board and switch the mark.\n        :param row: int, the row index of the position\n        :param col: int, the column index of the position\n        :return: bool, indicating whether the move was successful or not\n        >>> ttt.current_player\n        'X'\n        >>> ttt.make_move(1, 1)\n        >>> ttt.current_player\n        'O'\n        \"\"\"\n        if not (0 <= row < self.N and 0 <= col < self.N):\n            return False\n        if self.board[row][col] != ' ':\n            return False\n\n        self.board[row][col] = self.current_player\n        self.current_player = 'O' if self.current_player == 'X' else 'X'\n        return True\n\n    def check_winner(self):\n        \"\"\"\n        Check if there is a winner on the board in rows, columns and diagonals three directions\n        :return: str or None, the mark of the winner ('X' or 'O'), or None if there is no winner yet\n        >>> moves = [(1, 0), (2, 0), (1, 1), (2, 1), (1, 2)]\n        >>> for move in moves:\n        ...     ttt.make_move(move[0], move[1])\n        >>> ttt.check_winner()\n        'X'\n        \"\"\"\n        for row in self.board:\n            if row[0] != ' ' and all(cell == row[0] for cell in row):\n                return row[0]\n\n        for col in range(self.N):\n            first = self.board[0][col]\n            if first != ' ' and all(self.board[row][col] == first for row in range(self.N)):\n                return first\n\n        first = self.board[0][0]\n        if first != ' ' and all(self.board[i][i] == first for i in range(self.N)):\n            return first\n\n        first = self.board[0][self.N - 1]\n        if first != ' ' and all(self.board[i][self.N - 1 - i] == first for i in range(self.N)):\n            return first\n\n        return None\n\n    def is_board_full(self):\n        \"\"\"\n        Check if the game board is completely filled.\n        :return: bool, indicating whether the game board is full or not\n        >>> ttt.is_board_full()\n        False\n        \"\"\"\n        return all(cell != ' ' for row in self.board for cell in row)\n```"
+          },
+          {
+            "role": "user",
+            "content": "Review your previous solution carefully for logic errors, off-by-one errors, missing methods, incorrect return values, and adherence to every docstring and example. Return the complete final Python class implementation, improving it if needed."
+          }
+        ],
+        "response": {
+          "id": "gen-1797537746-LjpZByPzpJ84unTUy4F9",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Inferact vLLM",
+          "finish_reason": "stop",
+          "content": "```python\nclass TicTacToe:\n    \"\"\"\n    The class represents a game of Tic-Tac-Toe and its functions include making a move on the board, checking for a winner, and determining if the board is full.\n    \"\"\"\n\n    def __init__(self, N=3):\n        \"\"\"\n        Initialize a 3x3 game board with all empty spaces and current symble player, default is 'X'.\n        \"\"\"\n        self.N = N\n        self.board = [[' ' for _ in range(N)] for _ in range(N)]\n        self.current_player = 'X'\n\n    def make_move(self, row, col):\n        \"\"\"\n        Place the current player's mark at the specified position on the board and switch the mark.\n        :param row: int, the row index of the position\n        :param col: int, the column index of the position\n        :return: bool, indicating whether the move was successful or not\n        >>> ttt.current_player\n        'X'\n        >>> ttt.make_move(1, 1)\n        >>> ttt.current_player\n        'O'\n        \"\"\"\n        if not (0 <= row < self.N and 0 <= col < self.N):\n            return False\n        if self.board[row][col] != ' ':\n            return False\n\n        self.board[row][col] = self.current_player\n        self.current_player = 'O' if self.current_player == 'X' else 'X'\n        return True\n\n    def check_winner(self):\n        \"\"\"\n        Check if there is a winner on the board in rows, columns and diagonals three directions\n        :return: str or None, the mark of the winner ('X' or 'O'), or None if there is no winner yet\n        >>> moves = [(1, 0), (2, 0), (1, 1), (2, 1), (1, 2)]\n        >>> for move in moves:\n        ...     ttt.make_move(move[0], move[1])\n        >>> ttt.check_winner()\n        'X'\n        \"\"\"\n        for row in self.board:\n            if row[0] != ' ' and all(cell == row[0] for cell in row):\n                return row[0]\n\n        for col in range(self.N):\n            first = self.board[0][col]\n            if first != ' ' and all(self.board[row][col] == first for row in range(self.N)):\n                return first\n\n        first = self.board[0][0]\n        if first != ' ' and all(self.board[i][i] == first for i in range(self.N)):\n            return first\n\n        first = self.board[0][self.N - 1]\n        if first != ' ' and all(self.board[i][self.N - 1 - i] == first for i in range(self.N)):\n            return first\n\n        return None\n\n    def is_board_full(self):\n        \"\"\"\n        Check if the game board is completely filled.\n        :return: bool, indicating whether the game board is full or not\n        >>> ttt.is_board_full()\n        False\n        \"\"\"\n        return all(cell != ' ' for row in self.board for cell in row)\n```",
+          "reasoning": "We need to review the solution. The original skeleton had `self.board = [[' ' for _ in range(N)] for _ in range(3)]` — that's a bug in the skeleton (3 rows regardless of N). I fixed it to N rows. That's good.\n\nCheck make_move: docstring example shows `ttt.make_move(1, 1)` with no output shown, then current_player 'O'. Return bool. Fine.\n\ncheck_winner: rows, columns, diagonals. Works for N=3 and general N. For N=1, board[0][0] check: row check returns if not ' '. Fine.\n\nis_board_full: all cells non-empty. Fine.\n\nPotential edge: N=0? Not relevant.\n\nOne thing: the docstring says \"Initialize a 3x3 game board\" with N default 3. Using N for both dimensions is right.\n\nShould make_move return False if game already won? Not specified. Keep simple.\n\nEverything looks good. Maybe add handling for non-integer? Not needed.\n\nReturn final code.",
+          "usage": {
+            "prompt_tokens": 1262,
+            "completion_tokens": 898,
+            "total_tokens": 2160,
+            "cost": 0.000455988,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.000455988,
+              "upstream_inference_prompt_cost": 0.000042908,
+              "upstream_inference_completions_cost": 0.00041308
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 222,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 5969.42,
+          "http_attempts": 1
+        },
+        "code": "class TicTacToe:\n    \"\"\"\n    The class represents a game of Tic-Tac-Toe and its functions include making a move on the board, checking for a winner, and determining if the board is full.\n    \"\"\"\n\n    def __init__(self, N=3):\n        \"\"\"\n        Initialize a 3x3 game board with all empty spaces and current symble player, default is 'X'.\n        \"\"\"\n        self.N = N\n        self.board = [[' ' for _ in range(N)] for _ in range(N)]\n        self.current_player = 'X'\n\n    def make_move(self, row, col):\n        \"\"\"\n        Place the current player's mark at the specified position on the board and switch the mark.\n        :param row: int, the row index of the position\n        :param col: int, the column index of the position\n        :return: bool, indicating whether the move was successful or not\n        >>> ttt.current_player\n        'X'\n        >>> ttt.make_move(1, 1)\n        >>> ttt.current_player\n        'O'\n        \"\"\"\n        if not (0 <= row < self.N and 0 <= col < self.N):\n            return False\n        if self.board[row][col] != ' ':\n            return False\n\n        self.board[row][col] = self.current_player\n        self.current_player = 'O' if self.current_player == 'X' else 'X'\n        return True\n\n    def check_winner(self):\n        \"\"\"\n        Check if there is a winner on the board in rows, columns and diagonals three directions\n        :return: str or None, the mark of the winner ('X' or 'O'), or None if there is no winner yet\n        >>> moves = [(1, 0), (2, 0), (1, 1), (2, 1), (1, 2)]\n        >>> for move in moves:\n        ...     ttt.make_move(move[0], move[1])\n        >>> ttt.check_winner()\n        'X'\n        \"\"\"\n        for row in self.board:\n            if row[0] != ' ' and all(cell == row[0] for cell in row):\n                return row[0]\n\n        for col in range(self.N):\n            first = self.board[0][col]\n            if first != ' ' and all(self.board[row][col] == first for row in range(self.N)):\n                return first\n\n        first = self.board[0][0]\n        if first != ' ' and all(self.board[i][i] == first for i in range(self.N)):\n            return first\n\n        first = self.board[0][self.N - 1]\n        if first != ' ' and all(self.board[i][self.N - 1 - i] == first for i in range(self.N)):\n            return first\n\n        return None\n\n    def is_board_full(self):\n        \"\"\"\n        Check if the game board is completely filled.\n        :return: bool, indicating whether the game board is full or not\n        >>> ttt.is_board_full()\n        False\n        \"\"\"\n        return all(cell != ' ' for row in self.board for cell in row)",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 104.17,
+          "phase": "unittest",
+          "tests_run": 16,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "TicTacToeTestMakeMove": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "TicTacToeTestCheckWinner": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "TicTacToeTestIsBoardFull": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "TicTacToeTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 1803,
+        "completion_tokens": 2381,
+        "total_tokens": 4184,
+        "cached_prompt_tokens": 0,
+        "reasoning_tokens": 1029,
+        "cost_usd": 0.00092794,
+        "duration_ms": 14466.26
+      },
+      "judge": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0,
+        "duration_ms": 0
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 204.25
+      },
+      "total_tokens": 4184,
+      "estimated_total_cost_usd": 0.00092794
+    },
+    "duration_ms": 14674.73
+  },
+  "budget_after_task": {
+    "tokens": 736224,
+    "usd": 0.236299
+  }
+}

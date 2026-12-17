@@ -1,0 +1,256 @@
+{
+  "task_id": "ClassEval_52",
+  "class_name": "Lemmatization",
+  "task_index": 52,
+  "status": "completed",
+  "result": {
+    "arm": "baseline",
+    "status": "completed",
+    "task_id": "ClassEval_52",
+    "class_name": "Lemmatization",
+    "pass": true,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 4216.03,
+      "phase": "unittest",
+      "tests_run": 16,
+      "errors": 0,
+      "failures": 0,
+      "details": {
+        "LemmatizationTestLemmatizeSentence": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "LemmatizationTestGetPosTag": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "LemmatizationTestRemovePunctuation": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "LemmatizationTestMain": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": null,
+    "false_completion": false,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class Lemmatization in the following code.\n\n```python\nimport nltk\nfrom nltk.stem import WordNetLemmatizer\nfrom nltk import pos_tag, word_tokenize\nimport string\n\n\nnltk.download('averaged_perceptron_tagger')\nnltk.download('punkt')\nnltk.download('wordnet')\n\nclass Lemmatization:\n    \"\"\"\n    This is a class about Lemmatization, which utilizes the nltk library to perform lemmatization and part-of-speech tagging on sentences, as well as remove punctuation.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        creates a WordNetLemmatizer object and stores it in the self.lemmatizer member variable.\n        \"\"\"\n        self.lemmatizer = WordNetLemmatizer()\n\n    def lemmatize_sentence(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word,\n        lemmatizes the words with different parameters based on their parts of speech, and stores in a list.\n        :param sentence: a sentence str\n        :return: a list of words which have been lemmatized.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.lemmatize_sentence(\"I am running in a race.\")\n        ['I', 'be', 'run', 'in', 'a', 'race']\n\n        \"\"\"\n\n    def get_pos_tag(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word.\n        :param sentence: a sentence str\n        :return: list, part of speech tag of each word in the sentence.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.get_pos_tag(\"I am running in a race.\")\n        ['PRP', 'VBP', 'VBG', 'IN', 'DT', 'NN']\n\n        \"\"\"\n\n    def remove_punctuation(self, sentence):\n        \"\"\"\n        Removes punctuation from the input text.\n        :param sentence: a sentence str\n        :return: str, sentence without any punctuation\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.remove_punctuation(\"I am running in a race.\")\n        'I am running in a race'\n\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797537331-PYmQBrvOROW2vNJWeUNd",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Sail Research",
+          "finish_reason": "stop",
+          "content": "```python\nimport nltk\nfrom nltk.stem import WordNetLemmatizer\nfrom nltk import pos_tag, word_tokenize\nimport string\n\n\nnltk.download('averaged_perceptron_tagger')\nnltk.download('punkt')\nnltk.download('wordnet')\n\n\nclass Lemmatization:\n    \"\"\"\n    This is a class about Lemmatization, which utilizes the nltk library to perform lemmatization and part-of-speech tagging on sentences, as well as remove punctuation.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        creates a WordNetLemmatizer object and stores it in the self.lemmatizer member variable.\n        \"\"\"\n        self.lemmatizer = WordNetLemmatizer()\n\n    def lemmatize_sentence(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word,\n        lemmatizes the words with different parameters based on their parts of speech, and stores in a list.\n        :param sentence: a sentence str\n        :return: a list of words which have been lemmatized.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.lemmatize_sentence(\"I am running in a race.\")\n        ['I', 'be', 'run', 'in', 'a', 'race']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        lemmatized_words = []\n        for word, tag in tagged_words:\n            wordnet_pos = self._get_wordnet_pos(tag)\n            lemmatized_words.append(self.lemmatizer.lemmatize(word, wordnet_pos))\n\n        return lemmatized_words\n\n    def get_pos_tag(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word.\n        :param sentence: a sentence str\n        :return: list, part of speech tag of each word in the sentence.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.get_pos_tag(\"I am running in a race.\")\n        ['PRP', 'VBP', 'VBG', 'IN', 'DT', 'NN']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        return [tag for _, tag in tagged_words]\n\n    def remove_punctuation(self, sentence):\n        \"\"\"\n        Removes punctuation from the input text.\n        :param sentence: a sentence str\n        :return: str, sentence without any punctuation\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.remove_punctuation(\"I am running in a race.\")\n        'I am running in a race'\n\n        \"\"\"\n        return sentence.translate(str.maketrans('', '', string.punctuation))\n\n    def _get_wordnet_pos(self, tag):\n        \"\"\"\n        Maps a Penn Treebank part-of-speech tag to a WordNet part-of-speech tag.\n        \"\"\"\n        if tag.startswith('J'):\n            return 'a'\n        elif tag.startswith('V'):\n            return 'v'\n        elif tag.startswith('N'):\n            return 'n'\n        elif tag.startswith('R'):\n            return 'r'\n        else:\n            return 'n'\n```",
+          "reasoning": "We need answer code only. Need implement class. Need consider NLTK versions, downloads. Skeleton includes downloads. Need complete class. Need ensure examples. Need remove punctuation, tokenize, pos_tag, lemmatize based on POS. Need map Penn tags to WordNet POS: J->a, V->v, N->n, R->r, else n? Need preserve \"I\" as 'I'? WordNet lemmatizer on 'I' with PRP mapped default n returns 'I'? Let's check likely yes. \"am\" VBP -> v -> be. running VBG -> v -> run. race NN -> n -> race. Good.\n\nget_pos_tag: remove punctuation then word_tokenize then pos_tag, return tags. Example \"I am running in a race.\" -> tokens I am running in a race -> tags ['PRP','VBP','VBG','IN','DT','NN']. Good.\n\nremove_punctuation: remove string.punctuation. Need preserve spaces. Could use str.translate(str.maketrans('', '', string.punctuation)). Example yields 'I am running in a race' (period removed). Good. But punctuation removal may leave extra spaces? For \"Hello, world!\" -> \"Hello world\" because comma removed no extra? \"Hello, world!\" -> \"Hello world\" yes. If punctuation separated? \"Hello , world\" -> \"Hello  world\" double spaces. Doc says removes punctuation. Could use translate. Tokenization handles. Example okay. Could maybe use ''.join(ch for ch in sentence if ch not in string.punctuation). That's fine.\n\nlemmatize_sentence: remove punctuation, tokenize, pos_tag, map. Need return list. Need maybe use nltk.pos_tag. Need handle empty sentence. word_tokenize('') returns []? pos_tag([]) returns []. Good.\n\nPotential issue nltk.download('averaged_perceptron_tagger') may fail newer NLTK? But skeleton has. We include imports and downloads? User says complete class in following code. Return complete class implementation. Include all needed imports. We can include nltk downloads as skeleton. But maybe no need? They asked complete class. We can include imports and downloads. Need only code block.\n\nNeed think about NLTK pos_tag requiring punkt_tab in newer versions? Skeleton downloads punkt. But word_tokenize may need punkt_tab in NLTK 3.9. Could include nltk.download('punkt_tab')? But skeleton only downloads averaged_perceptron_tagger, punkt, wordnet. The requested code likely expected exactly. Including extra download maybe okay? But \"complete class implementation\" maybe include skeleton imports/downloads. We can include nltk.download('punkt_tab')? It might not exist in older NLTK? nltk.download returns False if not found? It may not error? Actually nltk.download('punkt_tab') in older NLTK may print error? It might raise? Better not add. But if environment NLTK 3.9, word_tokenize needs punkt_tab. However tests likely have resources. The skeleton downloads punkt. We can keep as given. Could use nltk.word_tokenize. Fine.\n\nNeed maybe map POS tags. Implement helper? Could define _get_wordnet_pos. Not in skeleton but okay. Need ensure no explanations outside code. Final code block.\n\nLet's craft:\n\nimport nltk\nfrom nltk.stem import WordNetLemmatizer\nfrom nltk import pos_tag, word_tokenize\nimport string\n\nnltk.download(...)\n\nclass Lemmatization:\n    def __init__(...):\n        self.lemmatizer = WordNetLemmatizer()\n\n    def lemmatize_sentence(self, sentence):\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged = pos_tag(tokens)\n        lemmatized = []\n        for word, tag in tagged:\n            wn_tag = self._get_wordnet_pos(tag)\n            lemmatized.append(self.lemmatizer.lemmatize(word, wn_tag))\n        return lemmatized\n\n    def get_pos_tag(self, sentence):\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        return [tag for _, tag in pos_tag(tokens)]\n\n    def remove_punctuation(self, sentence):\n        return sentence.translate(str.maketrans('', '', string.punctuation))\n\n    def _get_wordnet_pos(self, tag):\n        if tag.startswith('J'): return 'a'\n        elif tag.startswith('V'): return 'v'\n        elif tag.startswith('N'): return 'n'\n        elif tag.startswith('R'): return 'r'\n        else: return 'n'\n\nNeed consider \"I\" PRP -> default n -> lemmatize('I','n') returns 'I'? WordNetLemmatizer.lemmatize('I', 'n') maybe returns 'I'? Let's verify mentally: WordNet morphy for 'I' noun? It might return 'I'? WordNet has 'I' as noun? It might lemmatize to 'I'? Actually WordNetLemmatizer.lemmatize('I') returns 'I'? I think yes. If it returns 'i'? No lower? It doesn't lowercase. Good.\n\nPotential issue \"am\" VBP -> v -> lemmatize('am','v') returns 'be'. Good.\n\nNeed maybe remove punctuation before tokenization. Good.\n\nCould use string.punctuation includes apostrophe; removing apostrophe from \"don't\" -> \"dont\". That's per doc. Fine.\n\nNeed final only code.",
+          "usage": {
+            "prompt_tokens": 627,
+            "completion_tokens": 1968,
+            "total_tokens": 2595,
+            "cost": 0.00064683,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00064683,
+              "upstream_inference_prompt_cost": 0.00005643,
+              "upstream_inference_completions_cost": 0.0005904
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1225,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 7328.53,
+          "http_attempts": 1
+        },
+        "code": "import nltk\nfrom nltk.stem import WordNetLemmatizer\nfrom nltk import pos_tag, word_tokenize\nimport string\n\n\nnltk.download('averaged_perceptron_tagger')\nnltk.download('punkt')\nnltk.download('wordnet')\n\n\nclass Lemmatization:\n    \"\"\"\n    This is a class about Lemmatization, which utilizes the nltk library to perform lemmatization and part-of-speech tagging on sentences, as well as remove punctuation.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        creates a WordNetLemmatizer object and stores it in the self.lemmatizer member variable.\n        \"\"\"\n        self.lemmatizer = WordNetLemmatizer()\n\n    def lemmatize_sentence(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word,\n        lemmatizes the words with different parameters based on their parts of speech, and stores in a list.\n        :param sentence: a sentence str\n        :return: a list of words which have been lemmatized.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.lemmatize_sentence(\"I am running in a race.\")\n        ['I', 'be', 'run', 'in', 'a', 'race']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        lemmatized_words = []\n        for word, tag in tagged_words:\n            wordnet_pos = self._get_wordnet_pos(tag)\n            lemmatized_words.append(self.lemmatizer.lemmatize(word, wordnet_pos))\n\n        return lemmatized_words\n\n    def get_pos_tag(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word.\n        :param sentence: a sentence str\n        :return: list, part of speech tag of each word in the sentence.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.get_pos_tag(\"I am running in a race.\")\n        ['PRP', 'VBP', 'VBG', 'IN', 'DT', 'NN']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        return [tag for _, tag in tagged_words]\n\n    def remove_punctuation(self, sentence):\n        \"\"\"\n        Removes punctuation from the input text.\n        :param sentence: a sentence str\n        :return: str, sentence without any punctuation\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.remove_punctuation(\"I am running in a race.\")\n        'I am running in a race'\n\n        \"\"\"\n        return sentence.translate(str.maketrans('', '', string.punctuation))\n\n    def _get_wordnet_pos(self, tag):\n        \"\"\"\n        Maps a Penn Treebank part-of-speech tag to a WordNet part-of-speech tag.\n        \"\"\"\n        if tag.startswith('J'):\n            return 'a'\n        elif tag.startswith('V'):\n            return 'v'\n        elif tag.startswith('N'):\n            return 'n'\n        elif tag.startswith('R'):\n            return 'r'\n        else:\n            return 'n'",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 4282.38,
+          "phase": "unittest",
+          "tests_run": 16,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "LemmatizationTestLemmatizeSentence": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "LemmatizationTestGetPosTag": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "LemmatizationTestRemovePunctuation": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "LemmatizationTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class Lemmatization in the following code.\n\n```python\nimport nltk\nfrom nltk.stem import WordNetLemmatizer\nfrom nltk import pos_tag, word_tokenize\nimport string\n\n\nnltk.download('averaged_perceptron_tagger')\nnltk.download('punkt')\nnltk.download('wordnet')\n\nclass Lemmatization:\n    \"\"\"\n    This is a class about Lemmatization, which utilizes the nltk library to perform lemmatization and part-of-speech tagging on sentences, as well as remove punctuation.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        creates a WordNetLemmatizer object and stores it in the self.lemmatizer member variable.\n        \"\"\"\n        self.lemmatizer = WordNetLemmatizer()\n\n    def lemmatize_sentence(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word,\n        lemmatizes the words with different parameters based on their parts of speech, and stores in a list.\n        :param sentence: a sentence str\n        :return: a list of words which have been lemmatized.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.lemmatize_sentence(\"I am running in a race.\")\n        ['I', 'be', 'run', 'in', 'a', 'race']\n\n        \"\"\"\n\n    def get_pos_tag(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word.\n        :param sentence: a sentence str\n        :return: list, part of speech tag of each word in the sentence.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.get_pos_tag(\"I am running in a race.\")\n        ['PRP', 'VBP', 'VBG', 'IN', 'DT', 'NN']\n\n        \"\"\"\n\n    def remove_punctuation(self, sentence):\n        \"\"\"\n        Removes punctuation from the input text.\n        :param sentence: a sentence str\n        :return: str, sentence without any punctuation\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.remove_punctuation(\"I am running in a race.\")\n        'I am running in a race'\n\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nimport nltk\nfrom nltk.stem import WordNetLemmatizer\nfrom nltk import pos_tag, word_tokenize\nimport string\n\n\nnltk.download('averaged_perceptron_tagger')\nnltk.download('punkt')\nnltk.download('wordnet')\n\n\nclass Lemmatization:\n    \"\"\"\n    This is a class about Lemmatization, which utilizes the nltk library to perform lemmatization and part-of-speech tagging on sentences, as well as remove punctuation.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        creates a WordNetLemmatizer object and stores it in the self.lemmatizer member variable.\n        \"\"\"\n        self.lemmatizer = WordNetLemmatizer()\n\n    def lemmatize_sentence(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word,\n        lemmatizes the words with different parameters based on their parts of speech, and stores in a list.\n        :param sentence: a sentence str\n        :return: a list of words which have been lemmatized.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.lemmatize_sentence(\"I am running in a race.\")\n        ['I', 'be', 'run', 'in', 'a', 'race']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        lemmatized_words = []\n        for word, tag in tagged_words:\n            wordnet_pos = self._get_wordnet_pos(tag)\n            lemmatized_words.append(self.lemmatizer.lemmatize(word, wordnet_pos))\n\n        return lemmatized_words\n\n    def get_pos_tag(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word.\n        :param sentence: a sentence str\n        :return: list, part of speech tag of each word in the sentence.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.get_pos_tag(\"I am running in a race.\")\n        ['PRP', 'VBP', 'VBG', 'IN', 'DT', 'NN']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        return [tag for _, tag in tagged_words]\n\n    def remove_punctuation(self, sentence):\n        \"\"\"\n        Removes punctuation from the input text.\n        :param sentence: a sentence str\n        :return: str, sentence without any punctuation\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.remove_punctuation(\"I am running in a race.\")\n        'I am running in a race'\n\n        \"\"\"\n        return sentence.translate(str.maketrans('', '', string.punctuation))\n\n    def _get_wordnet_pos(self, tag):\n        \"\"\"\n        Maps a Penn Treebank part-of-speech tag to a WordNet part-of-speech tag.\n        \"\"\"\n        if tag.startswith('J'):\n            return 'a'\n        elif tag.startswith('V'):\n            return 'v'\n        elif tag.startswith('N'):\n            return 'n'\n        elif tag.startswith('R'):\n            return 'r'\n        else:\n            return 'n'\n```"
+          },
+          {
+            "role": "user",
+            "content": "Review your previous solution carefully for logic errors, off-by-one errors, missing methods, incorrect return values, and adherence to every docstring and example. Return the complete final Python class implementation, improving it if needed."
+          }
+        ],
+        "response": {
+          "id": "gen-1797537343-cs9UDxtoBgdq7bYenxRL",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Pearl Research",
+          "finish_reason": "stop",
+          "content": "```python\nimport nltk\nfrom nltk.stem import WordNetLemmatizer\nfrom nltk import pos_tag, word_tokenize\nimport string\n\n\nnltk.download('averaged_perceptron_tagger')\nnltk.download('punkt')\nnltk.download('wordnet')\n\n\nclass Lemmatization:\n    \"\"\"\n    This is a class about Lemmatization, which utilizes the nltk library to perform lemmatization and part-of-speech tagging on sentences, as well as remove punctuation.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        creates a WordNetLemmatizer object and stores it in the self.lemmatizer member variable.\n        \"\"\"\n        self.lemmatizer = WordNetLemmatizer()\n\n    def lemmatize_sentence(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word,\n        lemmatizes the words with different parameters based on their parts of speech, and stores in a list.\n        :param sentence: a sentence str\n        :return: a list of words which have been lemmatized.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.lemmatize_sentence(\"I am running in a race.\")\n        ['I', 'be', 'run', 'in', 'a', 'race']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        lemmatized_words = []\n        for word, tag in tagged_words:\n            wordnet_pos = self._get_wordnet_pos(tag)\n            lemmatized_words.append(self.lemmatizer.lemmatize(word, wordnet_pos))\n\n        return lemmatized_words\n\n    def get_pos_tag(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word.\n        :param sentence: a sentence str\n        :return: list, part of speech tag of each word in the sentence.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.get_pos_tag(\"I am running in a race.\")\n        ['PRP', 'VBP', 'VBG', 'IN', 'DT', 'NN']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        return [tag for _, tag in tagged_words]\n\n    def remove_punctuation(self, sentence):\n        \"\"\"\n        Removes punctuation from the input text.\n        :param sentence: a sentence str\n        :return: str, sentence without any punctuation\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.remove_punctuation(\"I am running in a race.\")\n        'I am running in a race'\n\n        \"\"\"\n        return sentence.translate(str.maketrans('', '', string.punctuation))\n\n    def _get_wordnet_pos(self, tag):\n        \"\"\"\n        Maps a Penn Treebank part-of-speech tag to a WordNet part-of-speech tag.\n        \"\"\"\n        if tag.startswith('J'):\n            return 'a'\n        elif tag.startswith('V'):\n            return 'v'\n        elif tag.startswith('N'):\n            return 'n'\n        elif tag.startswith('R'):\n            return 'r'\n        else:\n            return 'n'\n```",
+          "reasoning": "We need to review the solution. Let's check the examples.\n\n`lemmatize_sentence(\"I am running in a race.\")` -> remove punctuation -> \"I am running in a race\" -> tokenize -> ['I','am','running','in','a','race'] -> pos_tag -> [('I','PRP'),('am','VBP'),('running','VBG'),('in','IN'),('a','DT'),('race','NN')]. Lemmatize: 'I' with 'n' -> 'I'; 'am' with 'v' -> 'be'; 'running' with 'v' -> 'run'; 'in' with 'n' -> 'in'; 'a' with 'n' -> 'a'; 'race' with 'n' -> 'race'. Result matches.\n\nget_pos_tag -> ['PRP','VBP','VBG','IN','DT','NN'] matches.\n\nremove_punctuation -> translate removes punctuation. \"I am running in a race.\" -> \"I am running in a race\" matches.\n\nPotential issue: nltk.download('punkt') may need 'punkt_tab' in newer versions, but skeleton has it. Keep as is.\n\nOne subtlety: `_get_wordnet_pos` is an extra helper method; allowed? The task says implement every method shown in skeleton. Adding helper is fine. But maybe they expect only those methods? It's okay.\n\nCheck `remove_punctuation` with string.punctuation: removes all ASCII punctuation. Good.\n\nPotential issue: `word_tokenize` on empty string returns []. pos_tag([]) returns []. Fine.\n\nPotential issue: `lemmatize_sentence` with punctuation removal could join words? e.g., \"don't\" -> \"dont\" (apostrophe removed) -> tokenized as \"dont\". That's expected per remove_punctuation.\n\nCould there be an issue with `pos_tag` requiring `nltk.download('averaged_perceptron_tagger_eng')` in newer NLTK? The skeleton downloads 'averaged_perceptron_tagger'. Keep.\n\nOne thing: In `lemmatize_sentence`, the docstring says \"lemmatizes the words with different parameters based on their parts of speech\". We do that.\n\nMaybe the expected implementation uses `self.lemmatizer.lemmatize(word, pos=...)`. We use positional, fine.\n\nCheck `_get_wordnet_pos` default: for tags like 'IN', 'DT', 'PRP', returns 'n'. For 'PRP' -> 'n' -> lemmatize('I','n') = 'I'. Good. For 'IN' -> 'n' -> 'in'. Good.\n\nCould there be a case where tag starts with 'V' but is 'VBZ' etc. -> 'v'. Good.\n\nOne potential issue: `pos_tag` on tokens after punctuation removal. For \"I am running in a race.\" the period removed, so no '.' token. Good.\n\nLet's consider if `remove_punctuation` should also handle other punctuation like unicode? Docstring says punctuation; string.punctuation is standard. Example matches.\n\nMaybe the expected `get_pos_tag` returns list of tags only. Yes.\n\nI think solution is correct. But let's double-check the `lemmatize_sentence` example: 'I' is capitalized. WordNetLemmatizer.lemmatize('I', 'n') returns 'I'? Let's verify: WordNet lemmatizer lowercases? Actually `lemmatize` does not lowercase; it looks up word in wordnet. 'I' as noun might return 'I' (since 'I' is in wordnet? maybe). Let's think: WordNetLemmatizer.lemmatize('I') returns 'I'? I believe it returns 'I' because it's not found or it's a valid word. Actually WordNet has 'iodine'? Hmm. Let's recall: `WordNetLemmatizer().lemmatize('I')` returns 'I'. Yes, because it checks morphy and if no lemma found returns original. So fine.\n\nWhat about 'am' with 'v' -> 'be'. Yes.\n\nOne more: `nltk.download('punkt')` in newer NLTK (3.9) requires 'punkt_tab' for word_tokenize. But the skeleton includes downloads; we shouldn't change? The task says include all needed imports and full class. We could add `nltk.download('punkt_tab')`? But that might not exist in older versions and could error? Actually nltk.download returns False if not found, doesn't raise. But the skeleton already has downloads. We should keep as given. However, if the environment uses newer NLTK, word_tokenize may fail without punkt_tab. But the skeleton is fixed; we shouldn't alter? The instruction: \"Include all needed imports and the full class implementation.\" We can keep the downloads as in skeleton. Adding punkt_tab might be safe? It could be considered extra. But the skeleton has `nltk.download('punkt')`. I'll keep exactly as skeleton to avoid deviating. Actually, the final answer should be the complete class implementation; the skeleton includes imports and downloads. We can include them. I'll keep as is.\n\nPotential improvement: In `_get_wordnet_pos`, use `tag[0]` mapping. Fine.\n\nLet's ensure no off-by-one. None.\n\nReturn final code block.",
+          "usage": {
+            "prompt_tokens": 1416,
+            "completion_tokens": 1914,
+            "total_tokens": 3330,
+            "cost": 0.000645,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.000645,
+              "upstream_inference_prompt_cost": 0.0000708,
+              "upstream_inference_completions_cost": 0.0005742
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1170,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 10319.23,
+          "http_attempts": 1
+        },
+        "code": "import nltk\nfrom nltk.stem import WordNetLemmatizer\nfrom nltk import pos_tag, word_tokenize\nimport string\n\n\nnltk.download('averaged_perceptron_tagger')\nnltk.download('punkt')\nnltk.download('wordnet')\n\n\nclass Lemmatization:\n    \"\"\"\n    This is a class about Lemmatization, which utilizes the nltk library to perform lemmatization and part-of-speech tagging on sentences, as well as remove punctuation.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        creates a WordNetLemmatizer object and stores it in the self.lemmatizer member variable.\n        \"\"\"\n        self.lemmatizer = WordNetLemmatizer()\n\n    def lemmatize_sentence(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word,\n        lemmatizes the words with different parameters based on their parts of speech, and stores in a list.\n        :param sentence: a sentence str\n        :return: a list of words which have been lemmatized.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.lemmatize_sentence(\"I am running in a race.\")\n        ['I', 'be', 'run', 'in', 'a', 'race']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        lemmatized_words = []\n        for word, tag in tagged_words:\n            wordnet_pos = self._get_wordnet_pos(tag)\n            lemmatized_words.append(self.lemmatizer.lemmatize(word, wordnet_pos))\n\n        return lemmatized_words\n\n    def get_pos_tag(self, sentence):\n        \"\"\"\n        Remove punctuations of the sentence and tokenizes the input sentence, mark the part of speech tag of each word.\n        :param sentence: a sentence str\n        :return: list, part of speech tag of each word in the sentence.\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.get_pos_tag(\"I am running in a race.\")\n        ['PRP', 'VBP', 'VBG', 'IN', 'DT', 'NN']\n\n        \"\"\"\n        sentence = self.remove_punctuation(sentence)\n        tokens = word_tokenize(sentence)\n        tagged_words = pos_tag(tokens)\n\n        return [tag for _, tag in tagged_words]\n\n    def remove_punctuation(self, sentence):\n        \"\"\"\n        Removes punctuation from the input text.\n        :param sentence: a sentence str\n        :return: str, sentence without any punctuation\n        >>> lemmatization = Lemmatization()\n        >>> lemmatization.remove_punctuation(\"I am running in a race.\")\n        'I am running in a race'\n\n        \"\"\"\n        return sentence.translate(str.maketrans('', '', string.punctuation))\n\n    def _get_wordnet_pos(self, tag):\n        \"\"\"\n        Maps a Penn Treebank part-of-speech tag to a WordNet part-of-speech tag.\n        \"\"\"\n        if tag.startswith('J'):\n            return 'a'\n        elif tag.startswith('V'):\n            return 'v'\n        elif tag.startswith('N'):\n            return 'n'\n        elif tag.startswith('R'):\n            return 'r'\n        else:\n            return 'n'",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 4216.03,
+          "phase": "unittest",
+          "tests_run": 16,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "LemmatizationTestLemmatizeSentence": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "LemmatizationTestGetPosTag": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "LemmatizationTestRemovePunctuation": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "LemmatizationTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 2043,
+        "completion_tokens": 3882,
+        "total_tokens": 5925,
+        "cached_prompt_tokens": 0,
+        "reasoning_tokens": 2395,
+        "cost_usd": 0.00129183,
+        "duration_ms": 17647.76
+      },
+      "judge": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0,
+        "duration_ms": 0
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 8498.41
+      },
+      "total_tokens": 5925,
+      "estimated_total_cost_usd": 0.00129183
+    },
+    "duration_ms": 26151.17
+  },
+  "budget_after_task": {
+    "tokens": 433511,
+    "usd": 0.140887
+  }
+}

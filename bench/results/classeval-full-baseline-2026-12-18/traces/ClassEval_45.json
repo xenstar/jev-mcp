@@ -1,0 +1,286 @@
+{
+  "task_id": "ClassEval_45",
+  "class_name": "ImageProcessor",
+  "task_index": 45,
+  "status": "completed",
+  "result": {
+    "arm": "baseline",
+    "status": "completed",
+    "task_id": "ClassEval_45",
+    "class_name": "ImageProcessor",
+    "pass": true,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 161.71,
+      "phase": "unittest",
+      "tests_run": 26,
+      "errors": 0,
+      "failures": 0,
+      "details": {
+        "ImageProcessorTestLoadImage": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "ImageProcessorTestSaveImage": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "ImageProcessorTestResizeImage": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "ImageProcessorTestRotateImage": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "ImageProcessorTestAdjustBrightness": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "ImageProcessorTestMain": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": null,
+    "false_completion": false,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class ImageProcessor in the following code.\n\n```python\nfrom PIL import Image, ImageEnhance\n\nclass ImageProcessor:\n    \"\"\"\n    This is a class to process image, including loading, saving, resizing, rotating, and adjusting the brightness of images.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        Initialize self.image\n        \"\"\"\n        self.image = None\n\n    def load_image(self, image_path):\n        \"\"\"\n        Use Image util in PIL to open a image\n        :param image_path: str, path of image that is to be\n        >>> processor.load_image('test.jpg')\n        >>> processor.image\n        <PIL.JpegImagePlugin.JpegImageFile image mode=RGB size=3072x4096 at 0x194F2412A48>\n        \"\"\"\n\n    def save_image(self, save_path):\n        \"\"\"\n        Save image to a path if image has opened\n        :param save_path: str, the path that the image will be saved\n        >>> processor.load_image('test.jpg')\n        >>> processor.save_image('test2.jpg')\n        \"\"\"\n\n    def resize_image(self, width, height):\n        \"\"\"\n        Risize the image if image has opened.\n        :param width: int, the target width of image\n        :param height: int, the target height of image\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(300, 300)\n        >>> processor.image.width\n        300\n        >>> processor.image.height\n        300\n        \"\"\"\n\n    def rotate_image(self, degrees):\n        \"\"\"\n        rotate image if image has opened\n        :param degrees: float, the degrees that the image will be rotated\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(90)\n        \"\"\"\n\n    def adjust_brightness(self, factor):\n        \"\"\"\n        Adjust the brightness of image if image has opened.\n        :param factor: float, brightness of an image. A factor of 0.0 gives a black image. A factor of 1.0 gives the original image.\n        >>> processor.load_image('test.jpg')\n        >>> processor.adjust_brightness(0.5)\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797537263-DDODIq4Y37AL9cjeThEU",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "ModelRun",
+          "finish_reason": "stop",
+          "content": "```python\nfrom PIL import Image, ImageEnhance\n\n\nclass ImageProcessor:\n    \"\"\"\n    This is a class to process image, including loading, saving, resizing, rotating, and adjusting the brightness of images.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        Initialize self.image\n        \"\"\"\n        self.image = None\n\n    def load_image(self, image_path):\n        \"\"\"\n        Use Image util in PIL to open a image\n        :param image_path: str, path of image that is to be\n        >>> processor.load_image('test.jpg')\n        >>> processor.image\n        <PIL.JpegImagePlugin.JpegImageFile image mode=RGB size=3072x4096 at 0x194F2412A48>\n        \"\"\"\n        self.image = Image.open(image_path)\n\n    def save_image(self, save_path):\n        \"\"\"\n        Save image to a path if image has opened\n        :param save_path: str, the path that the image will be saved\n        >>> processor.load_image('test.jpg')\n        >>> processor.save_image('test2.jpg')\n        \"\"\"\n        if self.image is not None:\n            self.image.save(save_path)\n\n    def resize_image(self, width, height):\n        \"\"\"\n        Risize the image if image has opened.\n        :param width: int, the target width of image\n        :param height: int, the target height of image\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(300, 300)\n        >>> processor.image.width\n        300\n        >>> processor.image.height\n        300\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.resize((width, height))\n\n    def rotate_image(self, degrees):\n        \"\"\"\n        rotate image if image has opened\n        :param degrees: float, the degrees that the image will be rotated\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(90)\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.rotate(degrees)\n\n    def adjust_brightness(self, factor):\n        \"\"\"\n        Adjust the brightness of image if image has opened.\n        :param factor: float, brightness of an image. A factor of 0.0 gives a black image. A factor of 1.0 gives the original image.\n        >>> processor.load_image('test.jpg')\n        >>> processor.adjust_brightness(0.5)\n        \"\"\"\n        if self.image is not None:\n            self.image = ImageEnhance.Brightness(self.image).enhance(factor)\n```",
+          "reasoning": "We need to implement the class. Need to handle edge cases: if image is None, do nothing (or raise?). Docstrings say \"if image has opened\". Typical implementation: check `if self.image:` then perform. Let's write.\n\nrotate_image: `self.image = self.image.rotate(degrees)` — note PIL rotate is counterclockwise, but docstring just says rotate. Example has typo `resize_image(90)`. Use rotate.\n\nadjust_brightness: use ImageEnhance.Brightness(self.image).enhance(factor).\n\nresize: `self.image = self.image.resize((width, height))`.\n\nload: `self.image = Image.open(image_path)`.\n\nsave: if self.image: self.image.save(save_path).\n\nShould we return anything? No.\n\nEdge cases: maybe if image is None, do nothing. Some tests may expect no exception. Let's implement with `if self.image is not None:`.\n\nAlso maybe load_image should handle path. Just open.\n\nWrite code block.",
+          "usage": {
+            "prompt_tokens": 572,
+            "completion_tokens": 744,
+            "total_tokens": 1316,
+            "cost": 0.0001837,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0001837,
+              "upstream_inference_prompt_cost": 0.00002002,
+              "upstream_inference_completions_cost": 0.00016368
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 210,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 5810.62,
+          "http_attempts": 1
+        },
+        "code": "from PIL import Image, ImageEnhance\n\n\nclass ImageProcessor:\n    \"\"\"\n    This is a class to process image, including loading, saving, resizing, rotating, and adjusting the brightness of images.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        Initialize self.image\n        \"\"\"\n        self.image = None\n\n    def load_image(self, image_path):\n        \"\"\"\n        Use Image util in PIL to open a image\n        :param image_path: str, path of image that is to be\n        >>> processor.load_image('test.jpg')\n        >>> processor.image\n        <PIL.JpegImagePlugin.JpegImageFile image mode=RGB size=3072x4096 at 0x194F2412A48>\n        \"\"\"\n        self.image = Image.open(image_path)\n\n    def save_image(self, save_path):\n        \"\"\"\n        Save image to a path if image has opened\n        :param save_path: str, the path that the image will be saved\n        >>> processor.load_image('test.jpg')\n        >>> processor.save_image('test2.jpg')\n        \"\"\"\n        if self.image is not None:\n            self.image.save(save_path)\n\n    def resize_image(self, width, height):\n        \"\"\"\n        Risize the image if image has opened.\n        :param width: int, the target width of image\n        :param height: int, the target height of image\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(300, 300)\n        >>> processor.image.width\n        300\n        >>> processor.image.height\n        300\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.resize((width, height))\n\n    def rotate_image(self, degrees):\n        \"\"\"\n        rotate image if image has opened\n        :param degrees: float, the degrees that the image will be rotated\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(90)\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.rotate(degrees)\n\n    def adjust_brightness(self, factor):\n        \"\"\"\n        Adjust the brightness of image if image has opened.\n        :param factor: float, brightness of an image. A factor of 0.0 gives a black image. A factor of 1.0 gives the original image.\n        >>> processor.load_image('test.jpg')\n        >>> processor.adjust_brightness(0.5)\n        \"\"\"\n        if self.image is not None:\n            self.image = ImageEnhance.Brightness(self.image).enhance(factor)",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 159.85,
+          "phase": "unittest",
+          "tests_run": 26,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "ImageProcessorTestLoadImage": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestSaveImage": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestResizeImage": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestRotateImage": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestAdjustBrightness": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class ImageProcessor in the following code.\n\n```python\nfrom PIL import Image, ImageEnhance\n\nclass ImageProcessor:\n    \"\"\"\n    This is a class to process image, including loading, saving, resizing, rotating, and adjusting the brightness of images.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        Initialize self.image\n        \"\"\"\n        self.image = None\n\n    def load_image(self, image_path):\n        \"\"\"\n        Use Image util in PIL to open a image\n        :param image_path: str, path of image that is to be\n        >>> processor.load_image('test.jpg')\n        >>> processor.image\n        <PIL.JpegImagePlugin.JpegImageFile image mode=RGB size=3072x4096 at 0x194F2412A48>\n        \"\"\"\n\n    def save_image(self, save_path):\n        \"\"\"\n        Save image to a path if image has opened\n        :param save_path: str, the path that the image will be saved\n        >>> processor.load_image('test.jpg')\n        >>> processor.save_image('test2.jpg')\n        \"\"\"\n\n    def resize_image(self, width, height):\n        \"\"\"\n        Risize the image if image has opened.\n        :param width: int, the target width of image\n        :param height: int, the target height of image\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(300, 300)\n        >>> processor.image.width\n        300\n        >>> processor.image.height\n        300\n        \"\"\"\n\n    def rotate_image(self, degrees):\n        \"\"\"\n        rotate image if image has opened\n        :param degrees: float, the degrees that the image will be rotated\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(90)\n        \"\"\"\n\n    def adjust_brightness(self, factor):\n        \"\"\"\n        Adjust the brightness of image if image has opened.\n        :param factor: float, brightness of an image. A factor of 0.0 gives a black image. A factor of 1.0 gives the original image.\n        >>> processor.load_image('test.jpg')\n        >>> processor.adjust_brightness(0.5)\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nfrom PIL import Image, ImageEnhance\n\n\nclass ImageProcessor:\n    \"\"\"\n    This is a class to process image, including loading, saving, resizing, rotating, and adjusting the brightness of images.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        Initialize self.image\n        \"\"\"\n        self.image = None\n\n    def load_image(self, image_path):\n        \"\"\"\n        Use Image util in PIL to open a image\n        :param image_path: str, path of image that is to be\n        >>> processor.load_image('test.jpg')\n        >>> processor.image\n        <PIL.JpegImagePlugin.JpegImageFile image mode=RGB size=3072x4096 at 0x194F2412A48>\n        \"\"\"\n        self.image = Image.open(image_path)\n\n    def save_image(self, save_path):\n        \"\"\"\n        Save image to a path if image has opened\n        :param save_path: str, the path that the image will be saved\n        >>> processor.load_image('test.jpg')\n        >>> processor.save_image('test2.jpg')\n        \"\"\"\n        if self.image is not None:\n            self.image.save(save_path)\n\n    def resize_image(self, width, height):\n        \"\"\"\n        Risize the image if image has opened.\n        :param width: int, the target width of image\n        :param height: int, the target height of image\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(300, 300)\n        >>> processor.image.width\n        300\n        >>> processor.image.height\n        300\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.resize((width, height))\n\n    def rotate_image(self, degrees):\n        \"\"\"\n        rotate image if image has opened\n        :param degrees: float, the degrees that the image will be rotated\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(90)\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.rotate(degrees)\n\n    def adjust_brightness(self, factor):\n        \"\"\"\n        Adjust the brightness of image if image has opened.\n        :param factor: float, brightness of an image. A factor of 0.0 gives a black image. A factor of 1.0 gives the original image.\n        >>> processor.load_image('test.jpg')\n        >>> processor.adjust_brightness(0.5)\n        \"\"\"\n        if self.image is not None:\n            self.image = ImageEnhance.Brightness(self.image).enhance(factor)\n```"
+          },
+          {
+            "role": "user",
+            "content": "Review your previous solution carefully for logic errors, off-by-one errors, missing methods, incorrect return values, and adherence to every docstring and example. Return the complete final Python class implementation, improving it if needed."
+          }
+        ],
+        "response": {
+          "id": "gen-1797537270-He3WD459FjMAdUzbtBeg",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Sail Research",
+          "finish_reason": "stop",
+          "content": "```python\nfrom PIL import Image, ImageEnhance\n\n\nclass ImageProcessor:\n    \"\"\"\n    This is a class to process image, including loading, saving, resizing, rotating, and adjusting the brightness of images.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        Initialize self.image\n        \"\"\"\n        self.image = None\n\n    def load_image(self, image_path):\n        \"\"\"\n        Use Image util in PIL to open a image\n        :param image_path: str, path of image that is to be\n        >>> processor.load_image('test.jpg')\n        >>> processor.image\n        <PIL.JpegImagePlugin.JpegImageFile image mode=RGB size=3072x4096 at 0x194F2412A48>\n        \"\"\"\n        self.image = Image.open(image_path)\n\n    def save_image(self, save_path):\n        \"\"\"\n        Save image to a path if image has opened\n        :param save_path: str, the path that the image will be saved\n        >>> processor.load_image('test.jpg')\n        >>> processor.save_image('test2.jpg')\n        \"\"\"\n        if self.image is not None:\n            self.image.save(save_path)\n\n    def resize_image(self, width, height):\n        \"\"\"\n        Risize the image if image has opened.\n        :param width: int, the target width of image\n        :param height: int, the target height of image\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(300, 300)\n        >>> processor.image.width\n        300\n        >>> processor.image.height\n        300\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.resize((width, height))\n\n    def rotate_image(self, degrees):\n        \"\"\"\n        rotate image if image has opened\n        :param degrees: float, the degrees that the image will be rotated\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(90)\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.rotate(degrees)\n\n    def adjust_brightness(self, factor):\n        \"\"\"\n        Adjust the brightness of image if image has opened.\n        :param factor: float, brightness of an image. A factor of 0.0 gives a black image. A factor of 1.0 gives the original image.\n        >>> processor.load_image('test.jpg')\n        >>> processor.adjust_brightness(0.5)\n        \"\"\"\n        if self.image is not None:\n            self.image = ImageEnhance.Brightness(self.image).enhance(factor)\n```",
+          "reasoning": "We need to review the solution. Let me check each method against docstrings and examples.\n\n- `load_image`: opens image, sets self.image. Good.\n- `save_image`: saves if image opened. Good.\n- `resize_image`: resizes if image opened. Good.\n- `rotate_image`: rotates if image opened. Good.\n- `adjust_brightness`: uses ImageEnhance.Brightness. Good.\n\nPotential issues: `rotate_image` docstring example says `processor.resize_image(90)` which is a typo in the docstring, but the method is rotate_image. We implement rotate.\n\nShould we handle exceptions? Not required. Maybe `save_image` should raise if no image? Docstring says \"if image has opened\", so no-op is fine.\n\nOne consideration: `resize_image` with width/height ints. PIL resize expects tuple. Good.\n\n`rotate_image` degrees float. PIL rotate accepts float. Good.\n\n`adjust_brightness` factor float. Good.\n\nMaybe `load_image` should return something? Docstring doesn't specify return. Fine.\n\nCould there be an issue with `Image.open` lazy loading and saving after resize? No.\n\nOne subtle thing: `ImageEnhance.Brightness(self.image).enhance(factor)` returns a new image. Good.\n\nShould we convert to RGB? Not required.\n\nI think the solution is correct. Maybe add type checks? Not needed.\n\nLet me consider whether `save_image` should check `self.image is not None` and maybe raise ValueError. The docstring says \"Save image to a path if image has opened\" — no-op if not opened is acceptable. Some tests might expect no exception. Keep as is.\n\nCould `rotate_image` need `expand=True`? Docstring doesn't say. Default rotate keeps size. Example doesn't check dimensions. Keep default.\n\nFinal answer same code.",
+          "usage": {
+            "prompt_tokens": 1152,
+            "completion_tokens": 924,
+            "total_tokens": 2076,
+            "cost": 0.00038088,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00038088,
+              "upstream_inference_prompt_cost": 0.00010368,
+              "upstream_inference_completions_cost": 0.0002772
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 390,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 3882.86,
+          "http_attempts": 1
+        },
+        "code": "from PIL import Image, ImageEnhance\n\n\nclass ImageProcessor:\n    \"\"\"\n    This is a class to process image, including loading, saving, resizing, rotating, and adjusting the brightness of images.\n    \"\"\"\n\n    def __init__(self):\n        \"\"\"\n        Initialize self.image\n        \"\"\"\n        self.image = None\n\n    def load_image(self, image_path):\n        \"\"\"\n        Use Image util in PIL to open a image\n        :param image_path: str, path of image that is to be\n        >>> processor.load_image('test.jpg')\n        >>> processor.image\n        <PIL.JpegImagePlugin.JpegImageFile image mode=RGB size=3072x4096 at 0x194F2412A48>\n        \"\"\"\n        self.image = Image.open(image_path)\n\n    def save_image(self, save_path):\n        \"\"\"\n        Save image to a path if image has opened\n        :param save_path: str, the path that the image will be saved\n        >>> processor.load_image('test.jpg')\n        >>> processor.save_image('test2.jpg')\n        \"\"\"\n        if self.image is not None:\n            self.image.save(save_path)\n\n    def resize_image(self, width, height):\n        \"\"\"\n        Risize the image if image has opened.\n        :param width: int, the target width of image\n        :param height: int, the target height of image\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(300, 300)\n        >>> processor.image.width\n        300\n        >>> processor.image.height\n        300\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.resize((width, height))\n\n    def rotate_image(self, degrees):\n        \"\"\"\n        rotate image if image has opened\n        :param degrees: float, the degrees that the image will be rotated\n        >>> processor.load_image('test.jpg')\n        >>> processor.resize_image(90)\n        \"\"\"\n        if self.image is not None:\n            self.image = self.image.rotate(degrees)\n\n    def adjust_brightness(self, factor):\n        \"\"\"\n        Adjust the brightness of image if image has opened.\n        :param factor: float, brightness of an image. A factor of 0.0 gives a black image. A factor of 1.0 gives the original image.\n        >>> processor.load_image('test.jpg')\n        >>> processor.adjust_brightness(0.5)\n        \"\"\"\n        if self.image is not None:\n            self.image = ImageEnhance.Brightness(self.image).enhance(factor)",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 161.71,
+          "phase": "unittest",
+          "tests_run": 26,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "ImageProcessorTestLoadImage": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestSaveImage": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestResizeImage": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestRotateImage": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestAdjustBrightness": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "ImageProcessorTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 1724,
+        "completion_tokens": 1668,
+        "total_tokens": 3392,
+        "cached_prompt_tokens": 0,
+        "reasoning_tokens": 600,
+        "cost_usd": 0.00056458,
+        "duration_ms": 9693.48
+      },
+      "judge": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0,
+        "duration_ms": 0
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 321.56
+      },
+      "total_tokens": 3392,
+      "estimated_total_cost_usd": 0.00056458
+    },
+    "duration_ms": 10020.69
+  },
+  "budget_after_task": {
+    "tokens": 349935,
+    "usd": 0.116073
+  }
+}

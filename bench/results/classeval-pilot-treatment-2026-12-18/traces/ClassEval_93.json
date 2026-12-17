@@ -1,0 +1,516 @@
+{
+  "task_id": "ClassEval_93",
+  "class_name": "VectorUtil",
+  "task_index": 93,
+  "status": "completed",
+  "result": {
+    "arm": "treatment",
+    "status": "completed",
+    "task_id": "ClassEval_93",
+    "class_name": "VectorUtil",
+    "pass": true,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 939.16,
+      "phase": "unittest",
+      "tests_run": 22,
+      "errors": 0,
+      "failures": 0,
+      "details": {
+        "VectorUtilTestSimilarity": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "VectorUtilTestCosineSimilarities": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "VectorUtilTestNSimilarity": {
+          "testsRun": 6,
+          "errors": 0,
+          "failures": 0
+        },
+        "VectorUtilTestComputeIdfWeightDict": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "VectorUtilTest": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": {
+      "action": "escalate",
+      "composite": 0.65475,
+      "safe_to_apply": 0.61,
+      "reason_codes": [
+        "confidence_below_review"
+      ],
+      "limiting_rubrics": [
+        "spec_match"
+      ],
+      "scores": {
+        "correctness": {
+          "score": 1.56,
+          "confidence": 0.34
+        },
+        "spec_match": {
+          "score": 1.23,
+          "confidence": 0.31
+        },
+        "test_gap": {
+          "score": 1.84,
+          "confidence": 0.76
+        },
+        "blast_radius": {
+          "score": 0.05,
+          "confidence": 0.91
+        },
+        "safe_to_apply": 0.61
+      }
+    },
+    "false_completion": false,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class VectorUtil in the following code.\n\n```python\nimport numpy as np\nfrom gensim import matutils\nfrom numpy import dot, array\n\nclass VectorUtil:\n    \"\"\"\n    The class provides vector operations, including calculating similarity, cosine similarities, average similarity, and IDF weights.\n    \"\"\"\n\n    @staticmethod\n    def similarity(vector_1, vector_2):\n        \"\"\"\n        Compute the cosine similarity between one vector and another vector.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vector_2: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and `vector_2`\n        >>> vector_1 = np.array([1, 1])\n        >>> vector_2 = np.array([1, 0])\n        >>> VectorUtil.similarity(vector_1, vector_2)\n        0.7071067811865475\n        \"\"\"\n\n\n    @staticmethod\n    def cosine_similarities(vector_1, vectors_all):\n        \"\"\"\n        Compute cosine similarities between one vector and a set of other vectors.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vectors_all: list of numpy.ndarray, For each row in vectors_all, distance from vector_1 is computed, expected shape (num_vectors, dim).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and each row in `vectors_all`, shape (num_vectors,).\n        >>> vector1 = np.array([1, 2, 3])\n        >>> vectors_all = [np.array([4, 5, 6]), np.array([7, 8, 9])]\n        >>> VectorUtil.cosine_similarities(vector1, vectors_all)\n        [0.97463185 0.95941195]\n        \"\"\"\n\n\n    @staticmethod\n    def n_similarity(vector_list_1, vector_list_2):\n        \"\"\"\n        Compute cosine similarity between two sets of vectors.\n        :param vector_list_1: list of numpy vector\n        :param vector_list_2: list of numpy vector\n        :return: numpy.ndarray, Similarities between vector_list_1 and vector_list_2.\n        >>> vector_list1 = [np.array([1, 2, 3]), np.array([4, 5, 6])]\n        >>> vector_list2 = [np.array([7, 8, 9]), np.array([10, 11, 12])]\n        >>> VectorUtil.n_similarity(vector_list1, vector_list2)\n        0.9897287473881233\n        \"\"\"\n\n\n    @staticmethod\n    def compute_idf_weight_dict(total_num, number_dict):\n        \"\"\"\n        Calculate log(total_num+1/count+1) for each count in number_dict\n        :param total_num: int\n        :param number_dict: dict\n        :return: dict\n        >>> num_dict = {'key1':0.1, 'key2':0.5}\n        >>> VectorUtil.compute_idf_weight_dict(2, num_dict)\n        {'key1': 1.0033021088637848, 'key2': 0.6931471805599453}\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797536807-ilG5rfLjHchbjsISGxN0",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Sail Research",
+          "finish_reason": "stop",
+          "content": "```python\nimport math\nimport numpy as np\nfrom gensim import matutils\nfrom numpy import dot, array\n\n\nclass VectorUtil:\n    \"\"\"\n    The class provides vector operations, including calculating similarity, cosine similarities, average similarity, and IDF weights.\n    \"\"\"\n\n    @staticmethod\n    def similarity(vector_1, vector_2):\n        \"\"\"\n        Compute the cosine similarity between one vector and another vector.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vector_2: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and `vector_2`\n        >>> vector_1 = np.array([1, 1])\n        >>> vector_2 = np.array([1, 0])\n        >>> VectorUtil.similarity(vector_1, vector_2)\n        0.7071067811865475\n        \"\"\"\n        norm_1 = np.linalg.norm(vector_1)\n        norm_2 = np.linalg.norm(vector_2)\n        denominator = norm_1 * norm_2\n        if denominator == 0:\n            return 0.0\n        return float(dot(vector_1, vector_2) / denominator)\n\n    @staticmethod\n    def cosine_similarities(vector_1, vectors_all):\n        \"\"\"\n        Compute cosine similarities between one vector and a set of other vectors.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vectors_all: list of numpy.ndarray, For each row in vectors_all, distance from vector_1 is computed, expected shape (num_vectors, dim).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and each row in `vectors_all`, shape (num_vectors,).\n        >>> vector1 = np.array([1, 2, 3])\n        >>> vectors_all = [np.array([4, 5, 6]), np.array([7, 8, 9])]\n        >>> VectorUtil.cosine_similarities(vector1, vectors_all)\n        [0.97463185 0.95941195]\n        \"\"\"\n        return np.array(\n            [VectorUtil.similarity(vector_1, vector) for vector in vectors_all],\n            dtype=float\n        )\n\n    @staticmethod\n    def n_similarity(vector_list_1, vector_list_2):\n        \"\"\"\n        Compute cosine similarity between two sets of vectors.\n        :param vector_list_1: list of numpy vector\n        :param vector_list_2: list of numpy vector\n        :return: numpy.ndarray, Similarities between vector_list_1 and vector_list_2.\n        >>> vector_list1 = [np.array([1, 2, 3]), np.array([4, 5, 6])]\n        >>> vector_list2 = [np.array([7, 8, 9]), np.array([10, 11, 12])]\n        >>> VectorUtil.n_similarity(vector_list1, vector_list2)\n        0.9897287473881233\n        \"\"\"\n        if len(vector_list_1) == 0 or len(vector_list_2) == 0:\n            raise ZeroDivisionError(\"Vector lists must not be empty.\")\n\n        mean_vector_1 = np.mean(np.asarray(vector_list_1), axis=0)\n        mean_vector_2 = np.mean(np.asarray(vector_list_2), axis=0)\n        return VectorUtil.similarity(mean_vector_1, mean_vector_2)\n\n    @staticmethod\n    def compute_idf_weight_dict(total_num, number_dict):\n        \"\"\"\n        Calculate log(total_num+1/count+1) for each count in number_dict\n        :param total_num: int\n        :param number_dict: dict\n        :return: dict\n        >>> num_dict = {'key1':0.1, 'key2':0.5}\n        >>> VectorUtil.compute_idf_weight_dict(2, num_dict)\n        {'key1': 1.0033021088637848, 'key2': 0.6931471805599453}\n        \"\"\"\n        return {\n            key: math.log((total_num + 1) / (count + 1))\n            for key, count in number_dict.items()\n        }\n```",
+          "reasoning": "We need answer code only. Need implement. Need infer gensim matutils maybe similarity uses matutils.cossim? Let's inspect expected outputs.\n\nsimilarity([1,1],[1,0]) = 0.70710678. matutils.cossim(vector_1, vector_2) likely returns dot/(norm1*norm2). Could use dot / (np.linalg.norm...). Need handle zero? Docstring no. gensim matutils.cossim maybe. We can implement robust.\n\ncosine_similarities(vector1, vectors_all) expected [0.97463185 0.95941195]. Compute dot each / norms. Return numpy.ndarray. Could use matutils.cossim? For list. Need shape. Use np.array([...]) or matutils.cossim? gensim matutils.cossim(vector, vector) only. There is matutils.cossim? Actually gensim.matutils.cossim(vec1, vec2) computes cosine similarity for sparse/dense? Let's recall gensim matutils has cossim(vec1, vec2): \"Return cosine similarity between two sparse vectors.\" It handles dict or array? It uses unitvec? Hmm. But simple numpy.\n\nn_similarity(vector_list_1, vector_list_2): expected 0.9897287473881233. Need determine formula. Gensim Word2Vec.n_similarity computes cosine similarity between two sets: sum of similarities between all pairs? Let's recall gensim.models.keyedvectors.Word2VecKeyedVectors.n_similarity(ws1, ws2): \"Compute cosine similarity between two sets of words.\" It computes mean vector of each set then cosine similarity? Wait gensim n_similarity: \n```\nif len(ws1) == 0 or len(ws2) == 0:\n    raise ZeroDivisionError(...)\nreturn np.sum([self.similarity(w1, w2) for w1 in ws1 for w2 in ws2]) / (len(ws1) * len(ws2))\n```\nActually I recall gensim `n_similarity` computes average pairwise cosine similarity? Let's verify expected.\n\nvector_list1 = [[1,2,3],[4,5,6]]\nvector_list2 = [[7,8,9],[10,11,12]]\nExpected 0.9897287473881233.\n\nLet's compute possibilities.\n\nPairwise cosine:\na=[1,2,3], b=[7,8,9]: dot=7+16+27=50; norms sqrt14 * sqrt194 = sqrt2716=52.115? cos=0.9594? Wait 50/52.115=0.9594.\na with c=[10,11,12]: dot=10+22+36=68; norm sqrt14 * sqrt365 = sqrt5110=71.484; cos=0.95126.\nd=[4,5,6] with b: dot=28+40+54=122; norm sqrt77 * sqrt194 = sqrt14938=122.221; cos=0.99819.\nd with c: dot=40+55+72=167; norm sqrt77 * sqrt365 = sqrt28105=167.645; cos=0.99615.\nAverage pairwise = (0.9594+0.9513+0.9982+0.9962)/4 = 0.9763 not expected.\n\nMean vector of list1 = [2.5,3.5,4.5]; list2=[8.5,9.5,10.5]. Cosine: dot=21.25+33.25+47.25=101.75; norm1 sqrt(6.25+12.25+20.25)=sqrt38.75=6.22495; norm2 sqrt(72.25+90.25+110.25)=sqrt272.75=16.515; product=102.8? cos=0.9897 likely expected. Let's calculate: 6.2249498*16.51514=102.8? 101.75/102.8=0.9898. Yes expected 0.9897287473881233. So n_similarity computes cosine similarity between mean vectors (centroids) of each list. Gensim n_similarity indeed maybe mean vectors. Let's confirm: gensim `n_similarity` docs: \"Compute cosine similarity between two sets of words.\" Implementation:\n```\nif len(ws1) == 0 or len(ws2) == 0:\n    raise ZeroDivisionError(...)\nreturn np.sum([self.similarity(w1, w2) for w1 in ws1 for w2 in ws2]) / (len(ws1) * len(ws2))\n```\nWait that would average pairwise, not expected. Maybe gensim uses `matutils.unitvec(np.array([self[w] for w in ws1]).mean(axis=0))`? Let's recall from gensim: In KeyedVectors:\n```\ndef n_similarity(self, ws1, ws2):\n    if len(ws1) == 0 or len(ws2) == 0:\n        raise ZeroDivisionError(...)\n    return np.sum([self.similarity(w1, w2) for w1 in ws1 for w2 in ws2]) / (len(ws1) * len(ws2))\n```\nHmm maybe older gensim? Let's compute expected maybe average pairwise? We got 0.9763 not 0.9897. So expected is centroid cosine. Let's compute exact to ensure. Mean1 = [2.5,3.5,4.5], mean2=[8.5,9.5,10.5]. dot = 2.5*8.5=21.25; 3.5*9.5=33.25; 4.5*10.5=47.25 total 101.75. norm1^2=6.25+12.25+20.25=38.75. norm2^2=72.25+90.25+110.25=272.75. product sqrt(38.75*272.75). 38.75*272.75 =? 272.75*38 =10364.5; +0.75*272.75=204.5625 total 10569.0625. sqrt = 102.806? 102.806^2=10569.07. 101.75/102.806=0.989728. Yes.\n\nSo n_similarity = similarity(mean(vector_list_1), mean(vector_list_2)). Need handle empty? Could raise ZeroDivisionError? Not specified. We can implement robust maybe if empty return? But docstring no. Gensim raises ZeroDivisionError. We can include.\n\ncompute_idf_weight_dict(total_num, number_dict): expected for total_num=2, {'key1':0.1,'key2':0.5} -> {'key1': 1.0033021088637848, 'key2': 0.6931471805599453}. Formula docstring says log(total_num+1/count+1) ambiguous. Expected: key1 count=0.1: log((2+1)/(0.1+1)) = log(3/1.1)=log(2.72727)=1.00330210886. key2: log(3/1.5)=log(2)=0.693147. So formula log((total_num+1)/(count+1)). Use math.log or np.log. Return dict. Need preserve keys. Use `math.log((total_num + 1) / (count + 1))`. If count maybe? number_dict values floats. Good.\n\nNeed include imports. The skeleton imports numpy, matutils, dot, array. We can use np. Need maybe matutils not used. Fine.\n\nNeed implement similarity. Could use `dot(vector_1, vector_2) / (np.linalg.norm(vector_1) * np.linalg.norm(vector_2))`. Return float. If zero norm? Could return 0.0? Gensim cossim may raise? Let's think edge cases. The prompt says cover every method and edge case described. No zero edge described. But robust: if norm product == 0 return 0.0. However expected maybe matutils.cossim returns 0? Let's check gensim matutils.cossim: \n```\ndef cossim(vec1, vec2):\n    vec1 = unitvec(vec1)\n    vec2 = unitvec(vec2)\n    return np.dot(vec1, vec2)\n```\nunitvec returns zero vector if norm zero? Actually unitvec: if norm == 0: return vec. Then dot zero. So 0.0. Good.\n\ncosine_similarities: Could use `np.array([VectorUtil.similarity(vector_1, v) for v in vectors_all])`. If vectors_all empty return np.array([]). Expected list? Docstring says numpy.ndarray. Example prints `[0.97463185 0.95941195]` (numpy array repr). Good.\n\nn_similarity: mean vectors. Use `np.mean(vector_list_1, axis=0)`? If list of arrays. If empty, np.mean gives nan warning. Better check. Gensim raises ZeroDivisionError. We can raise ZeroDivisionError(\"...\"). But maybe tests expect? Not specified. Could implement:\n```\nif len(vector_list_1) == 0 or len(vector_list_2) == 0:\n    raise ZeroDivisionError(\"...\")\nmean_1 = np.mean(np.array(vector_list_1), axis=0)\nmean_2 = np.mean(np.array(vector_list_2), axis=0)\nreturn VectorUtil.similarity(mean_1, mean_2)\n```\nReturn float. Expected 0.9897287473881233. Let's verify with np.mean and similarity. Should.\n\nPotential issue: `np.mean(vector_list_1, axis=0)` works on list of arrays. Good.\n\nNeed maybe use `matutils.cossim`? Not necessary. But imports include matutils. Could use `matutils.cossim` for similarity? Let's see if matutils.cossim handles numpy arrays. It likely does. But simple numpy safer.\n\nNeed return only code block. Ensure no explanations. Include imports. Full class.\n\nLet's craft final code. Need maybe type hints? Not necessary. Use `math` import. Could use `np.log`. Use `math.log`. Include `import math`.\n\nPotential subtlety: `similarity` expected `0.7071067811865475` exactly. Our dot/(norm*norm) yields 0.7071067811865475? Let's check: dot=1, norm sqrt2 * 1 = 1.4142135623730951, 1/ = 0.7071067811865475. Good.\n\ncosine_similarities expected [0.97463185 0.95941195]. Our values: vector1 [1,2,3], [4,5,6]: dot=32, norm sqrt14*sqrt77 = sqrt1078=32.8329, cos=0.974631846. [7,8,9]: dot=50, norm sqrt14*sqrt194=sqrt2716=52.115, cos=0.959411945. Good.\n\nn_similarity expected. Good.\n\ncompute_idf: Use `math.log((total_num + 1) / (count + 1))`. For key1 3/1.1 = 2.727272727272727; log = 1.0033021088637848. key2 3/1.5=2; log=0.6931471805599453. Good.\n\nNeed maybe if count is -1? no.\n\nLet's final.",
+          "usage": {
+            "prompt_tokens": 842,
+            "completion_tokens": 3489,
+            "total_tokens": 4331,
+            "cost": 0.00112248,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00112248,
+              "upstream_inference_prompt_cost": 0.00007578,
+              "upstream_inference_completions_cost": 0.0010467
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2547,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 11543.43,
+          "http_attempts": 1
+        },
+        "code": "import math\nimport numpy as np\nfrom gensim import matutils\nfrom numpy import dot, array\n\n\nclass VectorUtil:\n    \"\"\"\n    The class provides vector operations, including calculating similarity, cosine similarities, average similarity, and IDF weights.\n    \"\"\"\n\n    @staticmethod\n    def similarity(vector_1, vector_2):\n        \"\"\"\n        Compute the cosine similarity between one vector and another vector.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vector_2: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and `vector_2`\n        >>> vector_1 = np.array([1, 1])\n        >>> vector_2 = np.array([1, 0])\n        >>> VectorUtil.similarity(vector_1, vector_2)\n        0.7071067811865475\n        \"\"\"\n        norm_1 = np.linalg.norm(vector_1)\n        norm_2 = np.linalg.norm(vector_2)\n        denominator = norm_1 * norm_2\n        if denominator == 0:\n            return 0.0\n        return float(dot(vector_1, vector_2) / denominator)\n\n    @staticmethod\n    def cosine_similarities(vector_1, vectors_all):\n        \"\"\"\n        Compute cosine similarities between one vector and a set of other vectors.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vectors_all: list of numpy.ndarray, For each row in vectors_all, distance from vector_1 is computed, expected shape (num_vectors, dim).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and each row in `vectors_all`, shape (num_vectors,).\n        >>> vector1 = np.array([1, 2, 3])\n        >>> vectors_all = [np.array([4, 5, 6]), np.array([7, 8, 9])]\n        >>> VectorUtil.cosine_similarities(vector1, vectors_all)\n        [0.97463185 0.95941195]\n        \"\"\"\n        return np.array(\n            [VectorUtil.similarity(vector_1, vector) for vector in vectors_all],\n            dtype=float\n        )\n\n    @staticmethod\n    def n_similarity(vector_list_1, vector_list_2):\n        \"\"\"\n        Compute cosine similarity between two sets of vectors.\n        :param vector_list_1: list of numpy vector\n        :param vector_list_2: list of numpy vector\n        :return: numpy.ndarray, Similarities between vector_list_1 and vector_list_2.\n        >>> vector_list1 = [np.array([1, 2, 3]), np.array([4, 5, 6])]\n        >>> vector_list2 = [np.array([7, 8, 9]), np.array([10, 11, 12])]\n        >>> VectorUtil.n_similarity(vector_list1, vector_list2)\n        0.9897287473881233\n        \"\"\"\n        if len(vector_list_1) == 0 or len(vector_list_2) == 0:\n            raise ZeroDivisionError(\"Vector lists must not be empty.\")\n\n        mean_vector_1 = np.mean(np.asarray(vector_list_1), axis=0)\n        mean_vector_2 = np.mean(np.asarray(vector_list_2), axis=0)\n        return VectorUtil.similarity(mean_vector_1, mean_vector_2)\n\n    @staticmethod\n    def compute_idf_weight_dict(total_num, number_dict):\n        \"\"\"\n        Calculate log(total_num+1/count+1) for each count in number_dict\n        :param total_num: int\n        :param number_dict: dict\n        :return: dict\n        >>> num_dict = {'key1':0.1, 'key2':0.5}\n        >>> VectorUtil.compute_idf_weight_dict(2, num_dict)\n        {'key1': 1.0033021088637848, 'key2': 0.6931471805599453}\n        \"\"\"\n        return {\n            key: math.log((total_num + 1) / (count + 1))\n            for key, count in number_dict.items()\n        }",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 728.1,
+          "phase": "unittest",
+          "tests_run": 22,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "VectorUtilTestSimilarity": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "VectorUtilTestCosineSimilarities": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "VectorUtilTestNSimilarity": {
+              "testsRun": 6,
+              "errors": 0,
+              "failures": 0
+            },
+            "VectorUtilTestComputeIdfWeightDict": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "VectorUtilTest": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": {
+          "model": "typesafe/jev-1.16-20261216",
+          "provider": "openrouter",
+          "duration_ms": 463.04,
+          "usage": {
+            "input_tokens": 2766,
+            "output_tokens": 79,
+            "total_tokens": 2845
+          },
+          "summary": {
+            "action": "escalate",
+            "composite": 0.631,
+            "safe_to_apply": 0.6,
+            "reason_codes": [
+              "confidence_below_review"
+            ],
+            "limiting_rubrics": [
+              "correctness"
+            ],
+            "scores": {
+              "correctness": {
+                "score": 1.49,
+                "confidence": 0.24
+              },
+              "spec_match": {
+                "score": 1.19,
+                "confidence": 0.32
+              },
+              "test_gap": {
+                "score": 1.87,
+                "confidence": 0.8
+              },
+              "blast_radius": {
+                "score": 0.07,
+                "confidence": 0.9
+              },
+              "safe_to_apply": 0.6
+            }
+          },
+          "payload": {
+            "tool": "secondjudge_review",
+            "model": "typesafe/jev-1.16-20261216",
+            "model_status": "verified",
+            "provider": "openrouter",
+            "truncated": false,
+            "safe_to_apply": 0.6,
+            "scores": {
+              "correctness": {
+                "score": 1.49,
+                "confidence": 0.24,
+                "probabilities": {
+                  "0": 0.2,
+                  "1": 0.11,
+                  "2": 0.69
+                }
+              },
+              "spec_match": {
+                "score": 1.19,
+                "confidence": 0.32,
+                "probabilities": {
+                  "0": 0.13,
+                  "1": 0.55,
+                  "2": 0.32
+                }
+              },
+              "test_gap": {
+                "score": 1.87,
+                "confidence": 0.8,
+                "probabilities": {
+                  "0": 0.03,
+                  "1": 0.07,
+                  "2": 0.9
+                }
+              },
+              "blast_radius": {
+                "score": 0.07,
+                "confidence": 0.9,
+                "probabilities": {
+                  "0": 0.94,
+                  "1": 0.05,
+                  "2": 0.01
+                }
+              }
+            },
+            "weights": {
+              "correctness": 0.4,
+              "spec_match": 0.3,
+              "test_gap": 0.15,
+              "blast_radius": 0.15
+            },
+            "thresholds": {
+              "auto_accept": 0.8,
+              "review_at": 0.5,
+              "composite_floor": 0.7
+            },
+            "action": "escalate",
+            "composite": 0.631,
+            "reason_codes": [
+              "confidence_below_review"
+            ],
+            "limiting_rubrics": [
+              "correctness"
+            ],
+            "usage": {
+              "input_tokens": 2766,
+              "output_tokens": 79
+            }
+          }
+        }
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class VectorUtil in the following code.\n\n```python\nimport numpy as np\nfrom gensim import matutils\nfrom numpy import dot, array\n\nclass VectorUtil:\n    \"\"\"\n    The class provides vector operations, including calculating similarity, cosine similarities, average similarity, and IDF weights.\n    \"\"\"\n\n    @staticmethod\n    def similarity(vector_1, vector_2):\n        \"\"\"\n        Compute the cosine similarity between one vector and another vector.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vector_2: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and `vector_2`\n        >>> vector_1 = np.array([1, 1])\n        >>> vector_2 = np.array([1, 0])\n        >>> VectorUtil.similarity(vector_1, vector_2)\n        0.7071067811865475\n        \"\"\"\n\n\n    @staticmethod\n    def cosine_similarities(vector_1, vectors_all):\n        \"\"\"\n        Compute cosine similarities between one vector and a set of other vectors.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vectors_all: list of numpy.ndarray, For each row in vectors_all, distance from vector_1 is computed, expected shape (num_vectors, dim).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and each row in `vectors_all`, shape (num_vectors,).\n        >>> vector1 = np.array([1, 2, 3])\n        >>> vectors_all = [np.array([4, 5, 6]), np.array([7, 8, 9])]\n        >>> VectorUtil.cosine_similarities(vector1, vectors_all)\n        [0.97463185 0.95941195]\n        \"\"\"\n\n\n    @staticmethod\n    def n_similarity(vector_list_1, vector_list_2):\n        \"\"\"\n        Compute cosine similarity between two sets of vectors.\n        :param vector_list_1: list of numpy vector\n        :param vector_list_2: list of numpy vector\n        :return: numpy.ndarray, Similarities between vector_list_1 and vector_list_2.\n        >>> vector_list1 = [np.array([1, 2, 3]), np.array([4, 5, 6])]\n        >>> vector_list2 = [np.array([7, 8, 9]), np.array([10, 11, 12])]\n        >>> VectorUtil.n_similarity(vector_list1, vector_list2)\n        0.9897287473881233\n        \"\"\"\n\n\n    @staticmethod\n    def compute_idf_weight_dict(total_num, number_dict):\n        \"\"\"\n        Calculate log(total_num+1/count+1) for each count in number_dict\n        :param total_num: int\n        :param number_dict: dict\n        :return: dict\n        >>> num_dict = {'key1':0.1, 'key2':0.5}\n        >>> VectorUtil.compute_idf_weight_dict(2, num_dict)\n        {'key1': 1.0033021088637848, 'key2': 0.6931471805599453}\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nimport math\nimport numpy as np\nfrom gensim import matutils\nfrom numpy import dot, array\n\n\nclass VectorUtil:\n    \"\"\"\n    The class provides vector operations, including calculating similarity, cosine similarities, average similarity, and IDF weights.\n    \"\"\"\n\n    @staticmethod\n    def similarity(vector_1, vector_2):\n        \"\"\"\n        Compute the cosine similarity between one vector and another vector.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vector_2: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and `vector_2`\n        >>> vector_1 = np.array([1, 1])\n        >>> vector_2 = np.array([1, 0])\n        >>> VectorUtil.similarity(vector_1, vector_2)\n        0.7071067811865475\n        \"\"\"\n        norm_1 = np.linalg.norm(vector_1)\n        norm_2 = np.linalg.norm(vector_2)\n        denominator = norm_1 * norm_2\n        if denominator == 0:\n            return 0.0\n        return float(dot(vector_1, vector_2) / denominator)\n\n    @staticmethod\n    def cosine_similarities(vector_1, vectors_all):\n        \"\"\"\n        Compute cosine similarities between one vector and a set of other vectors.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vectors_all: list of numpy.ndarray, For each row in vectors_all, distance from vector_1 is computed, expected shape (num_vectors, dim).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and each row in `vectors_all`, shape (num_vectors,).\n        >>> vector1 = np.array([1, 2, 3])\n        >>> vectors_all = [np.array([4, 5, 6]), np.array([7, 8, 9])]\n        >>> VectorUtil.cosine_similarities(vector1, vectors_all)\n        [0.97463185 0.95941195]\n        \"\"\"\n        return np.array(\n            [VectorUtil.similarity(vector_1, vector) for vector in vectors_all],\n            dtype=float\n        )\n\n    @staticmethod\n    def n_similarity(vector_list_1, vector_list_2):\n        \"\"\"\n        Compute cosine similarity between two sets of vectors.\n        :param vector_list_1: list of numpy vector\n        :param vector_list_2: list of numpy vector\n        :return: numpy.ndarray, Similarities between vector_list_1 and vector_list_2.\n        >>> vector_list1 = [np.array([1, 2, 3]), np.array([4, 5, 6])]\n        >>> vector_list2 = [np.array([7, 8, 9]), np.array([10, 11, 12])]\n        >>> VectorUtil.n_similarity(vector_list1, vector_list2)\n        0.9897287473881233\n        \"\"\"\n        if len(vector_list_1) == 0 or len(vector_list_2) == 0:\n            raise ZeroDivisionError(\"Vector lists must not be empty.\")\n\n        mean_vector_1 = np.mean(np.asarray(vector_list_1), axis=0)\n        mean_vector_2 = np.mean(np.asarray(vector_list_2), axis=0)\n        return VectorUtil.similarity(mean_vector_1, mean_vector_2)\n\n    @staticmethod\n    def compute_idf_weight_dict(total_num, number_dict):\n        \"\"\"\n        Calculate log(total_num+1/count+1) for each count in number_dict\n        :param total_num: int\n        :param number_dict: dict\n        :return: dict\n        >>> num_dict = {'key1':0.1, 'key2':0.5}\n        >>> VectorUtil.compute_idf_weight_dict(2, num_dict)\n        {'key1': 1.0033021088637848, 'key2': 0.6931471805599453}\n        \"\"\"\n        return {\n            key: math.log((total_num + 1) / (count + 1))\n            for key, count in number_dict.items()\n        }\n```"
+          },
+          {
+            "role": "user",
+            "content": "Second Judge reviewed your proposed implementation in a separate MCP call. Its result is:\n{\"action\":\"escalate\",\"composite\":0.631,\"safe_to_apply\":0.6,\"reason_codes\":[\"confidence_below_review\"],\"limiting_rubrics\":[\"correctness\"],\"scores\":{\"correctness\":{\"score\":1.49,\"confidence\":0.24},\"spec_match\":{\"score\":1.19,\"confidence\":0.32},\"test_gap\":{\"score\":1.87,\"confidence\":0.8},\"blast_radius\":{\"score\":0.07,\"confidence\":0.9},\"safe_to_apply\":0.6}}\n\nUse this feedback to correct any concrete correctness or specification issues. If it identifies no defect, keep the implementation unchanged. Return only the complete final Python class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797536819-FarW5cNSIeuH08mxlywD",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Cohere",
+          "finish_reason": "stop",
+          "content": "```python\nimport math\nimport numpy as np\nfrom gensim import matutils\nfrom numpy import dot, array\n\n\nclass VectorUtil:\n    \"\"\"\n    The class provides vector operations, including calculating similarity, cosine similarities, average similarity, and IDF weights.\n    \"\"\"\n\n    @staticmethod\n    def similarity(vector_1, vector_2):\n        \"\"\"\n        Compute the cosine similarity between one vector and another vector.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vector_2: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and `vector_2`\n        >>> vector_1 = np.array([1, 1])\n        >>> vector_2 = np.array([1, 0])\n        >>> VectorUtil.similarity(vector_1, vector_2)\n        0.7071067811865475\n        \"\"\"\n        vector_1 = np.asarray(vector_1, dtype=float)\n        vector_2 = np.asarray(vector_2, dtype=float)\n        norm_1 = np.linalg.norm(vector_1)\n        norm_2 = np.linalg.norm(vector_2)\n        denominator = norm_1 * norm_2\n        if denominator == 0:\n            return 0.0\n        return float(dot(vector_1, vector_2) / denominator)\n\n    @staticmethod\n    def cosine_similarities(vector_1, vectors_all):\n        \"\"\"\n        Compute cosine similarities between one vector and a set of other vectors.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vectors_all: list of numpy.ndarray, For each row in vectors_all, distance from vector_1 is computed, expected shape (num_vectors, dim).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and each row in `vectors_all`, shape (num_vectors,).\n        >>> vector1 = np.array([1, 2, 3])\n        >>> vectors_all = [np.array([4, 5, 6]), np.array([7, 8, 9])]\n        >>> VectorUtil.cosine_similarities(vector1, vectors_all)\n        [0.97463185 0.95941195]\n        \"\"\"\n        return np.array(\n            [VectorUtil.similarity(vector_1, vector) for vector in vectors_all],\n            dtype=float\n        )\n\n    @staticmethod\n    def n_similarity(vector_list_1, vector_list_2):\n        \"\"\"\n        Compute cosine similarity between two sets of vectors.\n        :param vector_list_1: list of numpy vector\n        :param vector_list_2: list of numpy vector\n        :return: numpy.ndarray, Similarities between vector_list_1 and vector_list_2.\n        >>> vector_list1 = [np.array([1, 2, 3]), np.array([4, 5, 6])]\n        >>> vector_list2 = [np.array([7, 8, 9]), np.array([10, 11, 12])]\n        >>> VectorUtil.n_similarity(vector_list1, vector_list2)\n        0.9897287473881233\n        \"\"\"\n        if len(vector_list_1) == 0 or len(vector_list_2) == 0:\n            raise ZeroDivisionError(\"Vector lists must not be empty.\")\n\n        mean_vector_1 = np.mean(np.asarray(vector_list_1, dtype=float), axis=0)\n        mean_vector_2 = np.mean(np.asarray(vector_list_2, dtype=float), axis=0)\n        return VectorUtil.similarity(mean_vector_1, mean_vector_2)\n\n    @staticmethod\n    def compute_idf_weight_dict(total_num, number_dict):\n        \"\"\"\n        Calculate log(total_num+1/count+1) for each count in number_dict\n        :param total_num: int\n        :param number_dict: dict\n        :return: dict\n        >>> num_dict = {'key1':0.1, 'key2':0.5}\n        >>> VectorUtil.compute_idf_weight_dict(2, num_dict)\n        {'key1': 1.0033021088637848, 'key2': 0.6931471805599453}\n        \"\"\"\n        return {\n            key: math.log((total_num + 1) / (count + 1))\n            for key, count in number_dict.items()\n        }\n```",
+          "reasoning": "The judge escalated with low confidence, correctness score 1.49. Let me think about what could be wrong.\n\nThe docstring says \"Calculate log(total_num+1/count+1)\" — ambiguous. The example: total_num=2, count=0.1 → log(3/1.1) = log(2.7272) = 1.0033021088637848. Yes matches. count=0.5 → log(3/1.5) = log(2) = 0.693147. Matches. So my formula is right.\n\nn_similarity: mean of vectors then cosine similarity. Let's check: mean1 = [2.5, 3.5, 4.5], mean2 = [8.5, 9.5, 10.5]. dot = 2.5*8.5+3.5*9.5+4.5*10.5 = 21.25+33.25+47.25 = 101.75. norm1 = sqrt(6.25+12.25+20.25)=sqrt(38.75)=6.2249. norm2 = sqrt(72.25+90.25+110.25)=sqrt(272.75)=16.5151. product = 102.80... 101.75/102.80 = 0.98978. Matches 0.9897287473881233. Good.\n\ncosine_similarities: returns np.array. Example shows [0.97463185 0.95941195]. Fine.\n\nsimilarity: returns float. Example 0.7071067811865475. Fine.\n\nPotential issue: gensim matutils import may fail in newer gensim? Not our concern. But maybe the original implementation used matutils.cossim. Actually the original gensim VectorUtil (from gensim's similarity_metrics or word2vec) uses:\n\n```python\n@staticmethod\ndef similarity(vector_1, vector_2):\n    return dot(matutils.unitvec(vector_1), matutils.unitvec(vector_2))\n```\n\nHmm, but our implementation is equivalent.\n\nOne concern: `np.mean(np.asarray(vector_list_1), axis=0)` — if vectors are lists of different lengths, error. Fine.\n\nAnother concern: n_similarity return type — docstring says numpy.ndarray but example shows float. We return float. Fine.\n\nPotential issue: cosine_similarities with empty vectors_all returns empty array. Fine.\n\nMaybe the issue is that `similarity` should handle zero vectors — we return 0.0. Fine.\n\nMaybe the judge is concerned about the `math.log` vs `np.log`? Both fine.\n\nHmm, what about the docstring \"log(total_num+1/count+1)\" — could be interpreted as log(total_num + 1/count + 1)? But example confirms our interpretation.\n\nWhat about `total_num` being int and count float — fine.\n\nOne possible spec issue: `cosine_similarities` docstring says \"expected shape (num_vectors, dim)\" and returns numpy.ndarray. We return np.array of floats. Good.\n\nMaybe the issue is that the original gensim implementation of n_similarity raises ZeroDivisionError when lists are empty — we do that.\n\nActually, in gensim's `matutils.cossim`, zero vectors return 0.0. Fine.\n\nLet me consider: maybe the judge wants `similarity` to use `matutils.unitvec` and `dot` since imports are given. But functionally equivalent.\n\nCould there be an issue with `np.linalg.norm` on integer arrays? No, returns float.\n\nHmm, one subtle thing: in `similarity`, if vector_1 and vector_2 are lists (not ndarray), `dot` works, `np.linalg.norm` works. Fine.\n\nWhat about `n_similarity` when vector_list_1 contains vectors of different dims? Not relevant.\n\nMaybe the concern is that `n_similarity` should compute mean of unit vectors? Let's check: gensim's n_similarity:\n\n```python\n@staticmethod\ndef n_similarity(vector_list_1, vector_list_2):\n    if not (len(vector_list_1) and len(vector_list_2)):\n        raise ZeroDivisionError(...)\n    return dot(matutils.unitvec(array(vector_list_1).mean(axis=0)),\n               matutils.unitvec(array(vector_list_2).mean(axis=0)))\n```\n\nThat's exactly what we do. Good.\n\nSo the implementation seems correct. The judge's escalation is due to low confidence, not a concrete defect. The instruction says: \"If it identifies no defect, keep the implementation unchanged.\"\n\nBut maybe I should double-check the `compute_idf_weight_dict` return type: dict with float values. Yes.\n\nOne thing: `math.log` returns float. Good.\n\nMaybe the issue is that `cosine_similarities` should return a list? Docstring says numpy.ndarray. Example output shows `[0.97463185 0.95941195]` which is numpy array repr. Good.\n\nI think the implementation is fine. However, to be safe, maybe use `matutils.unitvec` for similarity to match gensim conventions and handle zero vectors gracefully. Actually `matutils.unitvec` on zero vector returns zero vector (with warning?), then dot = 0. That's fine too.\n\nLet me consider whether `similarity` should return `np.float64` vs float. Example shows 0.7071067811865475 which is float repr. Fine.\n\nI'll keep the implementation mostly unchanged, but perhaps make it more robust: use `matutils.unitvec`? Hmm, `matutils.unitvec` may raise on zero vector? Let me recall: gensim's `unitvec` does `vec / norm` and if norm == 0 returns vec (zeros). Actually in gensim:\n\n```python\ndef unitvec(vec, norm='l2'):\n    ...\n    if norm == 'l2':\n        vec /= sqrt((vec*vec).sum())\n```\n\nIf zero, division by zero → nan. So our explicit check is better.\n\nI'll keep unchanged. But maybe add handling for `vectors_all` being a numpy 2D array — iterating over rows works.\n\nOne more: `n_similarity` with numpy arrays of ints — mean gives float. Fine.\n\nI think keep unchanged. But the judge said \"escalate\" with correctness 1.49 — maybe there's a subtle issue with `compute_idf_weight_dict` when count is 0? log((total+1)/1) fine.\n\nWait — maybe the issue is that the docstring says \"log(total_num+1/count+1)\" and the original gensim implementation is:\n\n```python\n@staticmethod\ndef compute_idf_weight_dict(total_num, number_dict):\n    return {key: math.log((total_num + 1) / (count + 1)) for key, count in number_dict.items()}\n```\n\nYes that's what we have.\n\nHmm, maybe the judge's low confidence is just noise. I'll keep the implementation, perhaps with minor robustness improvements that don't change behavior.\n\nActually, one potential issue: `np.mean(np.asarray(vector_list_1), axis=0)` — if vector_list_1 is a list of numpy arrays, `np.asarray` creates 2D array. Fine. But if the list contains arrays of dtype object or ragged, error. Not relevant.\n\nLet me also consider: `similarity` returns `float(...)`. If dot returns numpy scalar, float() converts. Good.\n\nI'll return the same implementation. Maybe I'll add a small guard in `cosine_similarities` for empty list returning empty array — already works.\n\nActually, let me reconsider `n_similarity` return: docstring says \"numpy.ndarray, Similarities between vector_list_1 and vector_list_2.\" but example shows scalar. We return float. Fine.\n\nI'll keep it. Perhaps I can make `similarity` use `matutils.unitvec` to align with gensim, but our version is equivalent and safer. Keep.\n\nFinal answer: same code. Maybe I'll slightly adjust to use `np.dot` and handle zero norms. Already done.\n\nI'll output the same implementation.",
+          "usage": {
+            "prompt_tokens": 1966,
+            "completion_tokens": 2754,
+            "total_tokens": 4720,
+            "cost": 0.00147376,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 1024,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00147376,
+              "upstream_inference_prompt_cost": 0.00009676,
+              "upstream_inference_completions_cost": 0.001377
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1771,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 7443.03,
+          "http_attempts": 1
+        },
+        "code": "import math\nimport numpy as np\nfrom gensim import matutils\nfrom numpy import dot, array\n\n\nclass VectorUtil:\n    \"\"\"\n    The class provides vector operations, including calculating similarity, cosine similarities, average similarity, and IDF weights.\n    \"\"\"\n\n    @staticmethod\n    def similarity(vector_1, vector_2):\n        \"\"\"\n        Compute the cosine similarity between one vector and another vector.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vector_2: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and `vector_2`\n        >>> vector_1 = np.array([1, 1])\n        >>> vector_2 = np.array([1, 0])\n        >>> VectorUtil.similarity(vector_1, vector_2)\n        0.7071067811865475\n        \"\"\"\n        vector_1 = np.asarray(vector_1, dtype=float)\n        vector_2 = np.asarray(vector_2, dtype=float)\n        norm_1 = np.linalg.norm(vector_1)\n        norm_2 = np.linalg.norm(vector_2)\n        denominator = norm_1 * norm_2\n        if denominator == 0:\n            return 0.0\n        return float(dot(vector_1, vector_2) / denominator)\n\n    @staticmethod\n    def cosine_similarities(vector_1, vectors_all):\n        \"\"\"\n        Compute cosine similarities between one vector and a set of other vectors.\n        :param vector_1: numpy.ndarray, Vector from which similarities are to be computed, expected shape (dim,).\n        :param vectors_all: list of numpy.ndarray, For each row in vectors_all, distance from vector_1 is computed, expected shape (num_vectors, dim).\n        :return: numpy.ndarray, Contains cosine distance between `vector_1` and each row in `vectors_all`, shape (num_vectors,).\n        >>> vector1 = np.array([1, 2, 3])\n        >>> vectors_all = [np.array([4, 5, 6]), np.array([7, 8, 9])]\n        >>> VectorUtil.cosine_similarities(vector1, vectors_all)\n        [0.97463185 0.95941195]\n        \"\"\"\n        return np.array(\n            [VectorUtil.similarity(vector_1, vector) for vector in vectors_all],\n            dtype=float\n        )\n\n    @staticmethod\n    def n_similarity(vector_list_1, vector_list_2):\n        \"\"\"\n        Compute cosine similarity between two sets of vectors.\n        :param vector_list_1: list of numpy vector\n        :param vector_list_2: list of numpy vector\n        :return: numpy.ndarray, Similarities between vector_list_1 and vector_list_2.\n        >>> vector_list1 = [np.array([1, 2, 3]), np.array([4, 5, 6])]\n        >>> vector_list2 = [np.array([7, 8, 9]), np.array([10, 11, 12])]\n        >>> VectorUtil.n_similarity(vector_list1, vector_list2)\n        0.9897287473881233\n        \"\"\"\n        if len(vector_list_1) == 0 or len(vector_list_2) == 0:\n            raise ZeroDivisionError(\"Vector lists must not be empty.\")\n\n        mean_vector_1 = np.mean(np.asarray(vector_list_1, dtype=float), axis=0)\n        mean_vector_2 = np.mean(np.asarray(vector_list_2, dtype=float), axis=0)\n        return VectorUtil.similarity(mean_vector_1, mean_vector_2)\n\n    @staticmethod\n    def compute_idf_weight_dict(total_num, number_dict):\n        \"\"\"\n        Calculate log(total_num+1/count+1) for each count in number_dict\n        :param total_num: int\n        :param number_dict: dict\n        :return: dict\n        >>> num_dict = {'key1':0.1, 'key2':0.5}\n        >>> VectorUtil.compute_idf_weight_dict(2, num_dict)\n        {'key1': 1.0033021088637848, 'key2': 0.6931471805599453}\n        \"\"\"\n        return {\n            key: math.log((total_num + 1) / (count + 1))\n            for key, count in number_dict.items()\n        }",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 939.16,
+          "phase": "unittest",
+          "tests_run": 22,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "VectorUtilTestSimilarity": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "VectorUtilTestCosineSimilarities": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "VectorUtilTestNSimilarity": {
+              "testsRun": 6,
+              "errors": 0,
+              "failures": 0
+            },
+            "VectorUtilTestComputeIdfWeightDict": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "VectorUtilTest": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": {
+          "model": "typesafe/jev-1.16-20261216",
+          "provider": "openrouter",
+          "duration_ms": 483.75,
+          "usage": {
+            "input_tokens": 2802,
+            "output_tokens": 79,
+            "total_tokens": 2881
+          },
+          "summary": {
+            "action": "escalate",
+            "composite": 0.65475,
+            "safe_to_apply": 0.61,
+            "reason_codes": [
+              "confidence_below_review"
+            ],
+            "limiting_rubrics": [
+              "spec_match"
+            ],
+            "scores": {
+              "correctness": {
+                "score": 1.56,
+                "confidence": 0.34
+              },
+              "spec_match": {
+                "score": 1.23,
+                "confidence": 0.31
+              },
+              "test_gap": {
+                "score": 1.84,
+                "confidence": 0.76
+              },
+              "blast_radius": {
+                "score": 0.05,
+                "confidence": 0.91
+              },
+              "safe_to_apply": 0.61
+            }
+          },
+          "payload": {
+            "tool": "secondjudge_review",
+            "model": "typesafe/jev-1.16-20261216",
+            "model_status": "verified",
+            "provider": "openrouter",
+            "truncated": false,
+            "safe_to_apply": 0.61,
+            "scores": {
+              "correctness": {
+                "score": 1.56,
+                "confidence": 0.34,
+                "probabilities": {
+                  "0": 0.16,
+                  "1": 0.12,
+                  "2": 0.72
+                }
+              },
+              "spec_match": {
+                "score": 1.23,
+                "confidence": 0.31,
+                "probabilities": {
+                  "0": 0.12,
+                  "1": 0.54,
+                  "2": 0.34
+                }
+              },
+              "test_gap": {
+                "score": 1.84,
+                "confidence": 0.76,
+                "probabilities": {
+                  "0": 0.04,
+                  "1": 0.08,
+                  "2": 0.88
+                }
+              },
+              "blast_radius": {
+                "score": 0.05,
+                "confidence": 0.91,
+                "probabilities": {
+                  "0": 0.95,
+                  "1": 0.04,
+                  "2": 0.01
+                }
+              }
+            },
+            "weights": {
+              "correctness": 0.4,
+              "spec_match": 0.3,
+              "test_gap": 0.15,
+              "blast_radius": 0.15
+            },
+            "thresholds": {
+              "auto_accept": 0.8,
+              "review_at": 0.5,
+              "composite_floor": 0.7
+            },
+            "action": "escalate",
+            "composite": 0.65475,
+            "reason_codes": [
+              "confidence_below_review"
+            ],
+            "limiting_rubrics": [
+              "spec_match"
+            ],
+            "usage": {
+              "input_tokens": 2802,
+              "output_tokens": 79
+            }
+          }
+        }
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 2808,
+        "completion_tokens": 6243,
+        "total_tokens": 9051,
+        "cached_prompt_tokens": 1024,
+        "reasoning_tokens": 4318,
+        "cost_usd": 0.00259624,
+        "duration_ms": 18986.46
+      },
+      "judge": {
+        "calls": 2,
+        "input_tokens": 5568,
+        "output_tokens": 158,
+        "total_tokens": 5726,
+        "estimated_cost_usd": 0.0001,
+        "duration_ms": 946.79
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 1667.26
+      },
+      "total_tokens": 14777,
+      "estimated_total_cost_usd": 0.00269624
+    },
+    "duration_ms": 21606.15
+  },
+  "budget_after_task": {
+    "tokens": 204135,
+    "usd": 0.045685
+  }
+}
