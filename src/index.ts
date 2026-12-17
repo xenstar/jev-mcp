@@ -14,6 +14,11 @@ const args = process.argv.slice(2);
 const wantsHelp = args.includes("--help") || args.includes("-h");
 const wantsVersion = args.includes("--version") || args.includes("-v");
 
+if (args[0]?.toLowerCase() === "trajectory-eval") {
+  const { runTrajectoryEvalCli } = await import("./trajectory-eval.js");
+  process.exitCode = await runTrajectoryEvalCli(args.slice(1));
+} else {
+
 function packageVersion(): string {
   try {
     return (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
@@ -30,6 +35,8 @@ Usage:
   secondjudge-mcp http            Start one shared stateless HTTP server (/mcp)
   secondjudge-mcp serve           Alias for http
   secondjudge-mcp --http          Legacy flag for http mode
+  secondjudge-mcp trajectory-eval --input <runs.jsonl> [options]
+                                  Offline guard report; see trajectory-eval --help
   secondjudge-mcp --version       Print the package version
   secondjudge-mcp --help          Show this help
 
@@ -90,4 +97,5 @@ if (wantsHttp) {
   ]);
   serveStdio(createServer);
   console.error(`[secondjudge-mcp] ready — model ${MODEL} (${MODEL_STATUS})`);
+}
 }

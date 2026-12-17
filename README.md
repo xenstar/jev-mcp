@@ -78,7 +78,7 @@ The payoff: when your agent says "done", you can trust the evidence behind it an
 ## ✨ Features
 
 - [x] 🧑‍⚖️ **13 typed judgment tools**: verification, screening, review, gating, search by meaning, classification, extraction, audit, comparison, decisions, probability, and optional agent-trajectory evaluation in one MCP server.
-- [x] 🧭 **Optional trajectory evaluation**: `secondjudge_trajectory` uses LangChain's raven-1 Trajectory Model through OpenRouter to answer typed `noul`, `choice`, and `score` questions about an agent trajectory, with evidence spans mapped back to the trace. The other 12 tools keep the configured default decision model.
+- [x] 🧭 **Optional trajectory evaluation and guard reports**: `secondjudge_trajectory` uses LangChain's raven-1 Trajectory Model through OpenRouter to answer typed `noul`, `choice`, and `score` questions about an agent trajectory, with evidence spans mapped back to the trace. Send `preset: "guard"` instead of questions for a fail-closed `guard.action` (`continue` / `retry` / `review` / `stop`) with reason and signals, or aggregate saved runs offline with `secondjudge-mcp trajectory-eval` and compare against a baseline report. The other 12 tools keep the configured default decision model.
 - [x] 🎯 **Calibrated, fail-closed answers**: probability distributions, verdicts, confidence scores, and `auto` / `review` / `escalate` labels. Low-confidence or malformed answers never pass silently.
 - [x] ⚡ **Fast and cheap**: ~5 ms of local server overhead, with live OpenRouter calls typically 400–600 ms, for a fraction of a cent per check ([benchmarks](docs/BENCHMARKS.md)); cheap enough to re-check claims a frontier model is too slow or too expensive to verify.
 - [x] 🖼️ **Multimodal inputs**: attach text, images, audio, video, and PDFs (up to 16 media items per call) through OpenRouter or a compatible endpoint when your model supports that modality.
@@ -251,7 +251,7 @@ Thirteen purpose-built calls, all with typed results and fail-closed handling.
 | `secondjudge_audit` | Audits extracted values against their source before they are trusted. | Catching fabricated or omitted fields. |
 | `secondjudge_review` | Scores a proposed diff for correctness, spec match, test gap, and blast radius. | Before an agent calls a task done. |
 | `secondjudge_gate` | Reviews the patch and verifies completion claims against supplied evidence in one call. | Before a merge or ship. |
-| `secondjudge_trajectory` | Evaluates an agent trajectory with typed `noul`, `choice`, and `score` questions using optional OpenRouter-hosted raven-1, returning answers plus evidence spans. | Reviewing long agent runs, debugging tool use, or judging behavior from a trace. |
+| `secondjudge_trajectory` | Evaluates an agent trajectory with typed `noul`, `choice`, and `score` questions using optional OpenRouter-hosted raven-1, returning answers plus evidence spans. `preset: "guard"` returns a fail-closed recommended `guard.action`. | Reviewing long agent runs, debugging tool use, or judging behavior from a trace. |
 
 Every general decision-model tool accepts optional multimodal `media` attachments (text, images, audio, video, PDFs) when the provider and model support them, up to 16 items per call. `secondjudge_trajectory` is separate: it requires `OPENROUTER_API_KEY` and sends the trajectory itself to raven-1 via OpenRouter `POST /api/v1/decisions`; the other 12 tools keep `SECONDJUDGE_MCP_MODEL` (default `jev-1.16.0`).
 
@@ -332,6 +332,15 @@ Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and mo
 - **Jev/System One-compatible endpoints**: your own endpoint, key, and model with `SECONDJUDGE_PROVIDER=compatible`.
 
 **Trajectory evaluation (optional):** `secondjudge_trajectory` calls LangChain's raven-1 Trajectory Model (beta; free until 2027-01-01 00:00 UTC) through OpenRouter `POST /api/v1/decisions`. Set `OPENROUTER_API_KEY`; the model defaults to `langchain/raven-1`. Send a trajectory (LangSmith, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, or ATIF; up to 5M tokens / 40 MB) and 1-10 typed `noul`, `choice`, or `score` questions. Each answer includes optional probabilities, confidence, legend, and evidence spans; malformed answers or refusals fail closed. See [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory) for the request shape.
+
+**Trajectory guard and offline reports:** send `preset: "guard"` instead of `questions` for a built-in four-question check (safe to continue, failure mode, groundedness, recovery quality) and a `guard` block with `action` (`continue` / `retry` / `review` / `stop`), `reason`, normalized `policy`, and `signals`. Anything malformed, refused, low-confidence, or contradictory is `review`. Tune thresholds and mode lists with `guard_policy`. For saved runs, aggregate the same preset into a JSON report with baseline deltas:
+
+```sh
+secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --label prompt-v2
+secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseline baseline.json
+```
+
+Each JSONL line (or JSON-array entry) is `{"id": "optional", "label": "optional", "trajectory": ...}`. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md#trajectory-evaluation-raven-1) and [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory).
 
 Keys and model IDs keep their upstream names. Results report `model_status` as `verified`, `available`, or `unverified`. Thresholds are tuned to Jev defaults, so re-tune them when switching models.
 

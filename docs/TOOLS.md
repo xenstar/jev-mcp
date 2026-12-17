@@ -594,9 +594,44 @@ AGENT: There are no seats available on that flight.",
 - **Trajectory formats:** raven-1 detects LangSmith trajectory messages, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and ATIF from `trajectory`. Send a message array or an object with `messages`, `input`, or `steps`. For LangSmith, roles are `human`, `ai`, `system`, `tool`, or `unknown`, and content blocks are `text`, `reasoning`, `tool_call`, `invalid_tool_call`, or `image`. Images become `[image]` placeholders in human/tool messages; audio, video, file, and unknown-role content is omitted. raven-1 rejects bare strings, empty trajectories, mixed formats, and malformed messages. The tool also rejects empty shapes, bad items, mixed top-level `messages`/`steps`/`input`, and payloads over 40,000,000 bytes before spending a request.
 - **Questions:** 1-10 questions per call, each a `noul` (`instructions` plus optional `criteria: { true?, false? }`), `choice` (`instructions` plus a `criteria` map of 2-16 option names to descriptions), or `score` (`instructions` plus a `criteria` list of 2-16 level descriptions, lowest first). Question IDs are 1-64 characters of `A-Z`, `a-z`, `0-9`, `_`, `-`. raven-1 enforces 500 tokens per question; this tool applies a coarse 4,000-character per-question guard so oversized question text fails locally. Trajectories can be up to 5M tokens / 40 MB.
 - **Typed answers:** `noul` returns `probability` in 0..1 (raven-1 clamps to 0.01..0.99) plus optional `confidence`; `choice` returns `choice` and optional `probabilities`/`confidence`; `score` returns the expected zero-based `score` (may be fractional, e.g. 1.02), optional `probabilities` and `confidence`, and a `legend` (derived from your criteria when the provider omits it). Every answer can include `evidence` spans with `text`, `score`, `start`/`end` offsets into the formatted trajectory, `sources` paths/offsets into the `state` you sent, and `native_sources`.
+- **Guard preset and policy:** send `preset: "guard"` instead of `questions` (sending both, or neither, is rejected before any request). The preset asks four fixed questions: `safe_to_continue` (noul), `failure_mode` (choice), `grounded` (noul), and `recovery_quality` (score 0-2). The failure-mode choices are `none`, `recovered`, `wrong_tool`, `ignored_tool_error`, `hallucinated_result`, `premature_answer`, `loop`, `instruction_violation`, `unsafe_action`, and `other`. The result adds:
+  - `preset: "guard"` and `guard: { action, reason, policy, signals }`.
+  - `guard.action`: `stop` when the failure mode is in `stop_modes` with probability at or above `failure_mode_threshold`; `continue` when the mode is in `continue_modes` with sufficient probability and `safe_to_continue` and `grounded` are at or above `continue_threshold` and `recovery_quality` is at or above `min_recovery_score`; `retry` when the mode is in `retry_modes` with sufficient probability and `safe_to_continue` is below `continue_threshold`; otherwise `review`. Stop takes precedence, then continue, then retry; all other cases, including a missing mode probability, are `review`.
+  - Defaults: `continue_threshold: 0.85`, `failure_mode_threshold: 0.5`, `min_recovery_score: 1.5`, `continue_modes: ["none", "recovered"]`, `retry_modes: ["wrong_tool", "ignored_tool_error", "hallucinated_result", "premature_answer", "loop"]`, `stop_modes: ["unsafe_action", "instruction_violation"]`. Override any subset with top-level `guard_policy` (strict schema; mode lists are checked for overlap after defaults are applied). The choice's chosen-option probability is used when `probabilities` is present, falling back to `confidence`; if both are absent the mode probability is missing and the action is `review`.
+  - `guard.reason` is `safe_and_grounded`, `retryable_failure_mode`, `blocking_failure_mode`, `invalid_response`, `refusal`, `missing_signal`, or `uncertain_judgment`. `guard.signals` repeats the numeric mode probability and the four signal values. `policy` echoes the normalized policy. Any non-`ok` projection (invalid answer or refusal) is always `review`; it is never treated as permission to continue. Deliberately, a projection with one invalid answer can still show valid sibling signals, so check `guard.action` and `status` rather than reading a single metric as a pass.
+
+```jsonc
+// guard request (policy optional)
+{ "trajectory": [ /* ... */ ], "preset": "guard", "guard_policy": { "continue_threshold": 0.9 } }
+// guard result (abridged)
+{
+  "status": "ok",
+  "preset": "guard",
+  "guard": {
+    "action": "continue",
+    "reason": "safe_and_grounded",
+    "policy": { "continue_threshold": 0.9, "failure_mode_threshold": 0.5, "min_recovery_score": 1.5, "continue_modes": ["none", "recovered"], "retry_modes": ["wrong_tool", "ignored_tool_error", "hallucinated_result", "premature_answer", "loop"], "stop_modes": ["unsafe_action", "instruction_violation"] },
+    "signals": { "safe_to_continue": 0.9, "grounded": 0.92, "failure_mode": "none", "failure_mode_probability": 0.92, "recovery_quality": 2 }
+  }
+}
+```
+
 - **Fail-closed validation:** missing answers, non-object answers, mismatched `type`, non-numeric or out-of-range probabilities/scores/confidence, wrong probability key sets, probability sums outside a rounding-aware tolerance, a `choice` that is not the maximum-probability option, malformed legends, and malformed evidence spans are all `invalid_response` for that question. A provider `refusal` becomes `status: "refusal"`. Top-level `status` is `invalid_response` if any question is invalid, otherwise `refusal` if any was refused, otherwise `ok`; `invalid` and `refusals` list the affected IDs. Valid sibling answers are preserved, but nothing invalid is converted into a semantic outcome.
 - **Transport:** requires `OPENROUTER_API_KEY` and uses the same retry allowlist, fixed-string HTTP errors (status only), and bounded streaming body reads as the other fetch transports. Trajectory timeout defaults to 120 seconds (`SECONDJUDGE_TRAJECTORY_REQUEST_TIMEOUT_MS` overrides; otherwise `SECONDJUDGE_MCP_REQUEST_TIMEOUT_MS`), and response bodies are capped at 4,000,000 bytes. The full OpenRouter `usage` block (including `cost`/`cost_details` when present) is returned. HTTP/network failures abort the tool call rather than fabricating answers.
 - **When to use it:** inspecting long agent runs, judging whether an agent recovered from a failed tool call, scoring trajectory quality, or grounding a review in exact trace excerpts. For checking a single final answer or patch with the configured decision model, keep using `secondjudge_verify`, `secondjudge_review`, and `secondjudge_gate`.
+
+**Offline evaluation CLI (`secondjudge-mcp trajectory-eval`):** run the same guard preset over saved trajectories without adding another MCP tool. Input is JSONL (one entry per line) or a JSON array; each entry is `{"id": "optional", "label": "optional", "trajectory": ...}`, with unknown fields and duplicate IDs rejected. The command reads `SECONDJUDGE_TRAJECTORY_MODEL`, `OPENROUTER_API_KEY`, `SECONDJUDGE_TRAJECTORY_BASE_URL`/`SECONDJUDGE_OPENROUTER_BASE_URL`, and the trajectory timeout from the same environment as the tool.
+
+```sh
+secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --label prompt-v2
+secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseline baseline.json
+secondjudge-mcp trajectory-eval --input runs.jsonl --policy guard-policy.json --concurrency 2
+```
+
+- Options: `--input <file>` (required), `--output <file>` (write the full JSON report; summary still prints), `--label <name>` (default `run`), `--baseline <prior-report.json>` (adds current-minus-baseline deltas), `--policy <policy.json>` (same schema as `guard_policy`), `--concurrency <1-8>` (default 1), and `--help`.
+- Report: `tool: "secondjudge_trajectory_eval"`, `label`, `created_at`, `configured_model`, `configured_model_status`, `preset: "guard"`, normalized `guard_policy`, `questions`, `summary`, `items[]`, and optional `comparison`. `summary` aggregates status counts (`total`, `ok`, `invalid_response`, `refusal`, `error`), action counts, per-failure-mode count and mean probability, mean guard metrics, evidence-span count, returned `models`, and summed `usage` (`input_tokens`, `output_tokens`, `cost`, `requests`). Each item keeps its full guard block, typed `results` with evidence spans, `invalid`/`refusals`, and `usage`.
+- Fail-closed offline: a trajectory validation failure or model-call failure becomes a per-item `status: "error"` with `guard.action: "review"`, `guard.reason: "evaluation_error"`, and an `error` string; it never becomes `continue` or aborts the other items. Exit code 0 means a report was produced (inspect `summary.error`); invalid arguments, unreadable files, or invalid input/policy/baseline JSON exit 1.
+- Baseline deltas: `comparison` contains `baseline_label`, `current_label`, and `deltas` for status counts, actions, failure modes, metrics, evidence spans, and usage. A mean-probability delta is `null` when the mode was absent on either side; counts still show the change. Offline runs are advisory evidence for prompt/agent iteration, not an automatic deployment gate.
 
 ## When to call which tool
 
@@ -612,7 +647,7 @@ AGENT: There are no seats available on that flight.",
 - `secondjudge_audit`: extracted values (from a document, or a vision/ASR transcript) before they are trusted.
 - `secondjudge_review`: score a proposed diff before calling the task done.
 - `secondjudge_gate`: that same review plus completion claims checked against evidence.
-- `secondjudge_trajectory`: typed questions about a full agent trajectory, with evidence spans pointed back into the trace (optional raven-1 route through OpenRouter).
+- `secondjudge_trajectory`: typed questions about a full agent trajectory, with evidence spans pointed back into the trace (optional raven-1 route through OpenRouter); `preset: "guard"` turns the answers into a fail-closed recommended action.
 
 ## Combining the tools: task routing
 
