@@ -32,6 +32,13 @@ export function requireZdr(env: NodeJS.ProcessEnv = process.env): boolean {
   return parseBooleanEnv("SECONDJUDGE_REQUIRE_ZDR", env.SECONDJUDGE_REQUIRE_ZDR);
 }
 
+/** The ZDR routing actually requested on the wire for this provider. */
+export function zdrEnforced(provider: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (provider === "openrouter") return requireZdr(env);
+  if (provider === "vercel") return parseBooleanEnv("SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION", env.SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION);
+  return false;
+}
+
 /**
  * Return why a route cannot meet the ZDR requirement, or null when it can.
  * OpenRouter receives provider.zdr=true on each request. Vercel requires its

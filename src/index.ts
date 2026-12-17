@@ -31,6 +31,7 @@ Usage:
   secondjudge-mcp serve           Alias for http
   secondjudge-mcp --http          Legacy flag for http mode
   secondjudge-mcp evidence init|run|verify <directory> <task>   Opt-in Enhanced Verification
+  secondjudge-mcp evidence clean <private-root> [--older-than 7d] [--dry-run]   Remove expired private state
   secondjudge-mcp --version       Print the package version
   secondjudge-mcp --help          Show this help
 

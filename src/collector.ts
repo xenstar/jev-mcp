@@ -14,6 +14,7 @@ export const policySchema = z.strictObject({
   repo: label,
   base: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
   task: label,
+  target: z.enum(["working-tree", "commit"]).default("working-tree"),
   request: label,
   claims: z.array(label).min(1).max(16),
   checks: z.array(z.array(label).min(1).max(32)).min(1).max(8),
@@ -82,17 +83,29 @@ export function snapshot(policy: Policy, state: string) {
   const names = (s: string) => s.split("\0").filter(Boolean);
   const options = ["--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=none", "--no-color"];
   const staged = new Set(names(git(repo, "diff", "--cached", ...options, "--name-only", "-z", "HEAD", "--")));
-  if (staged.size) {
+  let tracked: string[];
+  let untracked: string[];
+  let diff: string;
+  if (policy.target === "commit") {
     const unstaged = names(git(repo, "diff", ...options, "--name-only", "-z", "--"));
-    requireProof(!unstaged.some(path => staged.has(path)), "Reconcile staged and working copies of the same file before review.");
+    requireProof(!unstaged.length, "Commit verification requires all changes to be staged. Stage or remove unstaged files before review.");
+    untracked = names(git(repo, "ls-files", "--others", "--exclude-standard", "-z"));
+    requireProof(!untracked.length, "Commit verification requires no untracked files. Stage or remove them before review.");
+    tracked = names(git(repo, "diff", "--cached", ...options, "--name-only", "-z", base, "--"));
+    diff = git(repo, "diff", "--cached", ...options, base, "--");
+  } else {
+    if (staged.size) {
+      const unstaged = names(git(repo, "diff", ...options, "--name-only", "-z", "--"));
+      requireProof(!unstaged.some(path => staged.has(path)), "Reconcile staged and working copies of the same file before review.");
+    }
+    tracked = names(git(repo, "diff", ...options, "--name-only", "-z", base, "--"));
+    untracked = names(git(repo, "ls-files", "--others", "--exclude-standard", "-z"));
+    diff = git(repo, "diff", ...options, base, "--");
   }
-  const tracked = names(git(repo, "diff", ...options, "--name-only", "-z", base, "--"));
-  const untracked = names(git(repo, "ls-files", "--others", "--exclude-standard", "-z"));
   const paths = [...new Set([...tracked, ...untracked])].sort();
   requireProof(paths.length > 0 && paths.length <= 64, "Provide a nonempty change of at most 64 files against the pinned base.");
   requireProof(!untracked.some(file => staged.has(file) || tracked.includes(file)), "Reconcile deleted and untracked copies before review.");
   const files = paths.map(path => ({ path, data: readScoped(repo, path, state, tracked.includes(path)) }));
-  let diff = git(repo, "diff", ...options, base, "--");
   requireProof(!/^Binary files |^GIT binary patch|^[-+]Subproject commit /m.test(diff), "Review binary or submodule changes manually.");
   for (const { path, data } of files) {
     if (untracked.includes(path)) diff = inspect(diff + `\nNew file ${path}:\n${data!.text}\n`);

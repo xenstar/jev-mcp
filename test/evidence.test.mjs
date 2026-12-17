@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -287,4 +287,85 @@ test('ZDR requirement fails closed before transfer for unsupported routes and un
     SECONDJUDGE_REQUIRE_ZDR: 'true', SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION: 'true',
   }), null);
   assert.equal(zdrEnforcementError('openrouter', { SECONDJUDGE_REQUIRE_ZDR: 'true' }), null);
+});
+
+test('cloud approval is invalidated when ZDR, requested model, provider or endpoint changes', async t => {
+  const f = await setup(t);
+  const { requests, baseURL } = await cloudEndpoint(t);
+  const env = {
+    SECONDJUDGE_PROVIDER: 'openrouter', SECONDJUDGE_OPENROUTER_BASE_URL: baseURL,
+    OPENROUTER_API_KEY: 'sk-or-fixture-key', SECONDJUDGE_EVIDENCE_SHARING: 'cloud',
+    SECONDJUDGE_REQUIRE_ZDR: 'false', SECONDJUDGE_MCP_MODEL: 'jev-1.16.0',
+  };
+  assert.match(await f.run('run', 0, 'T-1', env), /approved by cloud review/);
+  assert.equal(requests[0].body.provider, undefined);
+  assert.match(await f.run('verify', 1, 'T-1', { ...env, SECONDJUDGE_REQUIRE_ZDR: 'true' }), /Review settings changed/);
+  assert.match(await f.run('verify', 1, 'T-1', { ...env, SECONDJUDGE_MCP_MODEL: 'other-model' }), /Review settings changed/);
+  assert.match(await f.run('verify', 1, 'T-1', {
+    SECONDJUDGE_PROVIDER: 'compatible', SECONDJUDGE_API_KEY: 'fixture-key',
+    SECONDJUDGE_API_BASE_URL: baseURL, SECONDJUDGE_EVIDENCE_SHARING: 'cloud', SECONDJUDGE_REQUIRE_ZDR: 'false',
+  }), /Review settings changed/);
+  assert.match(await f.run('verify', 1, 'T-1', { ...env, SECONDJUDGE_OPENROUTER_BASE_URL: baseURL + '/elsewhere' }), /Review settings changed/);
+  assert.equal(requests.length, 1);
+  await f.run('verify', 0, 'T-1', env);
+});
+
+test('commit verification rejects untracked required files and verifies the committed tree cleanly', async t => {
+  const f = await setup(t);
+  f.policy.target = 'commit';
+  f.policy.checks = [[process.execPath, '-e',
+    'require("fs").readFileSync("demo.txt"); require("fs").readFileSync("required.txt"); console.log("observed result")']];
+  f.save();
+  const { requests } = await endpoint(t, f);
+  assert.match(await f.run('run', 1), /Commit verification requires all changes to be staged/);
+  f.git('add', 'demo.txt');
+  f.put('required.txt', 'required for the check');
+  assert.match(await f.run('run', 1), /Commit verification requires no untracked files/);
+  f.git('add', 'required.txt');
+  await f.run('run', 0);
+  await f.run('verify', 0);
+  f.git('-c', 'user.name=Test', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'change');
+  await f.run('verify', 1);
+  await f.run('run', 0);
+  await f.run('verify', 0);
+  assert.equal(requests.length, 2);
+});
+
+test('evidence clean removes only expired recognized private state and supports dry-run', async t => {
+  const f = await setup(t);
+  const parent = join(f.root, 'store');
+  const dirs = [['old', 'C-old'], ['recent', 'C-recent'], ['busy', 'C-busy'], ['unknown', 'C-unknown']];
+  mkdirSync(parent, { recursive: true });
+  for (const [folder, task] of dirs) {
+    const result = await promisify(execFile)(process.execPath, [bin, 'evidence', 'init', join(parent, folder), task], {
+      cwd: f.cwd, env: { ...process.env, SECONDJUDGE_ENHANCED_VERIFICATION: 'true' },
+    }).catch(error => error);
+    assert.equal(result.code ?? 0, 0, result.stderr);
+  }
+  const oldTime = new Date(Date.now() - 8 * 86_400_000);
+  const age = name => {
+    for (const file of readdirSync(join(parent, name))) utimesSync(join(parent, name, file), oldTime, oldTime);
+  };
+  age('old');
+  age('busy');
+  mkdirSync(join(parent, 'busy', 'busy'));
+  writeFileSync(join(parent, 'unknown', 'notes.txt'), 'keep');
+  age('unknown');
+  const clean = async (args, expected = 0) => {
+    const result = await promisify(execFile)(process.execPath, [bin, 'evidence', 'clean', parent, ...args], {
+      cwd: f.cwd, env: { ...process.env, SECONDJUDGE_ENHANCED_VERIFICATION: 'true' },
+    }).catch(error => error);
+    assert.equal(result.code ?? 0, expected, result.stderr || result.stdout);
+    return result.stdout + result.stderr;
+  };
+  assert.match(await clean(['--older-than', '7d', '--dry-run']), /would remove 1 expired private state directory; kept 3/);
+  assert.equal(existsSync(join(parent, 'old')), true);
+  assert.match(await clean(['--older-than', '7d']), /removed 1 expired private state directory; kept 3/);
+  assert.equal(existsSync(join(parent, 'old')), false);
+  assert.ok(existsSync(join(parent, 'recent')));
+  assert.ok(existsSync(join(parent, 'busy')));
+  assert.ok(existsSync(join(parent, 'unknown')));
+  assert.match(await clean(['--older-than', '0d']), /removed 1 expired private state directory; kept 2/);
+  assert.equal(existsSync(join(parent, 'recent')), false);
+  assert.match(await clean(['--older-than', 'week'], 1), /older-than/);
 });
