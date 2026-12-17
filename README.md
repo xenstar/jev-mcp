@@ -72,13 +72,14 @@ Second Judge gives your agent a second opinion from a separate decision model bu
 
 Before your agent says "done", Second Judge checks each claim against the evidence you supply, screens untrusted pages and files before they enter context, and reviews the diff for correctness, spec match, test gaps, and blast radius. You get a verdict with a probability distribution and confidence score. Low-confidence or malformed answers fail closed as `review` or `escalate` instead of passing quietly.
 
-It typically runs in roughly **400–600 ms** on live OpenRouter calls, with about **5 ms** of local server overhead, for a **fraction of a cent** per check, using decision models purpose-built for calibrated, typed answers rather than general chat. Your code still owns the policy: thresholds, retries, blocks, and enforcement stay in your harness.
+It typically runs in roughly **400–600 ms** on live OpenRouter calls, with about **5 ms** of local server overhead, for a **fraction of a cent** per check, using decision models purpose-built for calibrated, typed answers rather than general chat. The key-free `npm run bench` release scorecard drives all 13 tools through the compiled MCP server and currently passes **25/25 controlled checks**, including representative workflows and fail-closed cases. Your code still owns the policy: thresholds, retries, blocks, and enforcement stay in your harness.
 
 The payoff: when your agent says "done", you can trust the evidence behind it and ship work you would sign your name to.
 
 ## ✨ Features
 
 - [x] 🧑‍⚖️ **13 typed judgment tools**: verification, screening, review, gating, search by meaning, classification, extraction, audit, comparison, decisions, probability, and optional agent-trajectory evaluation in one MCP server.
+- [x] 📊 **Reproducible release scorecard**: `npm run bench` needs no API key and checks all 13 tools, representative multi-tool workflows, and fail-closed behavior through the compiled MCP boundary, alongside startup, latency, transport, and memory measurements.
 - [x] 🧭 **Optional trajectory evaluation and guard reports**: `secondjudge_trajectory` uses LangChain's raven-1 Trajectory Model through OpenRouter to answer typed `noul`, `choice`, and `score` questions about an agent trajectory, with evidence spans mapped back to the trace. Send `preset: "guard"` instead of questions for a fail-closed `guard.action` (`continue` / `retry` / `review` / `stop`) with reason and signals, or aggregate saved runs offline with `secondjudge-mcp trajectory-eval` and compare against a baseline report. The other 12 tools keep the configured default decision model.
 - [x] 🎯 **Calibrated, fail-closed answers**: probability distributions, verdicts, confidence scores, and `auto` / `review` / `escalate` labels. Low-confidence or malformed answers never pass silently.
 - [x] ⚡ **Fast and cheap**: ~5 ms of local server overhead, with live OpenRouter calls typically 400–600 ms, for a fraction of a cent per check ([benchmarks](docs/BENCHMARKS.md)); cheap enough to re-check claims a frontier model is too slow or too expensive to verify.
@@ -300,7 +301,7 @@ More patterns in [examples/](examples/): gate harness tool calls with hooks, cla
 
 ## 📊 Performance and proof
 
-- **~150–500 ms** per judgment for a fraction of a cent; see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for measured conditions.
+- **25/25 controlled release checks** across all 13 tools with no API key, plus measured ~8–9 ms local overhead and 188.1 HTTP calls/s at concurrency 16 with a synthetic 30 ms provider delay; see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for the recorded run, conditions, and limits.
 - **Verified model profiles** and fail-closed handling for malformed or low-confidence answers.
 - **Node.js 22+**, stdio or stateless HTTP; `npm test` runs without an API key.
 - **MIT licensed**.
