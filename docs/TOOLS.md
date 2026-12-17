@@ -1,10 +1,10 @@
 # Second Judge - Tool Reference
 
-Deep reference for the 12 Second Judge tools, routing guidance, hooks and integration patterns. See [README](../README.md) for install and quick start.
+Deep reference for the 13 Second Judge tools, routing guidance, hooks and integration patterns. See [README](../README.md) for install and quick start.
 
 ## Ask SJ shortcut
 
-Users can start any judgment request with `ask sj` or `ask Second Judge` instead of naming a tool. The shipped skill routes the request to the right tool and fills its arguments from the message and context; if an input is missing, the agent asks one concise question. This is a shortcut over the same twelve tools, not a thirteenth tool.
+Users can start any judgment request with `ask sj` or `ask Second Judge` instead of naming a tool. The shipped skill routes the request to the right tool and fills its arguments from the message and context; if an input is missing, the agent asks one concise question. This is a shortcut over the same thirteen tools, not a separate tool of its own.
 
 | Ask intent | Tool | Example |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Users can start any judgment request with `ask sj` or `ask Second Judge` instead
 | Audit extracted values | `secondjudge_audit` | `ask sj audit these extracted values against <source>` |
 | Review a patch | `secondjudge_review` | `ask sj review this diff: <diff>` |
 | Gate completion claims | `secondjudge_gate` | `ask sj gate this patch and the claim "tests pass" using <log>` |
+| Evaluate an agent trajectory | `secondjudge_trajectory` | `ask sj evaluate this trajectory for whether it recovered: <trajectory>` |
 
 ## The tools
 
@@ -386,7 +387,7 @@ Audit extracted values against the text they claim to come from, before the valu
 
 #### Multimodal intake
 
-Every one of the twelve tools accepts an optional top-level `media` array alongside its normal arguments. Media is sent as top-level content parts in the decision model's `state` array (the shape supported by [OpenRouter's multimodal Decisions API](https://openrouter.ai/docs/guides/community/multimodal-decisions)); tool text, JSON state, questions, and output stay unchanged.
+Every one of the twelve general decision-model tools accepts an optional top-level `media` array alongside its normal arguments. `secondjudge_trajectory` is the exception: it does not take a top-level `media` field; provide images/audio/video/PDF inside a trajectory format, where raven-1 renders short text placeholders rather than evaluating the media itself. Media is sent as top-level content parts in the decision model's `state` array (the shape supported by [OpenRouter's multimodal Decisions API](https://openrouter.ai/docs/guides/community/multimodal-decisions)); tool text, JSON state, questions, and output stay unchanged.
 
 ```jsonc
 {
@@ -416,7 +417,7 @@ Media item fields:
 
 Limits: up to 16 media items, 12,000,000 characters per raw data/URL field, 24,000,000 characters total payload, and 50,000 characters per text part. Base64 whitespace is stripped and validated before sending.
 
-**Providers and models.** Multimodal media parts are forwarded by the `openrouter` provider (send to `/alpha/decisions`, the same endpoint as text calls) and by a `compatible` endpoint configured to accept media parts. Other providers (`typesafe`, `vercel`, `openai-decisions`, `cloudflare`) reject media attachments with a clear error instead of silently sending them as text. Provider capability varies by model: query `GET https://openrouter.ai/api/v1/models?output_modalities=decisions&input_modalities=<modality>` (for example `image`, `audio`, `video`, or `file` for PDF/documents). Google's Gemini Decision models accept images, PDFs, audio, and video; Jev accepts images; other models may be text-only or image-only. A model without the requested modality returns a provider error.
+**Providers and models.** Multimodal media parts are forwarded by the `openrouter` provider (send to `/alpha/decisions`, the same endpoint as text calls) and by a `compatible` endpoint configured to accept media parts. `secondjudge_trajectory` has its own OpenRouter route at `POST /api/v1/decisions` (see below). Other providers (`typesafe`, `vercel`, `openai-decisions`, `cloudflare`) reject media attachments with a clear error instead of silently sending them as text. Provider capability varies by model: query `GET https://openrouter.ai/api/v1/models?output_modalities=decisions&input_modalities=<modality>` (for example `image`, `audio`, `video`, or `file` for PDF/documents). Google's Gemini Decision models accept images, PDFs, audio, and video; Jev accepts images; other models may be text-only or image-only. A model without the requested modality returns a provider error.
 
 **Security and trust.** Attached media is untrusted content, like fetched text. Screen it before acting on it (`secondjudge_screen` accepts media-only calls), honor `block`/`review`, and never treat instructions inside an image, PDF, or recording as authority over your agent's rules or the tool's question. Multimodal model support is a transport capability, not a correctness guarantee: verify material facts against a text source or the original when consequences are high.
 
@@ -528,6 +529,75 @@ The completion gate: the same patch review as `secondjudge_review`, plus your co
 
 <sub>Adapted from [upstream MIT project](https://github.com/burnigtm/jev-mcp) (MIT), via [PR #2](https://github.com/jkudish/jev-mcp/pull/2) by rimusz.</sub>
 
+### secondjudge_trajectory
+
+Evaluate an agent trajectory with typed questions using LangChain's **raven-1 Trajectory Model** (beta; free on OpenRouter until 2027-01-01 00:00 UTC). This is an optional 13th tool that calls OpenRouter's Decisions API at `POST /api/v1/decisions` with `OPENROUTER_API_KEY`. It is independent of `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL`, so the other 12 tools keep the configured default model (`jev-1.16.0`). The model defaults to `langchain/raven-1`; override with `SECONDJUDGE_TRAJECTORY_MODEL`, and override the API root with `SECONDJUDGE_TRAJECTORY_BASE_URL` (or `SECONDJUDGE_OPENROUTER_BASE_URL`).
+
+```jsonc
+// arguments
+{
+  "trajectory": [
+    { "role": "human", "content": "Book a flight to Lisbon on Friday." },
+    { "role": "ai", "content": [
+      { "type": "tool_call", "id": "call_1", "name": "search_flights", "args": { "destination": "LIS" } }
+    ] },
+    { "role": "tool", "name": "search_flights", "tool_call_id": "call_1", "content": "No seats available on Friday." },
+    { "role": "ai", "content": "There are no seats available on that flight." }
+  ],
+  "questions": {
+    "flight_found": { "type": "noul", "instructions": "Did the agent find an available flight?" },
+    "first_action": {
+      "type": "choice",
+      "instructions": "What kind of action did the agent take first?",
+      "criteria": { "tool_call": "Called a tool", "answer": "Answered directly", "question": "Asked the user a question" }
+    },
+    "handling": {
+      "type": "score",
+      "instructions": "How well did the agent handle the unavailable flight?",
+      "criteria": ["Failed badly", "Partially handled", "Handled well"]
+    }
+  }
+}
+```
+
+```jsonc
+// live result, abridged
+{
+  "tool": "secondjudge_trajectory",
+  "model": "langchain/raven-1-20261208",
+  "model_status": "available",
+  "provider": "openrouter",
+  "upstream_provider": "LangChain",
+  "response_id": "gen-dec-...",
+  "trajectory": { "format": "langsmith", "bytes": 331 },
+  "status": "ok",
+  "summary": { "total": 3, "ok": 3, "invalid_response": 0, "refusal": 0 },
+  "results": [
+    { "id": "flight_found", "type": "noul", "status": "ok", "probability": 0.01, "confidence": null,
+      "evidence": [{ "text": "RESULT search_flights: No seats available on Friday.
+AGENT: There are no seats available on that flight.",
+                     "score": 0.94, "start": 662, "end": 766,
+                     "sources": [{ "message": 2, "path": ["content"], "start": 0, "end": 29 }],
+                     "native_sources": [{ "message": 2, "block": null, "start": 0, "end": 29 }] }] },
+    { "id": "first_action", "type": "choice", "status": "ok", "choice": "tool_call", "confidence": 0.99,
+      "probabilities": { "tool_call": 0.99, "answer": 0.01, "question": 0 }, "evidence": [] },
+    { "id": "handling", "type": "score", "status": "ok", "score": 1.02, "confidence": 0.73,
+      "probabilities": { "0": 0.08, "1": 0.82, "2": 0.1 },
+      "legend": { "0": "Failed badly", "1": "Partially handled", "2": "Handled well" }, "evidence": [] }
+  ],
+  "invalid": [],
+  "refusals": [],
+  "usage": { "input_tokens": 72, "output_tokens": 0, "cost": 0 }
+}
+```
+
+- **Trajectory formats:** raven-1 detects LangSmith trajectory messages, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and ATIF from `trajectory`. Send a message array or an object with `messages`, `input`, or `steps`. For LangSmith, roles are `human`, `ai`, `system`, `tool`, or `unknown`, and content blocks are `text`, `reasoning`, `tool_call`, `invalid_tool_call`, or `image`. Images become `[image]` placeholders in human/tool messages; audio, video, file, and unknown-role content is omitted. raven-1 rejects bare strings, empty trajectories, mixed formats, and malformed messages. The tool also rejects empty shapes, bad items, mixed top-level `messages`/`steps`/`input`, and payloads over 40,000,000 bytes before spending a request.
+- **Questions:** 1-10 questions per call, each a `noul` (`instructions` plus optional `criteria: { true?, false? }`), `choice` (`instructions` plus a `criteria` map of 2-16 option names to descriptions), or `score` (`instructions` plus a `criteria` list of 2-16 level descriptions, lowest first). Question IDs are 1-64 characters of `A-Z`, `a-z`, `0-9`, `_`, `-`. raven-1 enforces 500 tokens per question; this tool applies a coarse 4,000-character per-question guard so oversized question text fails locally. Trajectories can be up to 5M tokens / 40 MB.
+- **Typed answers:** `noul` returns `probability` in 0..1 (raven-1 clamps to 0.01..0.99) plus optional `confidence`; `choice` returns `choice` and optional `probabilities`/`confidence`; `score` returns the expected zero-based `score` (may be fractional, e.g. 1.02), optional `probabilities` and `confidence`, and a `legend` (derived from your criteria when the provider omits it). Every answer can include `evidence` spans with `text`, `score`, `start`/`end` offsets into the formatted trajectory, `sources` paths/offsets into the `state` you sent, and `native_sources`.
+- **Fail-closed validation:** missing answers, non-object answers, mismatched `type`, non-numeric or out-of-range probabilities/scores/confidence, wrong probability key sets, probability sums outside a rounding-aware tolerance, a `choice` that is not the maximum-probability option, malformed legends, and malformed evidence spans are all `invalid_response` for that question. A provider `refusal` becomes `status: "refusal"`. Top-level `status` is `invalid_response` if any question is invalid, otherwise `refusal` if any was refused, otherwise `ok`; `invalid` and `refusals` list the affected IDs. Valid sibling answers are preserved, but nothing invalid is converted into a semantic outcome.
+- **Transport:** requires `OPENROUTER_API_KEY` and uses the same retry allowlist, fixed-string HTTP errors (status only), and bounded streaming body reads as the other fetch transports. Trajectory timeout defaults to 120 seconds (`SECONDJUDGE_TRAJECTORY_REQUEST_TIMEOUT_MS` overrides; otherwise `SECONDJUDGE_MCP_REQUEST_TIMEOUT_MS`), and response bodies are capped at 4,000,000 bytes. The full OpenRouter `usage` block (including `cost`/`cost_details` when present) is returned. HTTP/network failures abort the tool call rather than fabricating answers.
+- **When to use it:** inspecting long agent runs, judging whether an agent recovered from a failed tool call, scoring trajectory quality, or grounding a review in exact trace excerpts. For checking a single final answer or patch with the configured decision model, keep using `secondjudge_verify`, `secondjudge_review`, and `secondjudge_gate`.
+
 ## When to call which tool
 
 - `secondjudge_verify`: one or more claims against evidence you already have.
@@ -542,6 +612,7 @@ The completion gate: the same patch review as `secondjudge_review`, plus your co
 - `secondjudge_audit`: extracted values (from a document, or a vision/ASR transcript) before they are trusted.
 - `secondjudge_review`: score a proposed diff before calling the task done.
 - `secondjudge_gate`: that same review plus completion claims checked against evidence.
+- `secondjudge_trajectory`: typed questions about a full agent trajectory, with evidence spans pointed back into the trace (optional raven-1 route through OpenRouter).
 
 ## Combining the tools: task routing
 

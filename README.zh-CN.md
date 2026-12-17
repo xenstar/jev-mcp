@@ -30,7 +30,7 @@
 
 <br/>
 
-Second Judge 是为编程 agent 提供的独立判断层：**12 个带类型的 MCP 工具**，用于对照证据核查声明、在不可信内容进入上下文前进行筛查，并在你的 agent 说“完成”之前审查工作。
+Second Judge 是为编程 agent 提供的独立判断层：**13 个带类型的 MCP 工具**，用于对照证据核查声明、在不可信内容进入上下文前进行筛查、审查工作，并可选地评估 agent 轨迹。
 
 支持 **Claude Code · Codex · Grok Build（原 Cursor） · OpenCode · Gemini CLI · Cline · Windsurf · Amp · 任何 MCP 客户端**。
 
@@ -41,7 +41,7 @@ Second Judge 是为编程 agent 提供的独立判断层：**12 个带类型的 
 - ✨ [功能特性](#-功能特性)
 - ⚡ [快速开始](#-快速开始)
 - 🔌 [按 Harness 安装](#-按-harness-安装)
-- 🧰 [12 个工具](#-12-个工具)
+- 🧰 [13 个工具](#-13-个工具)
 - 🛡️ [示例：当 agent 说“完成”时](#-示例当-agent-说完成时)
 - 📊 [性能与实证](#-性能与实证)
 - ⚙️ [配置](#-配置)
@@ -77,7 +77,8 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 
 ## ✨ 功能特性
 
-- [x] 🧑‍⚖️ **12 个带类型的判断工具**：在一个 MCP 服务器中提供验证、筛查、审查、门控、语义搜索、分类、抽取、审计、比较、决策和概率判断。
+- [x] 🧑‍⚖️ **13 个带类型的判断工具**：在一个 MCP 服务器中提供验证、筛查、审查、门控、语义搜索、分类、抽取、审计、比较、决策、概率判断和可选的 agent 轨迹评估。
+- [x] 🧭 **可选轨迹评估**：`secondjudge_trajectory` 通过 OpenRouter 调用 LangChain 的 raven-1 Trajectory Model，用带类型的 `noul`、`choice` 和 `score` 问题评估 agent 轨迹，并返回映射回轨迹的证据片段。其余 12 个工具继续使用配置的默认决策模型。
 - [x] 🎯 **经过校准的失败关闭答案**：概率分布、判定、置信度分数，以及 `auto` / `review` / `escalate` 标签。低置信度或格式异常的答案绝不会静默通过。
 - [x] ⚡ **快速且低成本**：本地服务器开销约 5 ms，实时 OpenRouter 调用通常 400–600 ms，每次检查成本不到一美分（[基准测试](docs/BENCHMARKS.md)）；便宜到足以反复核查前沿模型因其太慢或太贵而不愿验证的声明。
 - [x] 🖼️ **多模态输入**：当你的模型支持相应模态时，可通过 OpenRouter 或兼容端点附加文本、图像、音频、视频和 PDF（每次调用最多 16 个媒体项）。
@@ -141,10 +142,10 @@ npx -y secondjudge-mcp
 
 ### 4. 快捷方式：`ask sj`
 
-你不需要记住这 12 个工具的名称。用 **`ask sj`**（或 **`ask Second Judge`**）开头描述你想判断的内容即可。你的 agent 会读取内置 skill，自动选择合适的 MCP 工具，从你的消息和上下文中填充参数并调用它。
+你不需要记住这 13 个工具的名称。用 **`ask sj`**（或 **`ask Second Judge`**）开头描述你想判断的内容即可。你的 agent 会读取内置 skill，自动选择合适的 MCP 工具，从你的消息和上下文中填充参数并调用它。
 
 <details>
-<summary><strong>查看全部 12 个 <code>ask sj</code> 示例</strong></summary>
+<summary><strong>查看全部 13 个 <code>ask sj</code> 示例</strong></summary>
 
 | 你可以这样说 | Agent 调用 | 你会得到 |
 | --- | --- | --- |
@@ -160,10 +161,11 @@ npx -y secondjudge-mcp
 | `ask sj 对照 <source> 审计这些抽取出的值` | `secondjudge_audit` | 每个值对照来源的通过/错误/未知 |
 | `ask sj 在我宣布完成前审查这个 diff：<diff>` | `secondjudge_review` | 综合分数、`safe_to_apply` 和行动建议 |
 | `ask sj 使用 <log> 对这个补丁和“测试通过”的声明进行门控` | `secondjudge_gate` | 一次调用完成补丁审查和完成声明验证 |
+| `ask sj 评估这段 agent 轨迹，判断它是否从失败的工具调用中恢复：<trajectory>` | `secondjudge_trajectory` | raven-1 给出的带类型答案和证据片段 |
 
 </details>
 
-`ask sj` 是一种路由快捷方式，而不是第 13 个工具：它把你的请求映射到 12 个 `secondjudge_*` 工具之一，保持相同的类型化输出和失败关闭行为。如果缺少必需输入，agent 会提出一个简洁的问题，而不是猜测。内置 skill（由 agent 安装提示词自动安装，或手动复制 `skills/secondjudge`）会教授路由方式，服务器也会在初始化说明中宣告它。
+`ask sj` 是一种路由快捷方式，而不是一个独立工具：它把你的请求映射到 13 个 `secondjudge_*` 工具之一，保持相同的类型化输出和失败关闭行为。如果缺少必需输入，agent 会提出一个简洁的问题，而不是猜测。内置 skill（由 agent 安装提示词自动安装，或手动复制 `skills/secondjudge`）会教授路由方式，服务器也会在初始化说明中宣告它。
 
 > **状态：** 早期软件。产品标识与命名：[docs/IDENTITY.md](docs/IDENTITY.md)。npm 包为 `secondjudge-mcp`。
 
@@ -228,12 +230,12 @@ npx -y secondjudge-mcp --http
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="返回顶部" /></a></div>
 
-## 🧰 12 个工具
+## 🧰 13 个工具
 
-十二个专用调用，全部返回类型化结果并采用失败关闭处理。
+十三个专用调用，全部返回类型化结果并采用失败关闭处理。
 
 <details>
-<summary><strong>查看全部 12 个工具及适用场景</strong></summary>
+<summary><strong>查看全部 13 个工具及适用场景</strong></summary>
 
 | 工具 | 作用 | 何时调用 |
 | --- | --- | --- |
@@ -249,8 +251,9 @@ npx -y secondjudge-mcp --http
 | `secondjudge_audit` | 在采信抽取的值之前对照其来源进行审计。 | 发现捏造或遗漏的字段。 |
 | `secondjudge_review` | 为提议的 diff 在正确性、规范符合度、测试缺口和影响范围方面评分。 | agent 宣布任务完成之前。 |
 | `secondjudge_gate` | 在一次调用中审查补丁并对照提供的证据验证完成声明。 | 合并或发布之前。 |
+| `secondjudge_trajectory` | 使用可选的 OpenRouter 托管 raven-1，以带类型的 `noul`、`choice` 和 `score` 问题评估 agent 轨迹，返回答案和证据片段。 | 审查长 agent 运行、调试工具调用，或根据轨迹判断行为。 |
 
-当提供方和模型支持时，每个工具都接受可选的 multimodal `media` 附件（文本、图像、音频、视频、PDF），每次调用最多 16 项。
+当提供方和模型支持时，每个通用决策模型工具都接受可选的 multimodal `media` 附件（文本、图像、音频、视频、PDF），每次调用最多 16 项。`secondjudge_trajectory` 是独立工具：它需要 `OPENROUTER_API_KEY`，并通过 OpenRouter `POST /api/v1/decisions` 将轨迹本身发送给 raven-1；其余 12 个工具继续使用 `SECONDJUDGE_MCP_MODEL`（默认 `jev-1.16.0`）。
 
 </details>
 
@@ -303,7 +306,7 @@ Second Judge 返回 `escalate` 动作，并将失败的声明标记为 `contradi
 
 ## ⚙️ 配置
 
-设置 `SECONDJUDGE_PROVIDER` 和 `SECONDJUDGE_MCP_MODEL` 以选择路由和模型。包的默认模型是 `jev-1.16.0`（固定为 Jev 1.16 LTSafe；OpenRouter 会映射为 `typesafe/jev-1.16`）。完整提供方说明：[docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
+设置 `SECONDJUDGE_PROVIDER` 和 `SECONDJUDGE_MCP_MODEL` 以选择路由和模型。包的默认模型是 `jev-1.16.0`（固定为 Jev 1.16 LTSafe；OpenRouter 会映射为 `typesafe/jev-1.16`）。`secondjudge_trajectory` 是可选且独立的：它通过 OpenRouter Decisions API 使用 `langchain/raven-1`，并且需要 `OPENROUTER_API_KEY`。完整提供方说明：[docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
 
 <details>
 <summary><strong>查看环境变量和提供方选项</strong></summary>
@@ -311,11 +314,12 @@ Second Judge 返回 `escalate` 动作，并将失败的声明标记为 `contradi
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
 | `TYPESAFE_API_KEY` | 无 | TypeSafe 直连；设置后为默认提供方。可在 [console.typesafe.ai/settings/keys](https://console.typesafe.ai/settings/keys) 获取。 |
-| `OPENROUTER_API_KEY` | 无 | OpenRouter；在未设置 `TYPESAFE_API_KEY` 时使用。也启用多模态媒体输入以及任意 OpenRouter Decisions 模型 slug。 |
+| `OPENROUTER_API_KEY` | 无 | OpenRouter；在未设置 `TYPESAFE_API_KEY` 时使用。也启用多模态媒体输入、任意 OpenRouter Decisions 模型 slug，以及 `secondjudge_trajectory` 所需的 raven-1 路由。 |
 | `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | 无 | Cloudflare Workers AI。 |
 | `AI_GATEWAY_API_KEY` | 无 | Vercel AI Gateway。 |
 | `SECONDJUDGE_PROVIDER` | `auto` | 强制使用 `typesafe`、`openrouter`、`cloudflare`、`vercel`、`openai-decisions` 或 `compatible`。 |
-| `SECONDJUDGE_MCP_MODEL` | `jev-1.16.0` | 所有工具使用的模型，在启动时解析一次。接受 Jev 别名、带提供方前缀的 OpenRouter Decisions slug 或 Cloudflare Clef 别名。 |
+| `SECONDJUDGE_MCP_MODEL` | `jev-1.16.0` | 12 个通用判断工具使用的模型，在启动时解析一次。接受 Jev 别名、带提供方前缀的 OpenRouter Decisions slug 或 Cloudflare Clef 别名。 |
+| `SECONDJUDGE_TRAJECTORY_MODEL` | `langchain/raven-1` | 仅用于 `secondjudge_trajectory` 的轨迹模型，在启动时解析一次。发送到 OpenRouter `POST /api/v1/decisions`（可用 `SECONDJUDGE_TRAJECTORY_BASE_URL` 或 `SECONDJUDGE_OPENROUTER_BASE_URL` 覆盖 API 根地址）。 |
 | `SECONDJUDGE_API_BASE_URL` + `SECONDJUDGE_API_KEY` | 无 | 自定义 `compatible`（完整 System One/Jev 端点）或 `openai-decisions` 端点，使用你自己的密钥和模型。 |
 
 **提供方路由：**
@@ -326,6 +330,8 @@ Second Judge 返回 `escalate` 动作，并将失败的声明标记为 `contradi
 - **Vercel AI Gateway**：`AI_GATEWAY_API_KEY`。
 - **OpenAI 格式 Decisions 端点**：任何使用 OpenAI Decisions API 的端点（OpenAI 或兼容市场），设置 `SECONDJUDGE_PROVIDER=openai-decisions`、base URL、密钥和模型。
 - **兼容 Jev/System One 的端点**：使用你自己的端点、密钥和模型，设置 `SECONDJUDGE_PROVIDER=compatible`。
+
+**轨迹评估（可选）：** `secondjudge_trajectory` 通过 OpenRouter `POST /api/v1/decisions` 调用 LangChain 的 raven-1 Trajectory Model（beta；在 2027-01-01 00:00 UTC 之前免费）。设置 `OPENROUTER_API_KEY`，模型默认为 `langchain/raven-1`。发送一条轨迹（支持 LangSmith、OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 或 ATIF；最多 5M tokens / 40 MB）和 1-10 个带类型的 `noul`、`choice` 或 `score` 问题。每个答案包含可选概率、置信度、score legend 和证据片段；格式异常的答案或拒答会失败关闭。请求结构见 [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory)。
 
 密钥和模型 ID 保留其上游名称。结果会将 `model_status` 报告为 `verified`、`available` 或 `unverified`。阈值针对 Jev 默认值调校，因此切换模型时请重新调校。
 
