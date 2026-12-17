@@ -64,15 +64,15 @@ The remaining validation groups may be schema/description mismatches, incorrect 
 - [x] #5 Synthetic Codex-shaped and OpenCode-shaped regression tests cover every fixed validation class and pass without using raw private session data.
 - [x] #6 Tool descriptions and agent-facing documentation clearly state any required argument shapes and limits that caused caller errors.
 - [x] #7 npm run build, npm run typecheck, and npm test pass, and both clients or a faithful integration harness confirm the corrected calls succeed.
-- [ ] #8 A post-fix private diagnostic scan over representative calls shows no recurrence of the fixed failure classes, and no private log or raw transcript is committed.
+- [x] #8 A post-fix private diagnostic scan over representative calls shows no recurrence of the fixed failure classes, and no private log or raw transcript is committed.
 <!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Root causes and fixes are summarized against all ten observed failure groups.
-- [ ] #2 Build, typecheck, unit/regression tests, and integration verification evidence are recorded.
-- [ ] #3 Affected tool descriptions and guidance are updated and reviewed.
-- [ ] #4 No secrets, raw prompts, private tool outputs, or local diagnostic logs are included in the repository.
+- [x] #1 Root causes and fixes are summarized against all ten observed failure groups.
+- [x] #2 Build, typecheck, unit/regression tests, and integration verification evidence are recorded.
+- [x] #3 Affected tool descriptions and guidance are updated and reviewed.
+- [x] #4 No secrets, raw prompts, private tool outputs, or local diagnostic logs are included in the repository.
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -89,10 +89,18 @@ Root-cause and fix summary against the ten sanitized groups (no private session 
 - OpenCode screen request text/media (1): description and validation require text and/or media and explicitly reject content with guidance; tests cover missing both and the content alias.
 Changed files: docs/CONFIGURATION.md, docs/TOOLS.md, plugins/secondjudge/skills/secondjudge/reference/tools.md, skills/secondjudge/reference/tools.md, src/lib.ts, src/provider.ts, src/server.ts, src/trajectory.ts, test/mock.test.mjs, test/trajectory.test.mjs, test/unit.test.mjs.
 Verification: npm run build, npm run typecheck, npm test all passed: 443 tests, 443 pass, 0 fail. Built MCP server exercised through a stdio MCP client integration harness with synthetic Codex/OpenCode-shaped payloads for fixed validation and connectivity classes.
+
+Post-fix live verification and diagnostic rescan (AC #8):
+- Served the fixed task worktree build (secondjudge-mcp 0.17.0 + JM-84, MAX_REQUIREMENTS 8) on the loopback Streamable HTTP endpoint (127.0.0.1:8080/mcp) used by both Codex and OpenCode from 2026-12-17T19:42:05Z until ~19:48Z, then stopped it and restarted the original SecondJudge-HttpMCP scheduled task so the previously installed server is running again.
+- Live tools/list from that endpoint advertised 13 tools with decide requirements maxItems 8, candidate id pattern ^[A-Za-z][A-Za-z0-9_-]*$, union evidence schema on decide and gate, and screen text.
+- Representative Codex calls through the configured HTTP MCP endpoint: secondjudge_decide with 5 requirements, mixed array evidence (string + {id,text}) and uppercase-initial candidate IDs completed (requirements_checked 5, model_status verified); secondjudge_gate with diff, array evidence and one claim returned a structured response (claim verified; no invocation/tool failure).
+- Representative OpenCode call: one headless `opencode run` session through its configured remote secondjudge MCP entry called secondjudge_decide with 4 requirements, mixed array evidence and uppercase-initial candidate IDs; completed (requirements_checked 4).
+- Private diagnostic preview scan over the last 6 minutes (window from 19:40:55Z): Codex 2 judge items, 0 failure records; OpenCode 0 matching validation-error session rows; new failures 0. A prior scan detected one pre-swap failure record observed 19:27:11.542Z (old server with the 3-requirement limit) and persisted it, moving the stored baseline from 29 to 30; no stored record has an observed_at after the 19:42:05Z switch.
+- Re-ran npm run build, npm run typecheck and npm test on the final branch: all passed (443 tests, 443 pass, 0 fail). No private log, raw prompt, raw tool output, or transcript was committed.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Fixed all reproduced validation and invocation failure classes: requirements limit/contract (3 -> 8), evidence shapes and decide evidence cap, candidate ID handling, explicit required-field/alias guidance, gate diff/files exclusivity, trajectory instructions, screen text/media wording, and safe connectivity classification for provider failures. Added synthetic Codex/OpenCode-shaped regression tests and updated docs/skill copies. Build, typecheck, and full test suite pass (443/443). Post-merge live-client diagnostic verification (AC #8) remains outstanding because no representative Codex/OpenCode calls were made against the fixed build.
+Fixed all reproduced validation and invocation failure classes: requirements limit/contract (3 -> 8), evidence shapes and decide evidence cap, candidate ID handling, explicit required-field/alias guidance, gate diff/files exclusivity, trajectory instructions, screen text/media wording, and safe connectivity classification for provider failures. Added synthetic Codex/OpenCode-shaped regression tests and updated docs/skill copies. Build, typecheck, and full test suite pass (443/443). Post-fix live verification through the shared loopback HTTP MCP endpoint: representative Codex decide/gate calls and an OpenCode decide call with 4-5 requirements, mixed evidence arrays and uppercase-initial candidate IDs succeeded, and the private diagnostic rescan showed 0 new failures after the fixed build went live (stored baseline 29 -> 30 includes one pre-swap record at 19:27:11Z). Changed files: backlog/tasks/jm-84 - Fix-recurring-Second-Judge-tool-validation-and-invocation-failures.md, docs/CONFIGURATION.md, docs/TOOLS.md, plugins/secondjudge/skills/secondjudge/reference/tools.md, skills/secondjudge/reference/tools.md, src/lib.ts, src/provider.ts, src/server.ts, src/trajectory.ts, test/mock.test.mjs, test/trajectory.test.mjs, test/unit.test.mjs.
 <!-- SECTION:FINAL_SUMMARY:END -->
