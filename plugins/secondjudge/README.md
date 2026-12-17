@@ -3,8 +3,10 @@
 Optional Codex plugin and hooks that bring the OpenCode completion gate to
 Codex. It bundles the Second Judge skill and hooks only: **no MCP server**, so
 your existing single `secondjudge` MCP registration stays the one server.
-The package carries a portable root `plugin.json` plus a synchronized
-`.codex-plugin/plugin.json` overlay for Codex hooks and older clients.
+The package carries a portable root `plugin.json` that declares its hooks under
+`extensions.com.openai.hooks`; Codex discovers the bundled skill from the fixed
+`skills/` directory. A synchronized `.codex-plugin/plugin.json` overlay remains
+for older Codex clients that need the legacy manifest.
 
 ## What it does
 

@@ -98,6 +98,7 @@ test("plugin manifest, marketplace, hooks, and bundled skill are wired consisten
   assert.equal(portable.repository, plugin.repository);
   assert.equal(portable.license, plugin.license);
   assert.deepEqual(portable.keywords, plugin.keywords);
+  assert.equal(portable.extensions["com.openai"].hooks, "./hooks/hooks.json");
   const portableInterface = portable.extensions["com.openai"].interface;
   assert.deepEqual(portableInterface, plugin.interface);
   assert.equal(portableInterface.shortDescription.length <= 30, true);
