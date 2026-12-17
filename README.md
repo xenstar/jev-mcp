@@ -47,6 +47,7 @@ Works with **Claude Code · Codex · Grok Build (formerly Cursor) · OpenCode ·
 - ⚙️ [Configuration](#-configuration)
 - ❓ [FAQ](#-faq)
 - 🔒 [Security and limits](#-security-and-limits)
+  - 🔏 [Private evidence and local review](#private-evidence-and-local-review)
 - 💬 [Community and support](#-community-and-support)
 - 🤝 [Contributing](#-contributing)
 - 🔗 [Links, credits and license](#-links-credits-and-license)
@@ -393,7 +394,12 @@ Report vulnerabilities per [SECURITY.md](SECURITY.md).
 
 ### Private evidence and local review
 
-Enable **Enhanced Verification** with `SECONDJUDGE_ENHANCED_VERIFICATION=true` (disabled by default; standard MCP tool behavior is unchanged). Use `secondjudge-mcp evidence` in a trusted Git working tree. This opt-in CLI runs checks locally. It adds no filesystem or execution tools to the MCP server. Existing MCP calls still use your configured provider.
+**Enhanced Verification** is an opt-in CLI for keeping completion evidence in a private folder outside your repository. It runs your checks, signs a receipt, and verifies it offline. It is disabled by default and adds no filesystem or execution tools to the MCP server. Enable it with `SECONDJUDGE_ENHANCED_VERIFICATION=true`.
+
+<details>
+<summary><strong>See the commands, policy, and limits</strong></summary>
+
+Use `secondjudge-mcp evidence` in a trusted Git working tree. Existing MCP calls still use your configured provider.
 
 1. From the repository root, before editing, run `secondjudge-mcp evidence init /absolute/private/T-1 T-1`. Choose a new directory under a protected parent outside the checkout (on Windows, for example, `C:\Private\T-1`). Keep one directory per task. Restrict access with OS permissions. The command creates a signing key, verification key and `policy.json` with the repository, task, base commit and `target`. For work already committed, pin the full starting commit ID.
 2. In the generated policy, keep those fields and fill in the remaining values. Example fields:
@@ -420,11 +426,13 @@ Enable **Enhanced Verification** with `SECONDJUDGE_ENHANCED_VERIFICATION=true` (
 
 Separately, to route ordinary MCP text judgments locally, launch the server with `SECONDJUDGE_PROVIDER=local`, `SECONDJUDGE_LOCAL_PORT=8123` and `SECONDJUDGE_MCP_MODEL=your-model`. Both local routes need a trusted local service implementing `POST http://127.0.0.1:8123/decisions` with `{model,state,questions}` in and `{answers}` out, using the Jev-compatible Decisions format. A generic chat endpoint needs an adapter. The client sends no provider key, rejects redirects and has no cloud fallback in local mode. Check the service's own logging and network policy. Local MCP mode rejects attachments. The evidence policy controls the CLI independently of server settings.
 
-**Retention and cleanup.** Keep one protected directory per task and remove expired task directories explicitly. From outside the repository, preview with `secondjudge-mcp evidence clean /absolute/private --older-than 7d --dry-run` (default 7 days), then omit `--dry-run` to delete only recognized private task directories whose newest file is older than the threshold. Recent directories, directories marked `busy`, unknown files and unrelated entries are kept. The receipt itself expires after 15 minutes; cleanup is a separate maintenance action.
+**Retention and cleanup.** Keep one protected directory per task and remove expired task directories explicitly. From outside the repository, preview with `secondjudge-mcp evidence clean /absolute/private --older-than 7d --dry-run` (default 7 days), then omit `--dry-run` to delete only recognized private task directories whose newest file is older than the threshold. Recent directories, directories marked `busy`, unknown files and unrelated entries are kept. The receipt expires after 15 minutes; cleanup is a separate maintenance action.
 
-**Scope and limits.** The CLI checks changes since the pinned base (including non-ignored new files in working-tree mode and the staged index in commit mode), the index fingerprint, selected files, and actual check exits and output. It rejects common sensitive paths and secret patterns, binary changes, unsafe paths, excessive input and some zero-test summaries. Detection is heuristic. Review output can include source, paths, arguments and logs, so keep secrets out of commands and files. The receipt retains hashes, check exits, snapshot metadata, time and outcome; raw logs stay out of it. Reconcile files with both staged and unstaged edits first; commit mode additionally refuses any unstaged or non-ignored untracked file. Receipts expire after 15 minutes. Limits include 64 changed files, 12 extra files, 8 checks, 120 seconds per check and 50,000 characters per patch or review item. Split larger changes for review. With Enhanced Verification off, no collection work runs. Offline `verify` stays local and makes no model call; enabling evidence collection adds snapshot, hashing and check time (a small Windows one-file test added about 2.5 seconds for run plus verify over a direct check). Accuracy gains have not been benchmarked; compare both modes on your own tasks before relying on auto-approval.
+**Scope and limits.** The CLI checks changes since the pinned base (including non-ignored new files in working-tree mode and the staged index in commit mode), the index fingerprint, selected files, and actual check exits and output. It rejects common sensitive paths and secret patterns, binary changes, unsafe paths, excessive input and some zero-test summaries. Detection is heuristic. Review output can include source, paths, arguments and logs, so keep secrets out of commands and files. The receipt retains hashes, check exits, snapshot metadata, time and outcome; raw logs stay out of it. Reconcile files with both staged and unstaged edits first; commit mode additionally refuses any unstaged or non-ignored untracked file. Limits include 64 changed files, 12 extra files, 8 checks, 120 seconds per check and 50,000 characters per patch or review item. Split larger changes for review. With Enhanced Verification off, no collection work runs. Offline `verify` stays local and makes no model call; enabling evidence collection adds snapshot, hashing and check time (a small Windows one-file test added about 2.5 seconds for run plus verify over a direct check). Accuracy gains have not been benchmarked; compare both modes on your own tasks before relying on auto-approval.
 
 Use only trusted projects, Git configuration, checks, policies and local services. Checks run with your account privileges and may use the network. A process with access to the signing key or verifier can undermine the receipt. Use an isolated runner and protected state for stronger assurance. Changes outside the snapshot (ignored outputs, remote services, database state and deployments) need their own checks. Passing checks cannot establish test coverage or model accuracy.
+
+</details>
 
 ## 💬 Community and support
 
