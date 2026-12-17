@@ -99,6 +99,8 @@ Post-fix live verification and diagnostic rescan (AC #8):
 - Re-ran npm run build, npm run typecheck and npm test on the final branch: all passed (443 tests, 443 pass, 0 fail). No private log, raw prompt, raw tool output, or transcript was committed.
 
 Completion gate on final branch (a86bb6e), 2026-12-17T19:54Z: secondjudge_gate ran on the 12-file diff, the build/typecheck/443-pass test output, and 9 completion claims. Claim verification: 9/9 verified (auto, confidence 0.92-1.0). Per-file patch review: 11 files escalate and 1 file review (composite 0.837, safe_to_apply 0.65; thresholds auto_accept 0.8, review_at 0.5, composite_floor 0.7). Reason codes were confidence-only (confidence_below_review / confidence_below_auto_accept): rubric confidences such as test_gap on the src files (0.40-0.49) and blast_radius on the docs and task files (0.00-0.17) fell below the thresholds; no contradicted requirement or defect reason code was returned. Per the project gate rule the task stays In Progress: task-JM-84 is not merged into main and the worktree is kept pending an accepted receipt.
+
+Gate rerun at user request, 2026-12-17T20:03Z on d6f7c5e: same outcome. Claim verification: 9/9 verified (auto, confidence 0.94-1.0). Per-file patch review: 10 files escalate and 2 review (composite 0.842, safe_to_apply 0.57). Reason codes again confidence-only (rubric confidences below thresholds, e.g. task-file correctness/spec_match 0.24/0.16, src test_gap confidence 0.16-0.37 on provider/server/trajectory, blast_radius 0-0.41 on several docs/src files); no contradicted requirement or defect reason code returned. Task stays In Progress.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
