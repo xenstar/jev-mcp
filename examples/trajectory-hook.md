@@ -91,7 +91,7 @@ printf '%s' '{"trajectory":[{"role":"user","content":"hi"}],"session_id":"s1"}' 
 ```
 
 `--json` prints the observation with `mini_report`; a UI or plugin can show
-`mini_report` (or `observation.item.guard.action`) at the end of the request.
+`mini_report` (or `item.guard.action`) at the end of the request.
 Use `--quiet` to suppress the Claude-style `systemMessage` without disabling
 logging. `--no-log` disables the JSONL observation log for one run.
 
@@ -114,7 +114,9 @@ secondjudge-mcp trajectory-report \
 ```
 
 Add `--baseline prior-report.json` to get current-minus-baseline deltas for
-actions, failure modes, metrics, evidence spans, and usage.
+actions, failure modes, metrics, evidence spans, and usage. All observations in
+one report must have been recorded with the same guard policy; the report keeps
+that recorded policy in `guard_policy`.
 
 ## Behavior and costs
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { GUARD_FAILURE_MODES } from "../dist/trajectory.js";
@@ -155,6 +155,18 @@ test("resolveHookTrajectory accepts inline trajectories and reads transcript_pat
   assert.equal(readPath.replaceAll("\\", "/"), "C:/work/project/sessions/run.jsonl");
   assert.deepEqual(resolved, [{ role: "user", content: "hi" }]);
 
+  let homeReadPath = null;
+  const homeResolved = await resolveHookTrajectory(
+    { transcript_path: "~/sessions/run.jsonl" },
+    async (file) => {
+      homeReadPath = file;
+      return transcript;
+    },
+    { homeDir: "C:/Users/test", cwd: "C:/fallback" },
+  );
+  assert.equal(homeReadPath.replaceAll("\\", "/"), "C:/Users/test/sessions/run.jsonl");
+  assert.deepEqual(homeResolved, [{ role: "user", content: "hi" }]);
+
   await assert.rejects(() => resolveHookTrajectory({}), /trajectory field or transcript_path/);
 });
 
@@ -226,6 +238,23 @@ test("enabled hook records an observation, appends JSONL, and shows a mini repor
   assert.equal(result.stdoutObject.systemMessage, result.miniReport);
   assert.match(result.stdoutObject.systemMessage, /advisory only/);
   assert.match(result.stdoutObject.systemMessage, /RETRY/);
+});
+
+test("hook expands ~ in the observation log path using homeDir", async () => {
+  const appended = [];
+  const dirs = [];
+  const result = await evaluateTrajectoryHookPayload(
+    { trajectory: trajectory(), session_id: "session-home" },
+    { enabled: true, logPath: "~/.secondjudge/hook.jsonl", homeDir: "C:/Users/test", now: () => NOW },
+    {
+      ask: healthyAsk(),
+      mkdir: async (dir) => { dirs.push(dir.replaceAll("\\", "/")); },
+      appendText: async (file, content) => { appended.push({ file: file.replaceAll("\\", "/"), content }); },
+    },
+  );
+  assert.equal(result.logError, undefined);
+  assert.deepEqual(dirs, ["C:/Users/test/.secondjudge"]);
+  assert.equal(appended[0].file, "C:/Users/test/.secondjudge/hook.jsonl");
 });
 
 test("guard mode blocks retry unless stop_hook_active, and surfaces stop/review without auto-continuing", async () => {
@@ -357,6 +386,17 @@ test("trajectory-hook CLI reads input, uses env enable, logs, and emits Stop-hoo
   const observation = JSON.parse(jsonHarness.out().trim());
   assert.equal(observation.tool, "secondjudge_trajectory_hook");
   assert.match(observation.mini_report, /CONTINUE/);
+
+  const homeAppends = [];
+  const homeHarness = cliHarness({
+    env: { SECONDJUDGE_TRAJECTORY_HOOK: "1", SECONDJUDGE_TRAJECTORY_LOG: "~/hooks/home.jsonl" },
+    stdinText: JSON.stringify({ trajectory: trajectory(), session_id: "sess-home" }),
+    ask: healthyAsk(),
+    mkdir: async () => {},
+    appendText: async (file, content) => homeAppends.push({ file: file.replaceAll("\\", "/"), content }),
+  });
+  assert.equal(await runTrajectoryHookCli([], homeHarness.io), 0);
+  assert.equal(homeAppends[0].file, "C:/Users/test/hooks/home.jsonl");
 });
 
 test("parseTrajectoryHookObservations validates the log shape", () => {
@@ -392,6 +432,18 @@ test("parseTrajectoryHookObservations validates the log shape", () => {
   assert.throws(
     () => parseTrajectoryHookObservations(JSON.stringify({ ...observation, item: { ...observation.item, status: "wat" } })),
     /item\.status is invalid/,
+  );
+  assert.throws(
+    () => parseTrajectoryHookObservations(JSON.stringify({ ...observation, item: { ...observation.item, guard: { ...observation.item.guard, policy: { continue_threshold: 2 } } } })),
+    /guard\.policy is invalid/,
+  );
+  assert.throws(
+    () => parseTrajectoryHookObservations(JSON.stringify({ ...observation, item: { ...observation.item, guard: { ...observation.item.guard, signals: { ...observation.item.guard.signals, failure_mode: "made_up" } } } })),
+    /failure_mode must be a known failure mode/,
+  );
+  assert.throws(
+    () => parseTrajectoryHookObservations(JSON.stringify({ ...observation, mini_report: 42 })),
+    /mini_report must be a string/,
   );
 });
 
@@ -454,10 +506,83 @@ test("trajectory-report CLI aggregates hook observations and baseline deltas", a
   assert.match(bad.join(""), /not a secondjudge_trajectory_hook observation/);
 });
 
+test("trajectory-report preserves the recorded guard policy and rejects mixed policies", async () => {
+  const appended = [];
+  const custom = await evaluateTrajectoryHookPayload(
+    { trajectory: trajectory(), session_id: "policy-1" },
+    { enabled: true, logPath: "log.jsonl", policy: { continue_threshold: 0.95 }, now: () => NOW },
+    { ask: healthyAsk(), mkdir: async () => {}, appendText: async (file, content) => appended.push(content) },
+  );
+  assert.ok(custom.observation);
+  assert.equal(custom.observation.item.guard.policy.continue_threshold, 0.95);
+  const files = new Map([["obs.jsonl", appended.join("")]]);
+  const written = {};
+  const code = await runTrajectoryReportCli(["--input", "obs.jsonl", "--output", "report.json"], {
+    readText: async (file) => files.get(file),
+    writeText: async (file, content) => { written[file] = content; },
+    stdout: () => {},
+    stderr: () => {},
+    now: () => NOW,
+  });
+  assert.equal(code, 0);
+  const report = JSON.parse(written["report.json"]);
+  assert.equal(report.guard_policy.continue_threshold, 0.95);
+
+  const changed = {
+    ...custom.observation,
+    item: {
+      ...custom.observation.item,
+      guard: {
+        ...custom.observation.item.guard,
+        policy: { ...custom.observation.item.guard.policy, continue_threshold: 0.85 },
+      },
+    },
+  };
+  files.set("mixed.jsonl", appended.join("") + JSON.stringify(changed) + "\n");
+  const err = [];
+  const mixedCode = await runTrajectoryReportCli(["--input", "mixed.jsonl"], {
+    readText: async (file) => files.get(file),
+    stdout: () => {},
+    stderr: (text) => err.push(text),
+  });
+  assert.equal(mixedCode, 1);
+  assert.match(err.join(""), /different guard policies/);
+});
+
 test("built CLI routes trajectory-hook and trajectory-report help", () => {
   const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
   const hookHelp = execFileSync(process.execPath, [bin, "trajectory-hook", "--help"], { encoding: "utf8" });
   assert.match(hookHelp, /Usage: secondjudge-mcp trajectory-hook/);
   const reportHelp = execFileSync(process.execPath, [bin, "trajectory-report", "--help"], { encoding: "utf8" });
   assert.match(reportHelp, /Usage: secondjudge-mcp trajectory-report/);
+});
+
+test("built CLI stays silent when disabled and fails open on invalid hook payloads", () => {
+  const bin = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+  const baseEnv = {
+    ...process.env,
+    SECONDJUDGE_TRAJECTORY_HOOK: "",
+    SECONDJUDGE_TRAJECTORY_GUARD: "",
+    SECONDJUDGE_TRAJECTORY_QUIET: "",
+    SECONDJUDGE_TRAJECTORY_LOG: "",
+    SECONDJUDGE_TRAJECTORY_POLICY: "",
+  };
+  const disabled = spawnSync(process.execPath, [bin, "trajectory-hook"], {
+    encoding: "utf8",
+    input: "{bad",
+    env: baseEnv,
+  });
+  assert.equal(disabled.status, 0);
+  assert.equal(disabled.stdout, "");
+  assert.equal(disabled.stderr, "");
+
+  const enabled = spawnSync(process.execPath, [bin, "trajectory-hook"], {
+    encoding: "utf8",
+    input: "{bad",
+    env: { ...baseEnv, SECONDJUDGE_TRAJECTORY_HOOK: "1" },
+  });
+  assert.equal(enabled.status, 0);
+  const payload = JSON.parse(enabled.stdout);
+  assert.match(payload.systemMessage, /evaluation skipped/);
+  assert.match(enabled.stderr, /not valid JSON/);
 });

@@ -640,7 +640,7 @@ secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.
 secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --baseline baseline.json
 ```
 
-The report uses the same `secondjudge_trajectory_eval` shape and baseline deltas as `trajectory-eval`. Exit 0 means a report was produced; invalid arguments or unreadable/invalid observation or baseline JSON exit 1. See [examples/trajectory-hook.md](../examples/trajectory-hook.md).
+The report uses the same `secondjudge_trajectory_eval` shape and baseline deltas as `trajectory-eval`, and records the guard policy shared by its observations (mixed policies are rejected). Exit 0 means a report was produced; invalid arguments or unreadable/invalid observation or baseline JSON exit 1. See [examples/trajectory-hook.md](../examples/trajectory-hook.md).
 
 ## When to call which tool
 

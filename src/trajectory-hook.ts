@@ -22,7 +22,10 @@ import {
   type TrajectoryEvalReport,
 } from "./trajectory-eval.js";
 import {
+  GUARD_FAILURE_MODES,
+  normalizeTrajectoryGuardPolicy,
   trajectoryGuardPolicySchema,
+  type NormalizedTrajectoryGuardPolicy,
   type TrajectoryGuardAction,
   type TrajectoryGuardPolicyInput,
 } from "./trajectory.js";
@@ -75,7 +78,8 @@ Options:
   --baseline <file>     Prior report JSON; adds current-minus-baseline deltas
   --help                Show this help
 
-Exit code 0 means a report was produced; invalid arguments or unreadable files exit 1.`;
+Observations in one report must share the same guard policy. Exit code 0 means a
+report was produced; invalid arguments, mixed policies, or unreadable files exit 1.`;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -476,10 +480,13 @@ export async function evaluateTrajectoryHookPayload(
     item,
   };
 
+  const home = options.home ?? options.homeDir ?? homedir();
   const logPath =
     options.logPath === undefined
-      ? defaultTrajectoryHookLogPath(options.home ?? options.homeDir ?? homedir())
-      : options.logPath;
+      ? defaultTrajectoryHookLogPath(home)
+      : options.logPath === null
+        ? null
+        : expandHome(options.logPath, home);
   let logError: string | undefined;
   if (logPath !== null) {
     const appendText = deps.appendText ?? ((file: string, content: string) => appendFile(file, content, "utf8"));
@@ -552,14 +559,24 @@ function validateObservationItem(value: unknown, where: string): TrajectoryEvalI
   if (!isGuardAction(value.guard.action)) throw new Error(`${where}.item.guard.action is invalid`);
   if (typeof value.guard.reason !== "string") throw new Error(`${where}.item.guard.reason is missing`);
   if (!isRecord(value.guard.policy)) throw new Error(`${where}.item.guard.policy is missing`);
+  let policy: NormalizedTrajectoryGuardPolicy;
+  try {
+    policy = normalizeTrajectoryGuardPolicy(value.guard.policy as TrajectoryGuardPolicyInput);
+  } catch (error) {
+    throw new Error(`${where}.item.guard.policy is invalid: ${errorMessage(error)}`);
+  }
   if (!isRecord(value.guard.signals)) throw new Error(`${where}.item.guard.signals is missing`);
   const signals = value.guard.signals;
   finiteNumberOrNull(signals.safe_to_continue, `${where}.item.guard.signals.safe_to_continue`);
   finiteNumberOrNull(signals.grounded, `${where}.item.guard.signals.grounded`);
   finiteNumberOrNull(signals.failure_mode_probability, `${where}.item.guard.signals.failure_mode_probability`);
   finiteNumberOrNull(signals.recovery_quality, `${where}.item.guard.signals.recovery_quality`);
-  if (signals.failure_mode !== null && typeof signals.failure_mode !== "string") {
-    throw new Error(`${where}.item.guard.signals.failure_mode must be a string or null`);
+  if (
+    signals.failure_mode !== null &&
+    (typeof signals.failure_mode !== "string" ||
+      !(GUARD_FAILURE_MODES as readonly string[]).includes(signals.failure_mode))
+  ) {
+    throw new Error(`${where}.item.guard.signals.failure_mode must be a known failure mode or null`);
   }
   if (!Array.isArray(value.results)) throw new Error(`${where}.item.results must be an array`);
   for (const [index, result] of value.results.entries()) {
@@ -572,7 +589,8 @@ function validateObservationItem(value: unknown, where: string): TrajectoryEvalI
     throw new Error(`${where}.item.refusals must be a string array`);
   }
   if (value.usage !== undefined && !isRecord(value.usage)) throw new Error(`${where}.item.usage must be an object`);
-  return value as unknown as TrajectoryEvalItem;
+  const item = value as unknown as TrajectoryEvalItem;
+  return { ...item, guard: { ...item.guard, policy } };
 }
 
 /** Parse a hook observation JSONL log (or JSON array) into report observations. */
@@ -611,6 +629,11 @@ export function parseTrajectoryHookObservations(raw: string, sourceName = "input
     }
     if (typeof value.observed_at !== "string" || !value.observed_at.trim()) {
       throw new Error(`${where}.observed_at must be a non-empty string`);
+    }
+    if (typeof value.mini_report !== "string") throw new Error(`${where}.mini_report must be a string`);
+    if (typeof value.guard_mode !== "boolean") throw new Error(`${where}.guard_mode must be a boolean`);
+    if (typeof value.stop_hook_active !== "boolean") {
+      throw new Error(`${where}.stop_hook_active must be a boolean`);
     }
     const item = validateObservationItem(value.item, where);
     return { ...(value as unknown as TrajectoryHookObservation), item };
@@ -738,13 +761,18 @@ export async function runTrajectoryHookCli(argv: string[], io: TrajectoryHookCli
   if (!enabled) return 0;
   const guardMode = options.guard || isTruthyEnv(env.SECONDJUDGE_TRAJECTORY_GUARD);
   const quiet = options.quiet || isTruthyEnv(env.SECONDJUDGE_TRAJECTORY_QUIET);
+  const home = io.homeDir ?? homedir();
+  const rawLogPath = options.log ?? (env.SECONDJUDGE_TRAJECTORY_LOG?.trim() || undefined);
   const logPath = options.noLog
     ? null
-    : options.log ??
-      (env.SECONDJUDGE_TRAJECTORY_LOG?.trim() || defaultTrajectoryHookLogPath(io.homeDir ?? homedir()));
+    : rawLogPath
+      ? expandHome(rawLogPath, home)
+      : defaultTrajectoryHookLogPath(home);
+  const inputPath = options.input ? expandHome(options.input, home) : undefined;
   try {
     let policy: TrajectoryGuardPolicyInput | undefined;
-    const policyPath = options.policy ?? env.SECONDJUDGE_TRAJECTORY_POLICY?.trim();
+    const rawPolicyPath = options.policy ?? env.SECONDJUDGE_TRAJECTORY_POLICY?.trim();
+    const policyPath = rawPolicyPath ? expandHome(rawPolicyPath, home) : undefined;
     if (policyPath) {
       let rawPolicy: string;
       try {
@@ -755,16 +783,16 @@ export async function runTrajectoryHookCli(argv: string[], io: TrajectoryHookCli
       policy = parsePolicyJson(rawPolicy, policyPath);
     }
     let rawPayload: string;
-    if (options.input) {
+    if (inputPath) {
       try {
-        rawPayload = await readText(options.input);
+        rawPayload = await readText(inputPath);
       } catch (error) {
-        throw new Error(`cannot read input ${options.input}: ${errorMessage(error)}`);
+        throw new Error(`cannot read input ${inputPath}: ${errorMessage(error)}`);
       }
     } else {
       rawPayload = io.stdinText ?? (await readStdinText());
     }
-    const payload = parseHookPayload(rawPayload, options.input ?? "stdin");
+    const payload = parseHookPayload(rawPayload, inputPath ?? "stdin");
     const result = await evaluateTrajectoryHookPayload(
       payload,
       {
@@ -849,6 +877,7 @@ export interface TrajectoryReportCliIo {
   readText?: (file: string) => Promise<string>;
   writeText?: (file: string, content: string) => Promise<void>;
   now?: () => string;
+  homeDir?: string;
 }
 
 /** Aggregate saved hook observations into a trajectory-eval report. */
@@ -863,7 +892,8 @@ export async function runTrajectoryReportCli(argv: string[], io: TrajectoryRepor
       stdout(TRAJECTORY_REPORT_HELP + "\n");
       return 0;
     }
-    const inputPath = options.input!;
+    const home = io.homeDir ?? homedir();
+    const inputPath = expandHome(options.input!, home);
     let raw: string;
     try {
       raw = await readText(inputPath);
@@ -871,36 +901,46 @@ export async function runTrajectoryReportCli(argv: string[], io: TrajectoryRepor
       throw new Error(`cannot read input ${inputPath}: ${errorMessage(error)}`);
     }
     const observations = parseTrajectoryHookObservations(raw, inputPath);
+    const policies = new Map<string, NormalizedTrajectoryGuardPolicy>();
+    for (const observation of observations) {
+      policies.set(JSON.stringify(observation.item.guard.policy), observation.item.guard.policy);
+    }
+    if (policies.size > 1) {
+      throw new Error("observations use different guard policies; aggregate runs recorded with the same policy");
+    }
     let baseline: TrajectoryEvalReport | undefined;
     if (options.baseline) {
+      const baselinePath = expandHome(options.baseline, home);
       let rawBaseline: string;
       try {
-        rawBaseline = await readText(options.baseline);
+        rawBaseline = await readText(baselinePath);
       } catch (error) {
-        throw new Error(`cannot read baseline ${options.baseline}: ${errorMessage(error)}`);
+        throw new Error(`cannot read baseline ${baselinePath}: ${errorMessage(error)}`);
       }
       let parsed: unknown;
       try {
         parsed = JSON.parse(rawBaseline);
       } catch {
-        throw new Error(`baseline ${options.baseline} is not valid JSON`);
+        throw new Error(`baseline ${baselinePath} is not valid JSON`);
       }
-      assertTrajectoryEvalReport(parsed, `baseline ${options.baseline}`);
+      assertTrajectoryEvalReport(parsed, `baseline ${baselinePath}`);
       baseline = parsed;
     }
     const report = buildTrajectoryEvalReport(observations.map((observation) => observation.item), {
       label: options.label?.trim() || "hook",
+      policy: observations[0]!.item.guard.policy,
       baseline,
       createdAt: io.now?.(),
     });
     let summary = formatTrajectoryEvalSummary(report);
     if (options.output) {
+      const outputPath = expandHome(options.output, home);
       try {
-        await writeText(options.output, JSON.stringify(report, null, 2) + "\n");
+        await writeText(outputPath, JSON.stringify(report, null, 2) + "\n");
       } catch (error) {
-        throw new Error(`cannot write report ${options.output}: ${errorMessage(error)}`);
+        throw new Error(`cannot write report ${outputPath}: ${errorMessage(error)}`);
       }
-      summary += `report: ${options.output}\n`;
+      summary += `report: ${outputPath}\n`;
     } else {
       summary += "tip: pass --output <file> to save the full JSON report with evidence spans\n";
     }
