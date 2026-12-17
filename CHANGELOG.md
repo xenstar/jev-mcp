@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Changed the default decision model to Jev 1.16 LTSafe (`jev-1.16.0`). OpenRouter maps it to `typesafe/jev-1.16`; `jev-latest` remains supported as the floating latest alias.
+- Added the gate preflight helper (`scripts/gate-preflight.mjs`): it builds `secondjudge_gate` packets from declared commands, extracts and validates counts/exit codes before writing, emits one claim per check with raw evidence, validates UTF-8 file content without U+FFFD, and writes ASCII-safe JSON so emoji survive transport and parse back intact (`docs/gate-preflight.md`).
 
 ## 0.16.0
 
