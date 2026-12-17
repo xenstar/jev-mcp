@@ -13,14 +13,18 @@ import {
   DOD_ITEM,
   RECEIPT_RE,
   auditFile,
+  commandFromInput,
   findTaskFile,
   gateHome,
   injectDod,
   loadState,
   parseStatusChange,
   readAudit,
+  readConfigDir,
   runHook,
+  saveState,
   sessionFile,
+  strictEnabled,
 } from "../plugins/secondjudge/scripts/gate.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -161,6 +165,54 @@ test("helpers: config dir, status parsing, task lookup, receipt regex, DoD injec
   assert.equal(sessionFile("a/b c", env).includes("a_b_c"), true);
 });
 
+test("helpers handle configured and nested Backlog directories plus input variants", () => {
+  const env = envFor("configured-backlog");
+  const root = path.join(tmpRoot, "projects", "configured-backlog");
+  const backlogDir = path.join(root, "work", "backlog");
+  const nestedTasks = path.join(backlogDir, "tasks", "nested");
+  fs.mkdirSync(nestedTasks, { recursive: true });
+  fs.writeFileSync(path.join(root, "backlog.config.yml"), 'backlog_directory: "work/backlog"\n', "utf8");
+  const taskFile = path.join(nestedTasks, "JM-12 - nested-task.md");
+  fs.writeFileSync(taskFile, "---\nid: JM-12\nstatus: In Progress\n---\n", "utf8");
+
+  assert.equal(readConfigDir(root), "work/backlog");
+  assert.equal(findTaskFile(root, "JM-12").file, taskFile);
+  assert.equal(injectDod(root), path.join(root, "backlog.config.yml"));
+  assert.match(fs.readFileSync(path.join(root, "backlog.config.yml"), "utf8"), /definition_of_done:/);
+
+  assert.equal(commandFromInput(["backlog", "task", "edit", "JM-12", "-s", "Done"]), "backlog task edit JM-12 -s Done");
+  assert.equal(commandFromInput({ commandLine: ["backlog", "task", "view", "JM-12"] }), "backlog task view JM-12");
+  assert.equal(commandFromInput({ script: "backlog task edit JM-12 --status Done" }), "backlog task edit JM-12 --status Done");
+  assert.equal(commandFromInput(null), "");
+  assert.equal(strictEnabled({ SECONDJUDGE_GATE_STRICT: "true" }), true);
+  assert.equal(strictEnabled({ SECONDJUDGE_GATE_STRICT: "0" }), false);
+  assert.equal(runHook("unknown-mode", {}, env), null);
+});
+
+test("session state falls back safely, audit rotates at the size limit, and judge aliases match", () => {
+  const env = envFor("state-audit");
+  const root = makeProject("state-audit");
+  const sid = "../shared/session";
+  const file = sessionFile(sid, env);
+
+  saveState(sid, { dirty: true, judgedSinceDirty: false, judgeCalls: 2, dirtyEvents: 3 }, env);
+  assert.equal(path.dirname(file).endsWith(path.join("secondjudge-gate", "sessions")), true);
+  assert.deepEqual(loadState(sid, env), { dirty: true, judgedSinceDirty: false, judgeCalls: 2, dirtyEvents: 3 });
+  fs.writeFileSync(file, "{broken", "utf8");
+  assert.deepEqual(loadState(sid, env), { dirty: false, judgedSinceDirty: false, judgeCalls: 0, dirtyEvents: 0 });
+
+  runHook("post-tool-use", { session_id: "s-alias", cwd: root, tool_name: "functions.secondjudge_verify", tool_input: {} }, env);
+  assert.equal(loadState("s-alias", env).judgeCalls, 1);
+
+  const auditPath = auditFile(env);
+  fs.mkdirSync(path.dirname(auditPath), { recursive: true });
+  fs.writeFileSync(auditPath, Buffer.alloc(5 * 1024 * 1024 + 1, "x"));
+  runHook("stop", { session_id: "s-rotate", cwd: root, stop_hook_active: false }, env);
+  assert.equal(fs.existsSync(auditPath + ".1"), true);
+  assert.equal(fs.statSync(auditPath + ".1").size, 5 * 1024 * 1024 + 1);
+  assert.equal(fs.statSync(auditPath).size > 0 && fs.statSync(auditPath).size < 500, true);
+});
+
 test("PreToolUse denies Backlog Done without an accepted receipt and allows it with one", () => {
   const env = envFor("pretool");
   const root = makeProject("pretool");
@@ -298,4 +350,25 @@ test("CLI reads hook payloads from stdin and fails open on malformed input", () 
   assert.equal(broken.status, 0);
   assert.equal(broken.stdout, "");
   assert.equal(readAudit(env).at(-1).type, "error");
+
+  for (const invalid of ["null", "[]"]) {
+    const result = spawnSync(process.execPath, [gatePath, "pre-tool-use"], {
+      input: invalid,
+      encoding: "utf8",
+      env,
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "");
+    assert.equal(readAudit(env).at(-1).message, "invalid hook payload");
+  }
+
+  const unsupported = spawnSync(process.execPath, [gatePath, "not-a-mode"], {
+    input: "{}",
+    encoding: "utf8",
+    env,
+  });
+  assert.equal(unsupported.status, 0);
+  assert.equal(unsupported.stdout, "");
+  assert.equal(unsupported.stderr, "");
 });
