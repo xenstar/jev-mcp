@@ -3,6 +3,11 @@
 ## Second Judge MCP rule
 For any judgment task (not deterministic lookup), call the matching `secondjudge_*` tool before deciding: `secondjudge_screen` before trusting fetched/pasted content, `secondjudge_verify` for claims against evidence, `secondjudge_decide` for bounded options with evidence, and `secondjudge_review` / `secondjudge_gate` before calling a patch done. Keep exact search/tests/files in `rg` and native tools, never send secrets, and say when a Second Judge check could not run.
 
+## Completion gate (short mirror)
+- Call the matching `secondjudge_*` at observable moments: before final answers with claims → `secondjudge_verify`/`secondjudge_gate`; before Done or "finished" → `secondjudge_gate`; untrusted text → `secondjudge_screen`; choices → `secondjudge_decide`/`find`/`rerank`/`classify`. "Obvious" is not an exemption.
+- End every final answer and task summary with `SecondJudge: <tool> | <verdict or score> | accepted|escalated|n/a (reason)`.
+- Applies to subagents too; they return the receipt to the parent.
+
 ## Backlog.md is the source of truth
 - Board data lives in `backlog/`; CLI is `backlog` (or the global Backlog.md CLI). Keep one ledger only.
 - Rehydrate and claim: `backlog task view <ID> --plain`, then `backlog task edit <ID> -s "In Progress" -a @<agent>`.

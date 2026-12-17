@@ -1,0 +1,18 @@
+---
+description: Gate and finish a Backlog.md task through Second Judge
+argument-hint: "<TASK-ID>"
+---
+
+Finish Backlog task `$ARGUMENTS` only through the Second Judge completion gate.
+
+1. `backlog task view $ARGUMENTS --plain`; identify evidence for every acceptance criterion and Definition of Done item.
+2. Run the real tests/checks for the change. Collect `git diff` (or the relevant change) and the actual test output.
+3. List completion claims (one per AC/DoD item) and the evidence for each.
+4. Call `secondjudge_gate` with request, diff/files, claims, tests, evidence and the task's DoD wording. Include the DoD item: "secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes."
+5. If the gate is NOT auto-accept/accepted: do not mark Done. Leave the task In Progress and report every unresolved item and what would resolve it.
+6. If accepted:
+   - `backlog task edit $ARGUMENTS --append-notes "SecondJudge: secondjudge_gate | <verdict or score> | accepted"`
+   - check only proven items with `--check-ac N` / `--check-dod N`
+   - add `--final-summary "..."` and the changed file list
+   - `backlog task edit $ARGUMENTS -s Done`
+7. End your answer with `SecondJudge: secondjudge_gate | <verdict or score> | accepted`.

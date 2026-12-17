@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reworked the default agent rule into a mandatory-trigger rule block: triggers are tied to observable moments (final answer, marking Done, untrusted text, choices), "obvious" is no longer an exemption, subagents are covered, and every final answer/task summary ends with a `SecondJudge: <tool> | <verdict or score> | accepted|escalated|n/a (reason)` receipt line. Full evidence/fallback policy moved to `skills/secondjudge/reference/agent-policy.md` (shipped with the skill and copied by the installer). Added an optional OpenCode completion-gate plugin under `examples/opencode-gate/` that injects the Backlog.md DoD gate item, blocks `backlog task edit <ID> -s Done` without an accepted `secondjudge_gate` receipt, injects a reminder after unjudged edits, and logs unjudged session ends for measurement.
 - Changed the default decision model to Jev 1.16 LTSafe (`jev-1.16.0`). OpenRouter maps it to `typesafe/jev-1.16`; `jev-latest` remains supported as the floating latest alias.
 
 ## 0.16.0
