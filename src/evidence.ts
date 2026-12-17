@@ -1,3 +1,4 @@
+import { closedBy, taskMetadata } from "./task-retention.js";
 import { generateKeyPairSync, sign, verify } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { askLocal, localError } from "./local.js";
@@ -173,6 +174,22 @@ async function perform(mode: string, dir: string, repo: string, task: string) {
 
 const stateFiles = ["policy.json", "receipt.json", "sign.pem", "verify.pem"];
 
+function eligible(dir: string, entries: string[], repo: string, board: string, cutoff: number) {
+  try {
+    if (!["policy.json", "sign.pem", "verify.pem"].every(file => entries.includes(file))) return false;
+    for (const file of entries) {
+      if (!stateFiles.includes(file)) return false;
+      const stat = lstatSync(join(dir, file));
+      if (!stat.isFile() || stat.nlink !== 1 || stat.mtimeMs > cutoff) return false;
+    }
+    const policy = JSON.parse(read(join(dir, "policy.json")));
+    return policy?.repo === repo && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(policy.base) &&
+      read(join(dir, "sign.pem")).startsWith("-----BEGIN PRIVATE KEY-----") &&
+      read(join(dir, "verify.pem")).startsWith("-----BEGIN PUBLIC KEY-----") &&
+      closedBy(board, policy.task, cutoff);
+  } catch { return false; }
+}
+
 function clean(args: string[]) {
   let pathArg: string | undefined;
   let days = 7;
@@ -194,6 +211,13 @@ function clean(args: string[]) {
   const root = realpathSync(pathArg);
   const repo = realpathSync(process.cwd());
   requireProof(!inside(repo, root) && !inside(root, repo), "Use a private root outside the repository.");
+  const board = process.env.SECONDJUDGE_BACKLOG_ROOT ?? repo;
+  requireProof(isAbsolute(board) && lstatSync(board).isDirectory(), "Use an absolute Backlog project root.");
+  if (realpathSync(board) !== repo) {
+    const expected = process.env.SECONDJUDGE_EVIDENCE_REPO;
+    requireProof(expected && isAbsolute(expected) && realpathSync(expected) === repo,
+      "For an external board set SECONDJUDGE_EVIDENCE_REPO to the reviewed repository root.");
+  }
   const top = readdirSync(root);
   requireProof(!top.some(name => stateFiles.includes(name)), "Pass the parent directory that contains private task directories.");
   const cutoff = Date.now() - days * 86_400_000;
@@ -205,24 +229,19 @@ function clean(args: string[]) {
     if (stat.isSymbolicLink() || !stat.isDirectory()) { kept++; continue; }
     const real = realpathSync(dir);
     requireProof(inside(root, real), "A child directory escapes the private root.");
-    const entries = readdirSync(dir);
-    const regular = entries.every(file => stateFiles.includes(file) && lstatSync(join(dir, file)).isFile());
-    const complete = ["policy.json", "sign.pem", "verify.pem"].every(file => entries.includes(file));
-    let policy: unknown;
-    try { policy = JSON.parse(read(join(dir, "policy.json"))); } catch { policy = null; }
-    const recognized = entries.length <= stateFiles.length && !entries.includes("busy") && regular && complete &&
-      typeof policy === "object" && policy !== null && !Array.isArray(policy) &&
-      read(join(dir, "sign.pem")).startsWith("-----BEGIN PRIVATE KEY-----") &&
-      read(join(dir, "verify.pem")).startsWith("-----BEGIN PUBLIC KEY-----");
-    if (!recognized) { kept++; continue; }
-    const newest = Math.max(...entries.map(file => lstatSync(join(dir, file)).mtimeMs));
-    if (newest > cutoff) { kept++; continue; }
-    if (dryRun) console.log(`Second Judge: would remove expired private state: ${name}`);
-    else {
-      for (const file of entries) unlinkSync(join(dir, file));
+    // Leave unrelated and active directories untouched. Recheck after locking.
+    if (!eligible(dir, readdirSync(dir), repo, board, cutoff)) { kept++; continue; }
+    const lock = join(dir, "busy");
+    if (!dryRun) {
+      try { mkdirSync(lock); } catch { kept++; continue; }
+      try {
+        const entries = readdirSync(dir).filter(file => file !== "busy");
+        if (!eligible(dir, entries, repo, board, cutoff)) { kept++; continue; }
+        for (const file of entries) unlinkSync(join(dir, file));
+      } finally { rmdirSync(lock); }
       rmdirSync(dir);
-      console.log(`Second Judge: removed expired private state: ${name}`);
     }
+    console.log(`Second Judge: ${dryRun ? "would remove" : "removed"} expired private state: ${name}`);
     removed++;
   }
   const noun = removed === 1 ? "directory" : "directories";
@@ -236,7 +255,8 @@ export async function evidenceCli(args: string[]) {
       "Enhanced Verification is disabled. Set SECONDJUDGE_ENHANCED_VERIFICATION=true to enable the evidence CLI.");
     if (args[0] === "clean") return clean(args.slice(1));
     const [mode, path, task] = args;
-    requireProof(args.length === 3 && ["init", "run", "verify"].includes(mode) && isAbsolute(path) && task.trim(),
+    const completion = mode === "verify" && args.length === 4 && args[3] === "--completion";
+    requireProof((args.length === 3 || completion) && ["init", "run", "verify"].includes(mode) && isAbsolute(path) && task.trim(),
       "Usage: evidence init|run|verify <absolute private directory> <task>, or evidence clean <absolute private root> [--older-than 7d] [--dry-run]");
     const repo = realpathSync(process.cwd());
     if (mode === "init") {
@@ -244,11 +264,20 @@ export async function evidenceCli(args: string[]) {
       init(path, repo, task);
       return 0;
     }
+    if (completion) {
+      const board = process.env.SECONDJUDGE_BACKLOG_ROOT ?? repo;
+      requireProof(isAbsolute(board) && lstatSync(board).isDirectory() && taskMetadata(board, task),
+        "Missing, ambiguous or mismatched Backlog task. Check the board and task ID.");
+    }
     const dir = realpathSync(path);
     requireProof(!inside(repo, dir) && !inside(dir, repo) && !lstatSync(path).isSymbolicLink(), "Use a separate private directory.");
     const lock = join(dir, "busy");
     mkdirSync(lock);
-    try { return await perform(mode, dir, repo, task); }
+    try {
+      const code = await perform(mode, dir, repo, task);
+      if (completion && code === 0) console.log(JSON.stringify({ approved: true, task }));
+      return code;
+    }
     finally { rmdirSync(lock); }
   } catch (e) {
     const reason = e instanceof Review || e instanceof ConfigError

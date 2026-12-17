@@ -10,6 +10,7 @@ import { after, test } from "node:test";
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "sj-opencode-gate-"));
 process.env.USERPROFILE = tmpHome;
 process.env.HOME = tmpHome;
+delete process.env.SECONDJUDGE_ENHANCED_VERIFICATION; // default-mode fixtures
 
 const require = createRequire(import.meta.url);
 const plugin = require("../examples/opencode-gate/secondjudge-gate.js");

@@ -9,11 +9,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const bin = fileURLToPath(new URL('../dist/index.js', import.meta.url));
-async function setup(t) {
+async function setup(t, stateName = 'private') {
   const root = mkdtempSync(join(tmpdir(), 'sj-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const cwd = join(root, 'repo');
-  const state = join(root, 'private');
+  const state = join(root, stateName);
   mkdirSync(cwd);
   const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
   const put = (name, text) => writeFileSync(join(cwd, name), text);
@@ -331,10 +331,92 @@ test('commit verification rejects untracked required files and verifies the comm
   assert.equal(requests.length, 2);
 });
 
+test('OpenCode Done verifies signed approval offline and blocks missing, checks-only, stale and tampered receipts', async t => {
+  const f = await setup(t, 'T-1');
+  const board = join(f.root, 'separate board');
+  const tasks = join(board, 'backlog', 'tasks');
+  mkdirSync(tasks, { recursive: true });
+  const note = '🧑‍⚖️ Second Judge: ✅ Checked and approved (secondjudge_gate; 1/1 statements confirmed)';
+  writeFileSync(join(tasks, 't-1 - Demo.md'), '---\nid: T-1\nstatus: In Progress\n---\n' + note);
+  const settings = {
+    HOME: f.root, USERPROFILE: f.root, SECONDJUDGE_ENHANCED_VERIFICATION: 'true',
+    SECONDJUDGE_EVIDENCE_CLI: bin, SECONDJUDGE_EVIDENCE_ROOT: f.root,
+    SECONDJUDGE_BACKLOG_ROOT: board, SECONDJUDGE_EVIDENCE_REPO: f.cwd,
+  };
+  for (const [key, value] of Object.entries(settings)) {
+    const previous = process.env[key];
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+    process.env[key] = value;
+  }
+  const { default: plugin } = await import('../examples/opencode-gate/secondjudge-gate.js');
+  const hooks = new Map();
+  await plugin.setup({ directory: board, tool: { hook: (name, fn) => hooks.set(name, fn) } });
+  const done = (command = 'backlog task edit t-1 --status="Done"') =>
+    hooks.get('execute.before')({ tool: 'shell', sessionID: 'fixture', input: { command } });
+  await assert.rejects(done('backlog task edit T-2 -s Done'), /blocked/);
+  await assert.rejects(done('backlog task edit T-1 -sDone'), /separate command/);
+  await assert.rejects(done('backlog task edit T-1 -s=Done'), /signed approval/);
+  delete process.env.SECONDJUDGE_EVIDENCE_CLI;
+  await assert.rejects(done(), /signed approval/);
+  process.env.SECONDJUDGE_EVIDENCE_CLI = bin;
+  await assert.rejects(done('backlog task edit T-1 -s Done; echo ok'), /separate command/);
+  await assert.rejects(done(), /signed approval/);
+  await f.run('run', 2);
+  await assert.rejects(done(), /signed approval/);
+  const { server, requests } = await endpoint(t, f);
+  await f.run('run', 0);
+  server.close();
+  await done();
+  const taskFile = join(tasks, 't-1 - Demo.md');
+  const original = readFileSync(taskFile, 'utf8');
+  writeFileSync(taskFile, original.replace('id: T-1', 'id: T-2'));
+  await assert.rejects(done(), /signed approval/);
+  writeFileSync(taskFile, original);
+  const duplicate = join(tasks, 'T-1 - Duplicate.md');
+  writeFileSync(duplicate, original);
+  await assert.rejects(done(), /signed approval/);
+  rmSync(duplicate);
+  process.env.SECONDJUDGE_EVIDENCE_REPO = board;
+  await assert.rejects(done(), /signed approval/);
+  process.env.SECONDJUDGE_EVIDENCE_REPO = f.cwd;
+  const busy = join(f.root, 'T-1', 'busy');
+  mkdirSync(busy);
+  await assert.rejects(done(), /signed approval/);
+  rmSync(busy, { recursive: true });
+  await done('backlog task edit T-1 -s Done');
+  assert.equal(requests.length, 1);
+  f.put('demo.txt', 'changed again\n');
+  await assert.rejects(done(), /signed approval/);
+  f.put('demo.txt', 'new\n');
+  writeFileSync(f.receipt, '{}');
+  await assert.rejects(done(), /signed approval/);
+});
+
+test('retention requires one matching Done task with valid, sufficiently old dates', async t => {
+  const { closedBy } = await import('../dist/task-retention.js');
+  const root = mkdtempSync(join(tmpdir(), 'sj-board-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const tasks = join(root, '.backlog', 'tasks');
+  mkdirSync(tasks, { recursive: true });
+  const check = () => closedBy(root, 'T-1', Date.parse('2026-05-08T00:00:00Z'));
+  const header = 'id: T-1\nstatus: Done\nupdated_date: 2026-05-08T00:00:00Z';
+  const write = text => writeFileSync(join(tasks, 't-1.md'), '---\n' + text + '\n---\nstatus: Done');
+  assert.equal(check(), false);
+  for (const text of ['id: T-1\nstatus: Done', header.replace('T-1', 'T-10'), header.replace('Done', 'Blocked'),
+    header + '\nstatus: Waiting', header.replace('05-08', '02-30'), header + '\ncompleted_date: 2026-05-09T00:00:00Z']) {
+    write(text);
+    assert.equal(check(), false, text);
+  }
+  write(header);
+  assert.equal(check(), true);
+  writeFileSync(join(tasks, 'T-1 - Duplicate.md'), '---\n' + header + '\n---');
+  assert.equal(check(), false);
+});
+
 test('evidence clean removes only expired recognized private state and supports dry-run', async t => {
   const f = await setup(t);
   const parent = join(f.root, 'store');
-  const dirs = [['old', 'C-old'], ['recent', 'C-recent'], ['busy', 'C-busy'], ['unknown', 'C-unknown']];
+  const dirs = [['old', 'C-1'], ['recent', 'C-2'], ['busy', 'C-3'], ['unknown', 'C-4']];
   mkdirSync(parent, { recursive: true });
   for (const [folder, task] of dirs) {
     const result = await promisify(execFile)(process.execPath, [bin, 'evidence', 'init', join(parent, folder), task], {
@@ -343,6 +425,11 @@ test('evidence clean removes only expired recognized private state and supports 
     assert.equal(result.code ?? 0, 0, result.stderr);
   }
   const oldTime = new Date(Date.now() - 8 * 86_400_000);
+  const tasks = join(f.cwd, 'backlog', 'tasks');
+  mkdirSync(tasks, { recursive: true });
+  const update = (task, status, date = oldTime.toISOString()) => writeFileSync(join(tasks, task + ' - Demo.md'),
+    "---\nid: " + task + "\nstatus: " + status + "\nupdated_date: '" + date + "'\n---\n");
+  for (const [, task] of dirs) update(task, 'Done');
   const age = name => {
     for (const file of readdirSync(join(parent, name))) utimesSync(join(parent, name, file), oldTime, oldTime);
   };
@@ -351,14 +438,26 @@ test('evidence clean removes only expired recognized private state and supports 
   mkdirSync(join(parent, 'busy', 'busy'));
   writeFileSync(join(parent, 'unknown', 'notes.txt'), 'keep');
   age('unknown');
-  const clean = async (args, expected = 0) => {
+  const clean = async (args, expected = 0, settings = {}) => {
     const result = await promisify(execFile)(process.execPath, [bin, 'evidence', 'clean', parent, ...args], {
-      cwd: f.cwd, env: { ...process.env, SECONDJUDGE_ENHANCED_VERIFICATION: 'true' },
+      cwd: f.cwd, env: { ...process.env, SECONDJUDGE_ENHANCED_VERIFICATION: 'true', SECONDJUDGE_BACKLOG_ROOT: f.cwd, SECONDJUDGE_EVIDENCE_REPO: f.cwd, ...settings },
     }).catch(error => error);
     assert.equal(result.code ?? 0, expected, result.stderr || result.stdout);
     return result.stdout + result.stderr;
   };
+  const other = { SECONDJUDGE_BACKLOG_ROOT: f.root, SECONDJUDGE_EVIDENCE_REPO: f.root };
+  assert.match(await clean([], 1, other), /reviewed repository/);
+  assert.match(await clean([], 0, { ...other, SECONDJUDGE_EVIDENCE_REPO: f.cwd }), /removed 0 expired/);
+  for (const [status, date] of [['In Progress'], ['Waiting'], ['Done', new Date().toISOString()], ['Done', 'unknown']]) {
+    update('C-1', status, date);
+    assert.match(await clean([]), /removed 0 expired/);
+    assert.ok(existsSync(join(parent, 'old', 'policy.json')));
+  }
+  update('C-1', 'Done');
   assert.match(await clean(['--older-than', '7d', '--dry-run']), /would remove 1 expired private state directory; kept 3/);
+  update('C-1', 'In Progress');
+  assert.match(await clean([]), /removed 0 expired/);
+  update('C-1', 'Done');
   assert.equal(existsSync(join(parent, 'old')), true);
   assert.match(await clean(['--older-than', '7d']), /removed 1 expired private state directory; kept 3/);
   assert.equal(existsSync(join(parent, 'old')), false);

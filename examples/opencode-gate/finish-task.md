@@ -14,5 +14,6 @@ Finish Backlog task `$ARGUMENTS` only through the Second Judge completion gate.
    - `backlog task edit $ARGUMENTS --append-notes "🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; <x/y> statements confirmed)"`
    - check only proven items with `--check-ac N` / `--check-dod N`
    - add `--final-summary "..."` and the changed file list
-   - `backlog task edit $ARGUMENTS -s Done`
+   - With Enhanced Verification enabled, run `evidence run` from the reviewed Git root using the configured private task directory and uppercase task ID after recording notes. Require exit 0. Leave the task open on checks-only, review, or errors.
+   - `backlog task edit $ARGUMENTS -s Done` (standalone command from the board root; the hook verifies the signed approval in enhanced mode)
 7. End your answer with `🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; <x/y> statements confirmed)`.
