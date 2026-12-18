@@ -72,5 +72,6 @@ Because the adapter has three arms, its results do not directly test the five-ar
 - No real provider call, live drift response, paid benchmark or live release validation was performed.
 - Replay covers the local plugin hook logic and report math, not every OpenCode harness version or direct shell edits outside OpenCode.
 - Protected-file scope checks cover explicitly listed `protectedFiles`; they are not a complete filesystem sandbox.
+- Recovery classification is deliberately conservative: corrective actions are recognized by mutating tool names and a bounded list of shell mutation patterns, so indirect or unrecognized fixes become inconclusive rather than falsely recovered.
 - Regression/incomplete handling is verified with mock records; real OpenCode JSON event shapes may evolve and should be inspected in the first live smoke run.
 - Fresh worktree full-test failure is in the unrelated ClassEval dataset checksum; no dataset file was modified.

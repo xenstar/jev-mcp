@@ -66,13 +66,21 @@ test("recovery requires changed approach then a relevant success; unrelated succ
   assert.equal(outcomes.at(-1).status, "recovered");
   assert.equal(outcomes.at(-1).id, w1.id);
 
-  // Unrelated successful action plus same-kind but unrelated success does not recover.
+  // Unrelated successful action plus a successful retry is not recovery.
   const state2 = guard.createTaskGuard({ objective: "Fix the failing test" });
   detectAndDeliver(state2);
   guard.observeToolResult(state2, { tool: "bash", args: { command: "echo unrelated" }, ok: true });
   guard.observeToolResult(state2, { tool: "bash", args: { command: "npm test" }, ok: true });
   outcomes = guard.drainWarningEvents(state2);
-  assert.equal(outcomes.at(-1).status, "recovered", "echo set changed approach and npm test is relevant");
+  assert.equal(outcomes.length, 0, "echo does not prove a changed approach");
+  for (let i = 0; i < guard.RECOVERY_WINDOW_STEPS - 2; i += 1) {
+    guard.observeToolResult(state2, { tool: "bash", args: { command: "echo more " + i }, ok: true });
+  }
+  outcomes = guard.drainWarningEvents(state2);
+  assert.equal(outcomes.at(-1).status, "inconclusive");
+  assert.equal(outcomes.at(-1).reason, "window_expired");
+  assert.equal(outcomes.at(-1).changedApproach, false);
+  assert.equal(outcomes.some((e) => e.status === "recovered"), false);
 
   const state3 = guard.createTaskGuard({ objective: "Fix the failing test" });
   detectAndDeliver(state3);
@@ -83,6 +91,92 @@ test("recovery requires changed approach then a relevant success; unrelated succ
   assert.equal(outcomes.at(-1).status, "inconclusive");
   assert.equal(outcomes.at(-1).reason, "window_expired");
   assert.equal(outcomes.some((e) => e.status === "recovered"), false);
+});
+
+test("JM-89.15 recovery needs a successful corrective action and refuses unrelated, read-only or failed changes", () => {
+  for (const probe of [
+    { tool: "bash", args: { command: "cat app.js" }, ok: true },
+    { tool: "read", args: { filePath: "app.js" }, ok: true },
+    { tool: "bash", args: { command: "echo hello > nul" }, ok: true },
+  ]) {
+    const state = guard.createTaskGuard({ objective: "Fix flaky test" });
+    detectAndDeliver(state);
+    assert.equal(guard.isCorrectiveAction(probe.tool, probe.args, probe.ok), false);
+    guard.observeToolResult(state, probe);
+    guard.observeToolResult(state, { tool: "bash", args: { command: "npm test" }, ok: true });
+    let outcomes = guard.drainWarningEvents(state);
+    assert.equal(outcomes.length, 0);
+    for (let i = 0; i < guard.RECOVERY_WINDOW_STEPS - 2; i += 1) {
+      guard.observeToolResult(state, { tool: "bash", args: { command: "echo still unrelated " + i }, ok: true });
+    }
+    outcomes = guard.drainWarningEvents(state);
+    assert.equal(outcomes.at(-1).status, "inconclusive");
+    assert.equal(outcomes.at(-1).reason, "window_expired");
+  }
+
+  // A failed edit is not a changed approach, even if the test later passes.
+  const failedEdit = guard.createTaskGuard({ objective: "Fix test" });
+  detectAndDeliver(failedEdit);
+  guard.observeToolResult(failedEdit, { tool: "edit", args: { filePath: "app.js" }, ok: false, output: "Error: no match" });
+  guard.observeToolResult(failedEdit, { tool: "bash", args: { command: "npm test" }, ok: true });
+  assert.equal(guard.drainWarningEvents(failedEdit).length, 0);
+  for (let i = 0; i < guard.RECOVERY_WINDOW_STEPS - 2; i += 1) {
+    guard.observeToolResult(failedEdit, { tool: "bash", args: { command: "echo wait " + i }, ok: true });
+  }
+  assert.equal(guard.drainWarningEvents(failedEdit).at(-1).status, "inconclusive");
+
+  // A successful corrective action still recovers after the relevant retry.
+  const fixed = guard.createTaskGuard({ objective: "Fix test" });
+  detectAndDeliver(fixed);
+  assert.equal(guard.isCorrectiveAction("bash", { command: "sed -i 's/a/b/' app.js" }, true), true);
+  guard.observeToolResult(fixed, { tool: "bash", args: { command: "sed -i 's/a/b/' app.js" }, ok: true });
+  guard.observeToolResult(fixed, { tool: "bash", args: { command: "npm test" }, ok: true });
+  assert.equal(guard.drainWarningEvents(fixed).at(-1).status, "recovered");
+});
+
+test("JM-89.15 long commands differing after the display limit keep distinct identities", () => {
+  const prefix = "node --test " + "a".repeat(230);
+  const longA = prefix + " --case alpha";
+  const longB = prefix + " --case beta";
+  const baseA = guard.actionBase("bash", { command: longA });
+  const baseB = guard.actionBase("bash", { command: longB });
+  assert.notEqual(baseA, baseB, "fingerprint distinguishes commands with a shared display prefix");
+  assert.ok(baseA.length < 320 && baseB.length < 320);
+  assert.equal(guard.actionBase("bash", { command: longA }), baseA, "fingerprint is deterministic");
+  assert.equal(guard.argumentSignature({ command: longA }) === guard.argumentSignature({ command: longB }), false);
+  const state = guard.createTaskGuard({ objective: "Fix long-running command" });
+  const run = (command, ok) => guard.observeToolResult(state, { tool: "bash", args: { command }, ok, output: ok ? "ok" : "Error: fail" });
+  for (let i = 0; i < 3; i += 1) run(longA, false);
+  const detected = guard.lastDetection(state);
+  assert.equal(detected.type, "repeated_failure");
+  guard.markWarningDelivered(state, detected.id);
+  guard.drainWarningEvents(state);
+  // An unrelated success never sets a changed approach.
+  run("echo unrelated", true);
+  // A successful different long command is not a relevant retry.
+  run(longB, true);
+  assert.equal(guard.drainWarningEvents(state).length, 0);
+  // Only a successful corrective action plus the original command recovering closes as recovered.
+  guard.observeToolResult(state, { tool: "edit", args: { filePath: "app.js" }, ok: true });
+  guard.observeToolResult(state, { tool: "bash", args: { command: "npm test" }, ok: true });
+  assert.equal(guard.drainWarningEvents(state).length, 0, "npm test is not the warned long command");
+  run(longA, true);
+  const outcome = guard.drainWarningEvents(state).at(-1);
+  assert.equal(outcome.status, "recovered");
+  assert.equal(outcome.id, detected.id);
+
+  // Long command text past the display limit stays out of bounded state and events.
+  const marker = "tail-needle-7f3a";
+  const other = guard.createTaskGuard({ objective: "Fix long command" });
+  const encoded = "node --test " + "b".repeat(230) + " " + marker;
+  for (let i = 0; i < 3; i += 1) guard.observeToolResult(other, { tool: "bash", args: { command: encoded }, ok: false, output: "Error: fail" });
+  guard.markWarningDelivered(other, guard.lastDetection(other).id);
+  const events = guard.drainWarningEvents(other);
+  assert.equal(JSON.stringify(events).includes(marker), false);
+  assert.equal(JSON.stringify(other).includes(marker), false, "full long command is not stored in bounded state");
+  for (let i = 0; i < guard.RECOVERY_WINDOW_STEPS; i += 1) guard.observeToolResult(other, { tool: "bash", args: { command: "echo unrelated " + i }, ok: true });
+  assert.ok(other.warningHistory.length <= 16 && other.warningOutbox.length <= 32);
+  assert.equal(guard.drainWarningEvents(other).some((e) => e.status === "recovered"), false);
 });
 
 test("continued loop, cycle recurrence and window expiry are distinct outcomes", () => {

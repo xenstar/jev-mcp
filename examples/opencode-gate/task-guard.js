@@ -5,6 +5,8 @@
  */
 "use strict";
 
+const crypto = require("node:crypto");
+
 const MAX_TEXT = 500;
 const MAX_STEP_TEXT = 180;
 const MAX_OBJECTIVE = 800;
@@ -51,9 +53,9 @@ function stableStringify(value) {
   return JSON.stringify(stableValue(value));
 }
 
-function argumentSignature(args) {
-  if (args == null) return "";
-  if (typeof args === "string") return cleanText(args, MAX_STEP_TEXT);
+function pickArguments(args) {
+  if (args == null) return null;
+  if (typeof args === "string") return args;
   const obj = args && typeof args === "object" ? args : {};
   const picked = {};
   for (const key of ["command", "cmd", "filePath", "file_path", "path", "code", "pattern", "query", "script", "workdir", "cwd"]) {
@@ -65,7 +67,40 @@ function argumentSignature(args) {
       picked[key] = obj[key];
     }
   }
-  return cleanText(stableStringify(picked), MAX_STEP_TEXT);
+  return picked;
+}
+
+function normalizeFull(value) {
+  return redact(String(value == null ? "" : value).replace(/\s+/g, " ").trim());
+}
+
+function fullValue(value, depth = 0) {
+  if (depth > 4) return "[depth]";
+  if (value === null || typeof value === "boolean" || typeof value === "number") return value;
+  if (typeof value === "string") return normalizeFull(value);
+  if (Array.isArray(value)) return value.slice(0, 8).map((v) => fullValue(v, depth + 1));
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const key of Object.keys(value).sort().slice(0, 16)) {
+      if (/^(token|secret|password|authorization|api_?key|cookie)$/i.test(key)) { out[key] = "[REDACTED]"; continue; }
+      out[key] = fullValue(value[key], depth + 1);
+    }
+    return out;
+  }
+  return normalizeFull(value);
+}
+
+function digestText(value) {
+  return crypto.createHash("sha256").update(String(value), "utf8").digest("hex").slice(0, 16);
+}
+
+function argumentSignature(args) {
+  const picked = pickArguments(args);
+  if (picked === null) return "";
+  const full = typeof picked === "string" ? normalizeFull(picked) : JSON.stringify(fullValue(picked));
+  const shown = typeof picked === "string" ? clip(picked, MAX_STEP_TEXT) : clip(stableStringify(picked), MAX_STEP_TEXT);
+  // The display stays bounded; the fingerprint keeps long commands distinct.
+  return cleanText(shown, MAX_STEP_TEXT) + "#" + digestText(full);
 }
 
 function errorExcerpt(output) {
@@ -168,7 +203,7 @@ function observationKey(obs) {
 }
 
 function warningSignature(type, baseKeys) {
-  return cleanText(type + "|" + baseKeys.slice().sort().join(","), 400);
+  return cleanText(type, 80) + "#" + digestText(type + "|" + baseKeys.slice().sort().join("\n"));
 }
 
 function pushWarningOutbox(state, event) {
@@ -284,11 +319,34 @@ function lastDeliveredWarning(state) {
   return state.lastDelivered || null;
 }
 
+const CORRECTIVE_TOOL_RE = /^(?:edit|write|patch|multiedit|apply_patch|notebookedit|str_replace|create_file|delete_file)/i;
+const CORRECTIVE_SHELL_RE = /\b(?:sed\s+-i|git\s+(?:apply|checkout|switch|merge|rebase|cherry-pick)|Set-Content|Add-Content|Out-File|New-Item\s+-ItemType\s+File|Remove-Item|Move-Item|Copy-Item|apply_patch|npm\s+(?:install|i)|pnpm\s+(?:install|add)|yarn\s+(?:install|add))\b|(?:^|[^0-9])>{1,2}\s*(?!(?:nul|\$null|\/dev\/null)\b)[^&\s]/i;
+
+/**
+ * Positive evidence of a corrective action. A different or read-only success is
+ * not a changed approach, and a failed corrective call proves nothing.
+ */
+function isCorrectiveAction(tool, args, ok = true) {
+  if (!ok) return false;
+  const name = cleanText(tool || "tool", 40).toLowerCase();
+  if (CORRECTIVE_TOOL_RE.test(name)) return true;
+  if (!/bash|shell/i.test(name)) return false;
+  let command = "";
+  if (typeof args === "string") command = args;
+  else if (args && typeof args === "object") {
+    for (const key of ["command", "cmd", "script"]) {
+      if (typeof args[key] === "string") { command = args[key]; break; }
+    }
+  }
+  return !!command && CORRECTIVE_SHELL_RE.test(command);
+}
+
 function evaluateDeliveredWarnings(state, obs) {
+  const corrective = !!obs.corrective;
   for (const warning of [...state.warnings]) {
     if (warning.status !== "delivered") continue;
     const relevantBase = warning.baseKeys.includes(obs.base);
-    if (!relevantBase) warning.changedApproach = true;
+    if (corrective && !relevantBase) warning.changedApproach = true;
     if (warning.changedApproach && obs.ok && relevantBase) {
       closeWarning(state, warning, "recovered", "changed_approach_then_relevant_success");
       continue;
@@ -350,9 +408,12 @@ function isCycle(keys) {
  */
 function observeToolResult(state, obs = {}) {
   const tool = cleanText(obs.tool || "tool", 40).toLowerCase();
-  const base = actionBase(tool, obs.args);
-  const key = observationKey(obs);
   const ok = obs.ok !== false;
+  // Hash the arguments once per observation; actionBase/observationKey keep their public shapes.
+  const argsSig = argumentSignature(obs.args);
+  const base = cleanText(tool + "|" + argsSig, 320);
+  const err = ok ? "" : errorExcerpt(obs.output);
+  const key = cleanText([tool, argsSig, ok ? "ok" : "error", err].join("|"), 320);
   const explicitProgress = obs.progress === true;
   const previousKeys = state.steps.filter((s) => s.key === key).length;
   const progressed = explicitProgress || (ok && previousKeys === 0);
@@ -371,7 +432,7 @@ function observeToolResult(state, obs = {}) {
   }
 
   // Evaluate already-delivered warnings against this post-delivery observation.
-  evaluateDeliveredWarnings(state, { key, base, tool, ok });
+  evaluateDeliveredWarnings(state, { key, base, tool, ok, corrective: isCorrectiveAction(tool, obs.args, ok) });
 
   let type = null;
   let detail = "";
@@ -419,7 +480,11 @@ function buildProgressSnapshot(state) {
     criteria: state.criteria.slice(0, 20),
     progress_count: state.progressCount,
     total_observed_steps: state.totalSteps,
-    recent_steps: state.steps.slice(-6).map((s) => ({ tool: s.tool, ok: s.ok, signature: cleanText(s.key, 160) })),
+    recent_steps: state.steps.slice(-6).map((s) => ({
+      tool: s.tool,
+      ok: s.ok,
+      signature: cleanText(s.base, 140) + "#" + digestText(s.key).slice(0, 12),
+    })),
   };
 }
 
@@ -451,6 +516,7 @@ module.exports = {
   redact,
   cleanText,
   argumentSignature,
+  isCorrectiveAction,
   errorExcerpt,
   createTaskGuard,
   setObjective,
