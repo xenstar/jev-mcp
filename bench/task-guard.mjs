@@ -90,15 +90,17 @@ export function summarizeArm(arm, runs) {
     retries: sum(runs, (r) => r.retries),
     solverCalls: sum(runs, (r) => r.solverCalls),
     decisionCalls: sum(runs, (r) => r.decisionCalls),
+    guardAdvisories: sum(runs, (r) => r.guardAdvisories),
     tokens,
     totalTokens: Object.values(tokens).reduce((a, b) => a + b, 0),
+    tokensPerSuccess: passes > 0 ? Object.values(tokens).reduce((a, b) => a + b, 0) / passes : null,
     spend,
     costPerSuccess: passes > 0 ? spend / passes : null,
     costPerSuccessStatus: passes > 0 ? "computed (failed attempts included in spend)" : "N/A (zero successes)",
     latencyMsTotal: sum(runs, (r) => r.latencyMs),
     latencyMsMean: attempts ? sum(runs, (r) => r.latencyMs) / attempts : null,
     peakRssMb: runs.length ? Math.max(...runs.map((r) => Number(r.peakRssMb) || 0)) : null,
-    models: [...new Set(runs.map((r) => r.arm === "E_local_plus_jev" ? MODEL_IDS.guard : null).filter(Boolean))],
+    models: [...new Set(runs.map((r) => r.model || (r.arm === "E_local_plus_jev" ? MODEL_IDS.guard : null)).filter(Boolean))],
   };
 }
 
