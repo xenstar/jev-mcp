@@ -98,6 +98,7 @@ test("plugin manifest, marketplace, hooks, and bundled skill are wired consisten
   assert.equal(portable.repository, plugin.repository);
   assert.equal(portable.license, plugin.license);
   assert.deepEqual(portable.keywords, plugin.keywords);
+  assert.equal(portable.extensions["com.openai"].hooks, "./hooks/hooks.json");
   const portableInterface = portable.extensions["com.openai"].interface;
   assert.deepEqual(portableInterface, plugin.interface);
   assert.equal(portableInterface.shortDescription.length <= 30, true);
@@ -286,12 +287,22 @@ test("PostToolUse tracks dirty and judged state per session, injects DoD, and wr
   assert.match(reminder.hookSpecificOutput.additionalContext, /\[Second Judge\]/);
   assert.match(reminder.hookSpecificOutput.additionalContext, /secondjudge_gate/);
 
+  runHook("post-tool-use", { session_id: "s-edit", cwd: root, tool_name: "mcp__secondjudge__secondjudge_find", tool_input: {} }, env);
+  state = loadState("s-edit", env);
+  assert.equal(state.dirty, true);
+  assert.equal(state.judgedSinceDirty, false);
+  assert.equal(state.judgeCalls, 1);
+  assert.equal(readAudit(env).at(-1).type, "judge_call");
+  assert.equal(readAudit(env).at(-1).adjudicative, false);
+  assert.equal(runHook("user-prompt-submit", { session_id: "s-edit", prompt: "still unjudged" }, env).hookSpecificOutput.hookEventName, "UserPromptSubmit");
+
   runHook("post-tool-use", { session_id: "s-edit", cwd: root, tool_name: "mcp__secondjudge__secondjudge_gate", tool_input: {} }, env);
   state = loadState("s-edit", env);
   assert.equal(state.dirty, true);
   assert.equal(state.judgedSinceDirty, true);
-  assert.equal(state.judgeCalls, 1);
+  assert.equal(state.judgeCalls, 2);
   assert.equal(readAudit(env).at(-1).type, "judge_call");
+  assert.equal(readAudit(env).at(-1).adjudicative, true);
   assert.equal(runHook("user-prompt-submit", { session_id: "s-edit", prompt: "again" }, env), null);
 
   runHook("post-tool-use", { session_id: "s-edit", cwd: root, tool_name: "Write", tool_input: { path: "x" } }, env);
@@ -312,6 +323,40 @@ test("PostToolUse tracks dirty and judged state per session, injects DoD, and wr
   const dod = readAudit(env).filter((row) => row.type === "dod_injected");
   assert.equal(dod.length, 1);
   assert.equal(dod[0].file, path.join(root, "backlog", "config.yml"));
+});
+
+test("only gate, verify, and review clear the unjudged flag; utility Second Judge tools do not", () => {
+  const allTools = [
+    "secondjudge_audit",
+    "secondjudge_classify",
+    "secondjudge_compare",
+    "secondjudge_decide",
+    "secondjudge_extract",
+    "secondjudge_find",
+    "secondjudge_gate",
+    "secondjudge_probability",
+    "secondjudge_rerank",
+    "secondjudge_review",
+    "secondjudge_screen",
+    "secondjudge_trajectory",
+    "secondjudge_verify",
+  ];
+  const adjudicative = new Set(["secondjudge_gate", "secondjudge_verify", "secondjudge_review"]);
+  for (const name of allTools) {
+    // Codex tool events concatenate the MCP server namespace and tool name
+    // with no separator: mcp__secondjudge + secondjudge_gate.
+    for (const toolName of [name, "functions." + name, "mcp__secondjudge__" + name, "mcp__secondjudge" + name]) {
+      const env = envFor("adjudication-" + toolName.replace(/[^A-Za-z0-9]/g, "-"));
+      const root = makeProject("adjudication");
+      const sid = "s-adjudication";
+      runHook("post-tool-use", { session_id: sid, cwd: root, tool_name: "Edit", tool_input: { path: "x" } }, env);
+      runHook("post-tool-use", { session_id: sid, cwd: root, tool_name: toolName, tool_input: {} }, env);
+      const state = loadState(sid, env);
+      assert.equal(state.judgeCalls, 1, toolName + " should count as Second Judge usage");
+      assert.equal(state.judgedSinceDirty, adjudicative.has(name), toolName + " adjudication state");
+      assert.equal(runHook("user-prompt-submit", { session_id: sid, prompt: "next" }, env) === null, adjudicative.has(name), toolName + " reminder");
+    }
+  }
 });
 
 test("Stop is advisory by default, blocks only in strict mode without stop_hook_active, and clears after a judge call", () => {

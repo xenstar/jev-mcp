@@ -3,8 +3,10 @@
 Optional Codex plugin and hooks that bring the OpenCode completion gate to
 Codex. It bundles the Second Judge skill and hooks only: **no MCP server**, so
 your existing single `secondjudge` MCP registration stays the one server.
-The package carries a portable root `plugin.json` plus a synchronized
-`.codex-plugin/plugin.json` overlay for Codex hooks and older clients.
+The package carries a portable root `plugin.json` that declares its hooks under
+`extensions.com.openai.hooks`; Codex discovers the bundled skill from the fixed
+`skills/` directory. A synchronized `.codex-plugin/plugin.json` overlay remains
+for older Codex clients that need the legacy manifest.
 
 ## What it does
 
@@ -15,10 +17,17 @@ The package carries a portable root `plugin.json` plus a synchronized
 - **PostToolUse** tracks per-session edits and `secondjudge_*` calls in
   `~/.codex/secondjudge-gate/sessions/<session>.json`. Edit/write/patch/
   apply_patch tools and mutating shell commands mark the session dirty; any
-  `secondjudge_*` MCP call marks it judged. After `backlog init` it injects the
-  default Definition of Done gate item into the project's Backlog config.
+  `secondjudge_*` MCP call counts as Second Judge usage, but only the
+  adjudicative `secondjudge_gate`, `secondjudge_verify`, and
+  `secondjudge_review` calls clear the unjudged flag. Utility tools such as
+  `secondjudge_find` or `secondjudge_classify` do not. Matching handles plain
+  names, `functions.` prefixes, standard `mcp__secondjudge__<tool>` names, and
+  Codex's concatenated `mcp__secondjudgesecondjudge_<tool>` event names. After
+  `backlog init` it injects the default Definition of Done gate item into the
+  project's Backlog config.
 - **UserPromptSubmit** injects a reminder into the next prompt context when
-  files or commands changed since the last `secondjudge_*` call.
+  files or commands changed since the last adjudicative `secondjudge_gate`,
+  `secondjudge_verify`, or `secondjudge_review` call.
 - **Stop** appends an audit record and shows an advisory reminder
   (`systemMessage`) by default when the session is dirty and unjudged. Set
   `SECONDJUDGE_GATE_STRICT=1` to return `decision: "block"` with a reason
@@ -62,7 +71,9 @@ stdio or HTTP registration.
 
 1. Start a new Codex session in a project with Backlog.md tasks.
 2. Use an edit tool in the session, then send another prompt. The next prompt
-   receives the `[Second Judge]` reminder until a `secondjudge_*` tool runs.
+   receives the `[Second Judge]` reminder until an adjudicative
+   `secondjudge_gate`, `secondjudge_verify`, or `secondjudge_review` tool runs;
+   utility `secondjudge_*` calls do not clear it.
 3. Try `backlog task edit JM-1 -s Done` for a task without an accepted gate
    receipt. PreToolUse denies it with the gate instructions.
 4. Append an accepted receipt (or run the gate and record its approved
