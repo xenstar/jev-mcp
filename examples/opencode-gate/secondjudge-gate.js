@@ -132,6 +132,39 @@ function judgeAcceptance(kind, output) {
   return { accepted: false, reason: "not_a_completion_check" };
 }
 
+function toolResultFailed(result) {
+  if (!result || typeof result !== "object") return false;
+  if (result.ok === false || result.isError === true || result.error) return true;
+  if (result.status === "error" || result.status === "failed") return true;
+  const meta = result.metadata;
+  if (meta && typeof meta === "object") {
+    if (meta.status === "error" || meta.status === "failed") return true;
+    for (const key of ["exit", "exitCode"]) {
+      if (typeof meta[key] === "number" && meta[key] !== 0) return true;
+    }
+  }
+  const out = result.output;
+  if (out && typeof out === "object") {
+    if (out.ok === false || out.isError === true || out.error) return true;
+    for (const key of ["exit", "exitCode"]) {
+      if (typeof out[key] === "number" && out[key] !== 0) return true;
+    }
+  }
+  return false;
+}
+
+function toolResultText(result) {
+  if (!result || typeof result !== "object") return undefined;
+  const out = result.output;
+  if (typeof out === "string") return out;
+  if (out && typeof out === "object" && typeof out.output === "string") return out.output;
+  if (Array.isArray(result.content)) {
+    const text = result.content.map((part) => (part && typeof part.text === "string" ? part.text : "")).filter(Boolean).join("\n");
+    if (text) return text;
+  }
+  return undefined;
+}
+
 function detectJudgeKind(tool, args) {
   if (GATE_TOOL_RE.test(tool)) return "gate";
   if (VERIFY_TOOL_RE.test(tool)) return "verify";
@@ -435,12 +468,14 @@ async function SecondJudgeGatePlugin(ctx) {
 
       const guard = ensureGuard(st, sid);
       if (guard) {
-        const ok = !(output && (output.ok === false || output.status === "error" || output.error));
+        const result = (output && output.result && typeof output.result === "object") ? output.result : output;
+        const ok = !(output && (output.ok === false || output.status === "error" || output.error)) && !toolResultFailed(result);
+        const text = toolResultText(result);
         const observed = {
           tool,
           args,
           ok,
-          output: output && (output.output !== undefined ? output.output : output.error),
+          output: text !== undefined ? text : (output && (output.output !== undefined ? output.output : output.error)),
         };
         pushGuardAdvisory(st, sid, TaskGuard.observeToolResult(guard, observed), "local");
         // Only milestone steps request a model check; never per-tool.
