@@ -312,20 +312,29 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   assert.equal(aborted, true);
 });
 
-test("2.x setup(ctx) treats non-zero shell exits as failures for Task Guard advisories", async () => {
+test("2.x setup(ctx) derives the Task Guard objective from user messages and treats non-zero shell exits as failures", async () => {
   const root = makeProject("v2guard");
-  fs.mkdirSync(path.join(root, ".secondjudge"), { recursive: true });
-  fs.writeFileSync(path.join(root, ".secondjudge", "task.json"), JSON.stringify({ objective: "Test guard" }), "utf8");
   const previous = process.env.SECONDJUDGE_TASK_GUARD;
-  process.env.SECONDJUDGE_TASK_GUARD = "1";
+  delete process.env.SECONDJUDGE_TASK_GUARD; // default-on, no env var required
   try {
     const toolHooks = new Map();
+    const sessionHooks = new Map();
     const ctx = {
       directory: root,
       tool: { hook: async (name, cb) => { toolHooks.set(name, cb); } },
+      session: { hook: async (name, cb) => { sessionHooks.set(name, cb); } },
     };
     await plugin.setup(ctx);
+    const context = sessionHooks.get("context");
     const afterHook = toolHooks.get("execute.after");
+    const messages = [
+      { id: "msg_user_1", role: "user", content: [{ type: "text", text: "Fix the shutdown crash and preserve tray Quit" }] },
+    ];
+    let ev = { sessionID: "s-v2-guard", messages, system: [] };
+    await context(ev);
+    const started = readAudit().filter((r) => r.type === "task_guard_started" && r.sessionID === "s-v2-guard").at(-1);
+    assert.match(started.objective, /Fix the shutdown crash/);
+
     const failure = {
       tool: "shell",
       sessionID: "s-v2-guard",
@@ -342,6 +351,25 @@ test("2.x setup(ctx) treats non-zero shell exits as failures for Task Guard advi
     assert.equal(advisories.length, 1);
     assert.equal(advisories[0].source, "local");
     assert.match(advisories[0].text, /3 identical failing attempts/);
+    assert.match(advisories[0].text, /Fix the shutdown crash/);
+
+    // The next context turn injects the pending local advisory once.
+    ev = { sessionID: "s-v2-guard", messages, system: [] };
+    await context(ev);
+    assert.equal(ev.system.filter((p) => /Task Guard/.test(p.text)).length, 1);
+    ev = { sessionID: "s-v2-guard", messages, system: [] };
+    await context(ev);
+    assert.equal(ev.system.filter((p) => /Task Guard/.test(p.text)).length, 0);
+
+    // A new user task message redirects the objective and resets progress.
+    const redirected = messages.concat([
+      { id: "msg_asst_1", role: "assistant", content: [{ type: "text", text: "Done" }] },
+      { id: "msg_user_2", role: "user", content: [{ type: "text", text: "Now fix the updater hang instead" }] },
+    ]);
+    ev = { sessionID: "s-v2-guard", messages: redirected, system: [] };
+    await context(ev);
+    const redirect = readAudit().filter((r) => r.type === "task_guard_redirect" && r.sessionID === "s-v2-guard").at(-1);
+    assert.match(redirect.objective, /updater hang/);
   } finally {
     if (previous === undefined) delete process.env.SECONDJUDGE_TASK_GUARD;
     else process.env.SECONDJUDGE_TASK_GUARD = previous;

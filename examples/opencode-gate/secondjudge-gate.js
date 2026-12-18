@@ -42,6 +42,43 @@ function envFlag(name) {
   return /^(1|true|yes|on)$/i.test(String(process.env[name] || "").trim());
 }
 
+// Task Guard is on by default for every OpenCode session. Set
+// SECONDJUDGE_TASK_GUARD=0 to disable it. Model-backed drift checks remain
+// explicitly opt-in through SECONDJUDGE_TASK_GUARD_DRIFT=1.
+function taskGuardEnabled() {
+  const raw = String(process.env.SECONDJUDGE_TASK_GUARD ?? "").trim().toLowerCase();
+  return !["0", "false", "off", "no"].includes(raw);
+}
+
+function extractUserPrompt(messages) {
+  if (!Array.isArray(messages)) return null;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i];
+    if (!m || m.role !== "user") continue;
+    let text = "";
+    if (typeof m.content === "string") text = m.content;
+    else if (Array.isArray(m.content)) {
+      text = m.content
+        .filter((part) => part && (part.type === "text" || part.type === undefined) && typeof part.text === "string")
+        .map((part) => part.text)
+        .join("\n");
+    } else if (typeof m.text === "string") text = m.text;
+    text = text.trim();
+    if (!text) continue;
+    return { id: String(m.id || ""), text };
+  }
+  return null;
+}
+
+// Short follow-ups ("continue", "go ahead") keep the current objective; a new
+// substantive user prompt replaces it and starts a fresh progress epoch.
+function isFollowUpPrompt(text) {
+  const clean = String(text || "").trim().toLowerCase();
+  if (!clean) return true;
+  if (clean.length <= 24 && /^(continue|go ahead|go on|proceed|ok|okay|yes|yep|thanks|thank you|done|next|do it)[.!?\s]*$/.test(clean)) return true;
+  return false;
+}
+
 function parsePayloadCandidate(value) {
   if (Array.isArray(value)) {
     for (const part of value) {
@@ -332,32 +369,17 @@ async function SecondJudgeGatePlugin(ctx) {
     return sessions.get(key);
   };
 
-  const guardActive = () => envFlag("SECONDJUDGE_TASK_GUARD") && !!TaskGuard;
+  const guardActive = () => taskGuardEnabled() && !!TaskGuard;
   const driftActive = () => guardActive() && envFlag("SECONDJUDGE_TASK_GUARD_DRIFT") && !!TaskGuardDecision;
 
-  const loadTaskDefinition = (cwd) => {
-    try {
-      const file = path.join(defaultCwd, ".secondjudge", "task.json");
-      if (!fs.existsSync(file)) return {};
-      return TaskGuard.parseTaskDefinition(fs.readFileSync(file, "utf8"));
-    } catch { return {}; }
-  };
-
   const ensureGuard = (st, sid) => {
-    if (!envFlag("SECONDJUDGE_TASK_GUARD")) return null;
+    if (!taskGuardEnabled()) return null;
     if (!TaskGuard) {
       if (!guardWarned) { guardWarned = true; audit({ type: "task_guard_unavailable", sessionID: sid, reason: "task-guard.js missing" }); }
       return null;
     }
     if (!st.guard) {
-      const def = loadTaskDefinition(defaultCwd);
-      const envObjective = String(process.env.SECONDJUDGE_TASK_OBJECTIVE || "").trim();
-      st.guard = TaskGuard.createTaskGuard({
-        objective: envObjective || def.objective || "",
-        constraints: def.constraints || [],
-        criteria: def.criteria || [],
-      });
-      audit({ type: "task_guard_started", sessionID: sid, objective: st.guard.objective ? st.guard.objective.slice(0, 120) : "" });
+      st.guard = TaskGuard.createTaskGuard({ objective: "", constraints: [], criteria: [] });
     }
     if (driftActive() && !st.guardBudget) {
       const pool = ctx && ctx.taskGuardTransport;
@@ -378,6 +400,30 @@ async function SecondJudgeGatePlugin(ctx) {
       });
     }
     return st.guard;
+  };
+
+  const applyPrompt = (st, sid, messages) => {
+    if (!st) return;
+    const prompt = extractUserPrompt(messages);
+    if (!prompt) return;
+    const guard = ensureGuard(st, sid);
+    if (!guard) return;
+    const first = !st.lastPromptId;
+    if (st.lastPromptId === prompt.id && st.lastPromptText === prompt.text) return;
+    const previousId = st.lastPromptId;
+    const previousText = st.lastPromptText;
+    st.lastPromptId = prompt.id;
+    st.lastPromptText = prompt.text;
+    if (!first && isFollowUpPrompt(prompt.text) && !isFollowUpPrompt(previousText || "")) return;
+    const change = TaskGuard.setObjective(guard, prompt.text);
+    if (first || change.changed) {
+      st.guardAdvisories = [];
+      audit({
+        type: first ? "task_guard_started" : "task_guard_redirect",
+        sessionID: sid,
+        objective: guard.objective.slice(0, 120),
+      });
+    }
   };
 
   const pushGuardAdvisory = (st, sid, advisory, source) => {
@@ -504,6 +550,7 @@ async function SecondJudgeGatePlugin(ctx) {
     "experimental.chat.system.transform": async (input, output) => {
       const sid = input && (input.sessionID || input.sessionId);
       const active = sid ? getState(sid) : (lastActiveSessionId ? getState(lastActiveSessionId) : null);
+      if (active && input && Array.isArray(input.messages)) applyPrompt(active, sid, input.messages);
       let pendingCompletion = false;
       if (active) {
         pendingCompletion = active.dirty && !active.judgedSinceDirty;
@@ -531,22 +578,6 @@ async function SecondJudgeGatePlugin(ctx) {
       const info = props.info || {};
       const sid = props.sessionID || info.id;
       if (sid && info.directory) sessionDirs.set(sid, info.directory);
-      if (event.type === "message.updated" && sid) {
-        const st = sessions.get(sid);
-        if (st && envFlag("SECONDJUDGE_TASK_GUARD") && TaskGuard) {
-          const guard = ensureGuard(st, sid);
-          const role = info.role || props.role;
-          const text = (typeof props.text === "string" && props.text) ||
-            (Array.isArray(props.parts) ? props.parts.filter((x) => x && typeof x.text === "string").map((x) => x.text).join(" ") : "") ||
-            (typeof info.text === "string" ? info.text : "");
-          if (guard && role === "user" && text) {
-            const change = TaskGuard.setObjective(guard, text);
-            if (change.changed) {
-              audit({ type: "task_guard_redirect", sessionID: sid, objective: guard.objective.slice(0, 120) });
-            }
-          }
-        }
-      }
       if (event.type === "session.idle") {
         const st = sid ? sessions.get(sid) : null;
         if (st) {
@@ -591,6 +622,8 @@ SecondJudgeGatePlugin._internals = {
   detectJudgeKind,
   extractJudgePayload,
   judgeAcceptance,
+  extractUserPrompt,
+  taskGuardEnabled,
 };
 
 // OpenCode 2.x entrypoint. The 2.x loader validates a default plugin definition
@@ -628,7 +661,7 @@ async function setupV2(ctx) {
       if (!e || !Array.isArray(e.system)) return;
       const sid = e.sessionID || e.sessionId || (e.session && e.session.id);
       const out = { system: [] };
-      await hooks["experimental.chat.system.transform"]({ sessionID: sid }, out);
+      await hooks["experimental.chat.system.transform"]({ sessionID: sid, messages: e.messages }, out);
       for (const line of out.system) e.system.push({ type: "text", text: String(line) });
     });
   }

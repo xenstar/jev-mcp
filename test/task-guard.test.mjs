@@ -144,34 +144,44 @@ test("local guard detects stalls, deduplicates, resets on progress/redirection, 
   assert.deepEqual(guard.parseTaskDefinition(JSON.stringify({ objective: "x", constraints: ["c"], criteria: ["d"], extra: "ignored" })), { objective: "x", constraints: ["c"], criteria: ["d"] });
 });
 
-test("disabled Task Guard makes zero model calls; enabled path checks only milestones and injects one advisory", async () => {
+test("Task Guard is default-on, prompt-driven, and drift checks stay opt-in", async () => {
   const root = makeProject("guard-plugin");
-  fs.mkdirSync(path.join(root, ".secondjudge"), { recursive: true });
-  fs.writeFileSync(path.join(root, ".secondjudge", "task.json"), JSON.stringify({ objective: "Fix shutdown", constraints: ["Preserve Quit"], criteria: ["Test passes"] }), "utf8");
   let calls = 0;
   const transport = async () => { calls += 1; return { answers: { alignment: { type: "choice", choice: "refocus", confidence: 0.9, probabilities: {} } }, usage: { input_tokens: 120, output_tokens: 10 }, model: "typesafe/jev-1.16-20261216" }; };
+  const prompt = (id, text) => [{ id, role: "user", content: [{ type: "text", text }] }];
 
-  // Disabled: no transport call, no guard advisory.
-  delete process.env.SECONDJUDGE_TASK_GUARD;
+  // Explicit opt-out: no guard advisory, no model calls.
+  process.env.SECONDJUDGE_TASK_GUARD = "0";
+  delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
   const off = await plugin.server({ directory: root, taskGuardTransport: transport });
+  await off["experimental.chat.system.transform"]({ sessionID: "off", messages: prompt("off-u1", "Fix shutdown") }, { system: [] });
   for (let i = 0; i < 6; i += 1) await off["tool.execute.after"]({ tool: "bash", sessionID: "off" }, { args: { command: "echo " + i } });
   let out = { system: [] };
   await off["experimental.chat.system.transform"]({ sessionID: "off" }, out);
   assert.equal(out.system.filter((x) => /Task Guard/.test(x)).length, 0);
   assert.equal(calls, 0);
+  assert.equal(readAudit().some((r) => r.type === "task_guard_started" && r.sessionID === "off"), false);
 
-  // Enabled without drift: local only, still zero calls.
-  process.env.SECONDJUDGE_TASK_GUARD = "1";
+  // Default-on without any env var: objective comes from the prompt message, local only, zero model calls.
+  delete process.env.SECONDJUDGE_TASK_GUARD;
+  delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
   const local = await plugin.server({ directory: root, taskGuardTransport: transport });
-  for (let i = 0; i < 6; i += 1) await local["tool.execute.after"]({ tool: "bash", sessionID: "local" }, { args: { command: "echo " + i } });
+  await local["experimental.chat.system.transform"]({ sessionID: "local", messages: prompt("local-u1", "Fix the shutdown crash and keep Quit working") }, { system: [] });
+  const started = readAudit().filter((r) => r.type === "task_guard_started" && r.sessionID === "local").at(-1);
+  assert.match(started.objective, /Fix the shutdown crash/);
+  for (let i = 0; i < 5; i += 1) await local["tool.execute.after"]({ tool: "bash", sessionID: "local" }, { args: { command: "echo " + i } });
+  for (let i = 0; i < 3; i += 1) await local["tool.execute.after"]({ tool: "bash", sessionID: "local" }, { args: { command: "npm test" }, ok: false, output: "Error: fail" });
   out = { system: [] };
   await local["experimental.chat.system.transform"]({ sessionID: "local" }, out);
-  assert.equal(out.system.filter((x) => /Task Guard/.test(x)).length, 0);
+  const localAdvisory = out.system.find((x) => /Task Guard/.test(x));
+  assert.match(localAdvisory, /3 identical failing attempts/);
+  assert.match(localAdvisory, /Fix the shutdown crash/);
   assert.equal(calls, 0);
 
-  // Enabled with drift: one check at the fifth observed step, advisory injected once.
+  // Drift checks remain opt-in: one check at the fifth observed step, advisory injected once.
   process.env.SECONDJUDGE_TASK_GUARD_DRIFT = "1";
   const on = await plugin.server({ directory: root, taskGuardTransport: transport });
+  await on["experimental.chat.system.transform"]({ sessionID: "on", messages: prompt("on-u1", "Fix shutdown while preserving Quit") }, { system: [] });
   for (let i = 0; i < 5; i += 1) await on["tool.execute.after"]({ tool: "bash", sessionID: "on" }, { args: { command: "echo " + i } });
   assert.equal(calls, 1);
   out = { system: [] };
@@ -187,10 +197,17 @@ test("disabled Task Guard makes zero model calls; enabled path checks only miles
   assert.equal(drift.budget.requests, 1);
   assert.equal(drift.budget.input_tokens, 120);
 
-  // User redirection through a message event updates the objective and resets progress.
-  await on.event({ event: { type: "message.updated", properties: { sessionID: "on", info: { id: "on", role: "user", text: "Also preserve updater behavior" } } } });
-  const redirect = readAudit().find((r) => r.type === "task_guard_redirect");
-  assert.ok(redirect);
+  // A substantive new user prompt redirects the objective and resets progress; a short follow-up does not.
+  const firstTwo = [
+    { id: "on-u1", role: "user", content: [{ type: "text", text: "Fix shutdown while preserving Quit" }] },
+    { id: "on-a1", role: "assistant", content: [{ type: "text", text: "On it" }] },
+    { id: "on-u2", role: "user", content: [{ type: "text", text: "Also preserve updater behavior" }] },
+  ];
+  await on["experimental.chat.system.transform"]({ sessionID: "on", messages: firstTwo }, { system: [] });
+  const redirect = readAudit().filter((r) => r.type === "task_guard_redirect" && r.sessionID === "on").at(-1);
+  assert.match(redirect.objective, /preserve updater behavior/);
+  await on["experimental.chat.system.transform"]({ sessionID: "on", messages: firstTwo.concat([{ id: "on-u3", role: "user", content: [{ type: "text", text: "continue" }] }]) }, { system: [] });
+  assert.equal(readAudit().filter((r) => r.type === "task_guard_redirect" && r.sessionID === "on").length, 1);
   delete process.env.SECONDJUDGE_TASK_GUARD;
   delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
 });
