@@ -45,7 +45,7 @@ This confirms pairing counts wins and regressions only on valid matched pairs an
 
 - `npm run build`: pass (in each task worktree after `npm ci`).
 - `npm run typecheck`: pass.
-- Fresh task worktree `npm test`: **510 tests, 506 pass, 4 fail** — all four are the pre-existing `bench-classeval` dataset SHA-256 mismatch (dataset file untouched). The merged main worktree result is recorded in Backlog JM-89.13 notes after merge.
+- Fresh task worktree `npm test`: **510 tests, 506 pass, 4 fail** — all four are the pre-existing `bench-classeval` dataset SHA-256 mismatch (dataset file untouched). On the merged main worktree after all five merges: `npm test` **510 tests, 510 pass, 0 fail** (build and typecheck also pass); targeted task-guard/gate tests 29/29 pass.
 - Offline overhead measured in JM-89.10: 20,000 unique no-warning observations took 144.99 ms (~7.25 microseconds/observation); 2,000 warn/deliver/recover lifecycles took 99.26 ms (~8.27 microseconds/observation). One sample warning lifecycle audit trail measured 1,083 bytes total (advisory 397, delivered 156, verification 153, outcome 264). These are local machine measurements, not production guarantees.
 - Task Guard makes zero model calls in local-only mode; drift checks are opt-in and capped. Replay/mock validation made no network calls.
 
