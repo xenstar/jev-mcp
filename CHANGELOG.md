@@ -12,6 +12,10 @@
 
 - Fixed Enhanced Verification Git-root detection on Windows to compare canonical paths case-insensitively while preserving exact case-sensitive checks on POSIX.
 
+### Changed: documentation clarity
+
+- Moved the detailed Enhanced Verification and private evidence guide out of the README into [docs/EVIDENCE.md](docs/EVIDENCE.md), leaving a short plain-language overview and link. Clarified that `secondjudge_trajectory` runs only when called, that the post-run trajectory hook is off by default, how to confirm it is recording, and where observations are stored. Qualified the website privacy card in English and Chinese for opt-in local records.
+
 ## 0.17.0
 
 ### Added: trajectory evaluation
