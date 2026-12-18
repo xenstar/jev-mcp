@@ -290,6 +290,11 @@ test("worstAction picks the most severe action", () => {
 test("normalizeEvidence and hasNonEmptyEvidence match secondjudge_verify shapes", () => {
   assert.deepEqual(normalizeEvidence("just text"), [{ id: "evidence", text: "just text" }]);
   assert.deepEqual(normalizeEvidence({ text: "single" }), [{ id: "evidence0", text: "single" }]);
+  assert.deepEqual(normalizeEvidence(["one", { id: "doc", text: "two" }, "three"]), [
+    { id: "evidence", text: "one" },
+    { id: "doc", text: "two" },
+    { id: "evidence_1", text: "three" },
+  ]);
   const multi = normalizeEvidence([
     { id: "a", text: "one" },
     { id: "a", text: "two" },

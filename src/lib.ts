@@ -158,7 +158,10 @@ export function classificationDecision(
 export const MAX_CANDIDATES_DECIDE = 6;
 
 /** Max requirements per secondjudge_decide call. */
-export const MAX_REQUIREMENTS = 3;
+export const MAX_REQUIREMENTS = 8;
+
+/** Aggregate evidence-text budget for secondjudge_decide (characters). */
+export const MAX_DECIDE_EVIDENCE_CHARS = 12_000;
 
 /** Escape-hatch options appended to the Choice criteria so the model can decline to rank. */
 export const DECIDE_ESCAPE_HATCHES: Record<string, string> = {
@@ -422,12 +425,15 @@ export function worstAction(actions: PolicyAction[]): PolicyAction {
   return "auto";
 }
 
-export type ReviewEvidenceInput = string | { id?: string; text: string } | Array<{ id?: string; text: string }>;
+export type EvidenceInputItem = string | { id?: string; text: string };
+export type ReviewEvidenceInput = EvidenceInputItem | EvidenceInputItem[];
 
 /** Normalize evidence to {id,text} items with unique ids, same shape as secondjudge_verify. */
 export function normalizeEvidence(raw: ReviewEvidenceInput): Array<{ id: string; text: string }> {
-  const items =
-    typeof raw === "string" ? [{ id: "evidence", text: raw }] : Array.isArray(raw) ? raw : [raw];
+  const rawItems = Array.isArray(raw) ? raw : [raw];
+  const items = rawItems.map((item) =>
+    typeof item === "string" ? { id: "evidence", text: item } : item,
+  );
   return ensureUniqueIds(items, "evidence").items;
 }
 
