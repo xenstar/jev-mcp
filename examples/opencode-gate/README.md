@@ -16,6 +16,19 @@ Optional OpenCode plugin + commands that surface Second Judge earlier at decisio
 - `finish-task.md` — `/finish-task <ID>`: gate a Backlog task, and only on auto-accept append the receipt, check proven AC/DoD items, add `--final-summary`, then mark Done.
 - `secondjudge-audit.ps1` — summarize `secondjudge-audit.jsonl`: session ends, judge calls, blocked transitions, unjudged rate.
 
+## Optional Task Guard pilot (off by default)
+
+For the experimental lower-cost-model pilot, copy `task-guard.js` and `task-guard-decision.js` beside the plugin. The completion gate still works from the single plugin file if those siblings are absent.
+
+- `SECONDJUDGE_TASK_GUARD=1` enables lightweight local progress tracking. Disabled mode makes no extra calls (not even a local Guard observation).
+- `SECONDJUDGE_TASK_GUARD_DRIFT=1` additionally allows at most one capped drift check at the 5th, 12th, 24th and 40th observed tool step when `OPENROUTER_API_KEY` is available. Default model is pinned to `typesafe/jev-1.16-20261216` (override with `SECONDJUDGE_TASK_GUARD_MODEL` for an explicit experiment).
+- Budgets: `SECONDJUDGE_TASK_GUARD_MAX_REQUESTS` (4), `SECONDJUDGE_TASK_GUARD_MAX_TOKENS` (4,000 cumulative including retries/failures), `SECONDJUDGE_TASK_GUARD_MAX_LATENCY_MS` (1,500 cumulative), `SECONDJUDGE_TASK_GUARD_MAX_ATTEMPTS` (2). Zero for any budget disables that call.
+- Objective, constraints and criteria come from `.secondjudge/task.json` in the project or `SECONDJUDGE_TASK_OBJECTIVE`. The message event `message.updated` with a user role and text updates/redirects the objective when the harness exposes it; otherwise start a new session or update the definition and reload. A changed objective resets local loop history.
+- Local advisories fire once per anomaly epoch: three identical failing observations, or a repeating 2/3-step action cycle. A new successful action or changed objective counts as progress and allows future advice. State is bounded (24 observations, 12 seen keys, truncated/redacted strings) and lives in plugin memory, so context compaction does not erase it; `session.deleted` does.
+- Drift requests contain only the compact objective/constraints/criteria and last six redacted observation signatures, never the full transcript. Every request, retry, failed attempt and token count is charged to the same per-session budget; outages fail closed with no fabricated advice. Results are advisory text only and never execute corrections or trigger correction loops.
+
+Hook limitations: the plugin does not receive an objective from the initial user prompt on every OpenCode version, and user-message events may not include text. Those signals are therefore best-effort; the task definition file is the reliable fallback. Plugin hooks cover tool calls routed through OpenCode, not direct shell edits or external terminals. Plan, hidden-test suite and the offline-only dry-run metering harness live in `bench/task-guard/PLAN.md` and `bench/task-guard.mjs`; live spend requires explicit owner approval.
+
 ## Install
 
 ```powershell

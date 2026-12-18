@@ -20,6 +20,10 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
+let TaskGuard = null;
+try { TaskGuard = require("./task-guard.js"); } catch {}
+let TaskGuardDecision = null;
+try { TaskGuardDecision = require("./task-guard-decision.js"); } catch {}
 
 const DOD_ITEM = "secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes.";
 const RECEIPT_RE = /(?:\bSecond Judge:\s*✅\s*(?:Accepted|Checked and approved|Passed)\b[^\r\n]*\bsecondjudge_gate\b|\bSecondJudge:\s*secondjudge_gate\b[^\r\n]*\|\s*(?:✅\s*)?accepted\b)/i;
@@ -29,6 +33,119 @@ const PRE_DECISION_REMINDER =
 const COMPLETION_REMINDER =
   "[Second Judge] Files or commands changed since the last secondjudge_* call. Before choosing a consequential next step among 2-6 evidence-backed options, run secondjudge_decide with observed evidence, known priorities, candidate actions, and binding constraints; a deterministic check that leaves one valid option needs no call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed). In OpenCode Code Mode call tools.secondjudge.secondjudge_decide, tools.secondjudge.secondjudge_gate, and tools.secondjudge.secondjudge_verify via execute; where tools are exposed directly, use the bare names.";
 const DECIDE_TOOL_RE = /secondjudge_decide$/i;
+const GATE_TOOL_RE = /secondjudge_gate$/i;
+const VERIFY_TOOL_RE = /secondjudge_verify$/i;
+const CODE_MODE_JUDGE_RE = /tools\.secondjudge\.secondjudge_/;
+const JUDGE_ANY_RE = /secondjudge_(?:decide|gate|verify|review|screen|audit|classify|compare|extract|find|rerank|trace|trajectory|probability|agree|disagree|synthesize)/i;
+
+function envFlag(name) {
+  return /^(1|true|yes|on)$/i.test(String(process.env[name] || "").trim());
+}
+
+function parsePayloadCandidate(value) {
+  if (Array.isArray(value)) {
+    for (const part of value) {
+      const found = parsePayloadCandidate(part && part.text !== undefined ? part.text : part);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (value && typeof value === "object") {
+    if (value.tool === "secondjudge_gate" || value.tool === "secondjudge_verify") return value;
+    if (value.structuredContent && typeof value.structuredContent === "object") return parsePayloadCandidate(value.structuredContent);
+    if (Array.isArray(value.content)) {
+      for (const part of value.content) {
+        const found = parsePayloadCandidate(part && part.text !== undefined ? part.text : part);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().replace(/^\u0060\u0060\u0060(?:json)?\s*/i, "").replace(/\s*\u0060\u0060\u0060$/, "");
+  const candidates = [trimmed];
+  // Code Mode output can wrap MCP JSON in logs or prose; inspect embedded objects.
+  const re = /\{\s*"tool"\s*:\s*"secondjudge_(?:gate|verify)"/g;
+  let m;
+  while ((m = re.exec(value))) {
+    let depth = 0, inString = false, escaped = false, end = -1;
+    for (let i = m.index; i < value.length; i += 1) {
+      const ch = value[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inString = false;
+      } else if (ch === '"') inString = true;
+      else if (ch === "{") depth += 1;
+      else if (ch === "}") { depth -= 1; if (depth === 0) { end = i + 1; break; } }
+    }
+    if (end > m.index) candidates.push(value.slice(m.index, end));
+  }
+  for (const text of candidates) {
+    try {
+      const parsed = JSON.parse(text);
+      const found = parsePayloadCandidate(parsed);
+      if (found) return found;
+    } catch {}
+  }
+  return null;
+}
+
+function extractJudgePayload(output) {
+  if (!output || typeof output !== "object") return null;
+  for (const key of ["output", "result", "structuredContent", "text", "content"]) {
+    const found = parsePayloadCandidate(output[key]);
+    if (found) return found;
+  }
+  if (output.result && typeof output.result === "object") {
+    for (const key of ["output", "structuredContent", "content", "text", "value"]) {
+      const found = parsePayloadCandidate(output.result[key]);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Only a completed auto-accepted gate, or a verify call whose every claim was
+ * verified with auto action, clears the completion reminder. A decide call,
+ * malformed/missing output, review/escalate, or unsupported claim never does.
+ */
+function judgeAcceptance(kind, output) {
+  const payload = extractJudgePayload(output);
+  if (!payload) return { accepted: false, reason: "missing_or_malformed_result" };
+  if (kind === "gate") {
+    if (payload.tool !== "secondjudge_gate") return { accepted: false, reason: "wrong_tool_result" };
+    if (payload.error) return { accepted: false, reason: "error_result" };
+    if (payload.action !== "auto") return { accepted: false, reason: "gate_" + String(payload.action || "incomplete") };
+    if (payload.review && payload.review.status === "invalid_response") return { accepted: false, reason: "invalid_review" };
+    if (payload.verification && payload.verification.summary && payload.verification.summary.invalid_response > 0) return { accepted: false, reason: "invalid_claim_result" };
+    return { accepted: true, reason: "auto_accepted" };
+  }
+  if (kind === "verify") {
+    if (payload.tool !== "secondjudge_verify") return { accepted: false, reason: "wrong_tool_result" };
+    if (payload.error) return { accepted: false, reason: "error_result" };
+    if (!Array.isArray(payload.results) || payload.results.length === 0) return { accepted: false, reason: "missing_claim_results" };
+    const allAccepted = payload.results.every((r) => r && r.verdict === "verified" && r.action === "auto" && r.status !== "invalid_response");
+    return allAccepted ? { accepted: true, reason: "all_claims_verified" } : { accepted: false, reason: "unresolved_claim_results" };
+  }
+  return { accepted: false, reason: "not_a_completion_check" };
+}
+
+function detectJudgeKind(tool, args) {
+  if (GATE_TOOL_RE.test(tool)) return "gate";
+  if (VERIFY_TOOL_RE.test(tool)) return "verify";
+  if (DECIDE_TOOL_RE.test(tool)) return "decide";
+  const code = String((args && (args.code || args.script || args.command)) || "");
+  if (CODE_MODE_JUDGE_RE.test(code) || JUDGE_ANY_RE.test(code)) {
+    if (/tools\.secondjudge\.secondjudge_gate\b|\bsecondjudge_gate\b/.test(code)) return "gate";
+    if (/tools\.secondjudge\.secondjudge_verify\b|\bsecondjudge_verify\b/.test(code)) return "verify";
+    if (/tools\.secondjudge\.secondjudge_decide\b|\bsecondjudge_decide\b/.test(code)) return "decide";
+    return "other";
+  }
+  if (JUDGE_ANY_RE.test(tool)) return /secondjudge/i.test(tool) ? "other" : null;
+  return /secondjudge/i.test(tool) ? "other" : null;
+}
 
 function audit(record) {
   try {
@@ -160,6 +277,7 @@ async function SecondJudgeGatePlugin(ctx) {
   const sessions = new Map();
   const sessionDirs = new Map();
   let lastActiveSessionId = null;
+  let guardWarned = false;
 
   const getState = (id) => {
     const key = id || "default";
@@ -172,9 +290,68 @@ async function SecondJudgeGatePlugin(ctx) {
         decisionCalls: 0,
         decisionConsulted: false,
         decisionReminded: false,
+        guard: null,
+        guardAdvisories: [],
+        guardBudget: null,
+        guardDecisionInFlight: false,
       });
     }
     return sessions.get(key);
+  };
+
+  const guardActive = () => envFlag("SECONDJUDGE_TASK_GUARD") && !!TaskGuard;
+  const driftActive = () => guardActive() && envFlag("SECONDJUDGE_TASK_GUARD_DRIFT") && !!TaskGuardDecision;
+
+  const loadTaskDefinition = (cwd) => {
+    try {
+      const file = path.join(defaultCwd, ".secondjudge", "task.json");
+      if (!fs.existsSync(file)) return {};
+      return TaskGuard.parseTaskDefinition(fs.readFileSync(file, "utf8"));
+    } catch { return {}; }
+  };
+
+  const ensureGuard = (st, sid) => {
+    if (!envFlag("SECONDJUDGE_TASK_GUARD")) return null;
+    if (!TaskGuard) {
+      if (!guardWarned) { guardWarned = true; audit({ type: "task_guard_unavailable", sessionID: sid, reason: "task-guard.js missing" }); }
+      return null;
+    }
+    if (!st.guard) {
+      const def = loadTaskDefinition(defaultCwd);
+      const envObjective = String(process.env.SECONDJUDGE_TASK_OBJECTIVE || "").trim();
+      st.guard = TaskGuard.createTaskGuard({
+        objective: envObjective || def.objective || "",
+        constraints: def.constraints || [],
+        criteria: def.criteria || [],
+      });
+      audit({ type: "task_guard_started", sessionID: sid, objective: st.guard.objective ? st.guard.objective.slice(0, 120) : "" });
+    }
+    if (driftActive() && !st.guardBudget) {
+      const pool = ctx && ctx.taskGuardTransport;
+      const liveTransport = (!pool && process.env.OPENROUTER_API_KEY)
+        ? TaskGuardDecision.defaultFetchTransport({
+            apiKey: process.env.OPENROUTER_API_KEY,
+            baseUrl: process.env.SECONDJUDGE_OPENROUTER_BASE_URL || "https://openrouter.ai/api",
+            model: process.env.SECONDJUDGE_TASK_GUARD_MODEL || TaskGuardDecision.PINNED_MODEL,
+            timeoutMs: Number(process.env.SECONDJUDGE_TASK_GUARD_REQUEST_TIMEOUT_MS) || TaskGuardDecision.DEFAULTS.perRequestTimeoutMs,
+          })
+        : null;
+      if (!st.guardTransport) st.guardTransport = pool || liveTransport;
+      st.guardBudget = TaskGuardDecision.createBudget({
+        maxRequests: process.env.SECONDJUDGE_TASK_GUARD_MAX_REQUESTS,
+        maxTokens: process.env.SECONDJUDGE_TASK_GUARD_MAX_TOKENS,
+        maxLatencyMs: process.env.SECONDJUDGE_TASK_GUARD_MAX_LATENCY_MS,
+        maxAttempts: process.env.SECONDJUDGE_TASK_GUARD_MAX_ATTEMPTS,
+      });
+    }
+    return st.guard;
+  };
+
+  const pushGuardAdvisory = (st, sid, advisory, source) => {
+    if (!advisory) return;
+    st.guardAdvisories.push(advisory);
+    if (st.guardAdvisories.length > 4) st.guardAdvisories.splice(0, st.guardAdvisories.length - 4);
+    audit({ type: "task_guard_advisory", sessionID: sid, source, text: advisory.slice(0, 240) });
   };
 
   const workedCwd = (args, sid) =>
@@ -224,15 +401,20 @@ async function SecondJudgeGatePlugin(ctx) {
       const st = getState(sid);
       const args = (output && output.args) || {};
       const command = commandFromArgs(args);
+      const judgeKind = detectJudgeKind(tool, args);
 
-      if (/secondjudge/i.test(tool)) {
+      if (judgeKind) {
         st.judgeCalls += 1;
-        st.judgedSinceDirty = true;
-        audit({ type: "judge_call", sessionID: sid, tool });
-        if (DECIDE_TOOL_RE.test(tool)) {
+        audit({ type: "judge_call", sessionID: sid, tool, kind: judgeKind });
+        if (judgeKind === "decide") {
           st.decisionCalls += 1;
           st.decisionConsulted = true;
           audit({ type: "decision_call", sessionID: sid, tool });
+        } else if (judgeKind === "gate" || judgeKind === "verify") {
+          const acceptance = judgeAcceptance(judgeKind, output);
+          audit({ type: "judge_result", sessionID: sid, tool, kind: judgeKind, accepted: acceptance.accepted, reason: acceptance.reason });
+          // Only an applicable accepted completion check clears the reminder.
+          if (acceptance.accepted) st.judgedSinceDirty = true;
         }
         return;
       }
@@ -250,6 +432,38 @@ async function SecondJudgeGatePlugin(ctx) {
         st.dirtyEvents += 1;
         st.judgedSinceDirty = false;
       }
+
+      const guard = ensureGuard(st, sid);
+      if (guard) {
+        const ok = !(output && (output.ok === false || output.status === "error" || output.error));
+        const observed = {
+          tool,
+          args,
+          ok,
+          output: output && (output.output !== undefined ? output.output : output.error),
+        };
+        pushGuardAdvisory(st, sid, TaskGuard.observeToolResult(guard, observed), "local");
+        // Only milestone steps request a model check; never per-tool.
+        const after = TaskGuard.shouldRequestDriftCheck(guard);
+        if (after && driftActive() && !st.guardDecisionInFlight && st.guardTransport && st.guardBudget) {
+          st.guardDecisionInFlight = true;
+          try {
+            const result = await TaskGuardDecision.runDriftCheck({
+              snapshot: guard,
+              budget: st.guardBudget,
+              transport: st.guardTransport,
+              model: process.env.SECONDJUDGE_TASK_GUARD_MODEL || TaskGuardDecision.PINNED_MODEL,
+            });
+            TaskGuard.noteDecisionCheck(guard);
+            pushGuardAdvisory(st, sid, result.advisory, "drift");
+            audit({ type: "task_guard_drift", sessionID: sid, action: result.action, choice: result.choice, confidence: result.confidence, error: result.error, budget: TaskGuardDecision.budgetSnapshot(st.guardBudget) });
+          } catch (error) {
+            audit({ type: "task_guard_drift", sessionID: sid, action: "error", error: String(error && error.message || error).slice(0, 160) });
+          } finally {
+            st.guardDecisionInFlight = false;
+          }
+        }
+      }
     },
 
     "experimental.chat.system.transform": async (input, output) => {
@@ -264,7 +478,8 @@ async function SecondJudgeGatePlugin(ctx) {
         }
       }
       const pendingDecision = !!active && !active.decisionConsulted && !active.decisionReminded;
-      if (!pendingDecision && !pendingCompletion) return;
+      const advisories = active && active.guardAdvisories.length ? active.guardAdvisories.splice(0) : [];
+      if (!pendingDecision && !pendingCompletion && advisories.length === 0) return;
       output.system = output.system || [];
       if (pendingDecision) {
         active.decisionReminded = true;
@@ -272,6 +487,7 @@ async function SecondJudgeGatePlugin(ctx) {
         audit({ type: "pre_decision_reminder", sessionID: sid || lastActiveSessionId || null });
       }
       if (pendingCompletion) output.system.push(COMPLETION_REMINDER);
+      for (const advisory of advisories) output.system.push(advisory);
     },
 
     event: async ({ event } = {}) => {
@@ -280,6 +496,22 @@ async function SecondJudgeGatePlugin(ctx) {
       const info = props.info || {};
       const sid = props.sessionID || info.id;
       if (sid && info.directory) sessionDirs.set(sid, info.directory);
+      if (event.type === "message.updated" && sid) {
+        const st = sessions.get(sid);
+        if (st && envFlag("SECONDJUDGE_TASK_GUARD") && TaskGuard) {
+          const guard = ensureGuard(st, sid);
+          const role = info.role || props.role;
+          const text = (typeof props.text === "string" && props.text) ||
+            (Array.isArray(props.parts) ? props.parts.filter((x) => x && typeof x.text === "string").map((x) => x.text).join(" ") : "") ||
+            (typeof info.text === "string" ? info.text : "");
+          if (guard && role === "user" && text) {
+            const change = TaskGuard.setObjective(guard, text);
+            if (change.changed) {
+              audit({ type: "task_guard_redirect", sessionID: sid, objective: guard.objective.slice(0, 120) });
+            }
+          }
+        }
+      }
       if (event.type === "session.idle") {
         const st = sid ? sessions.get(sid) : null;
         if (st) {
@@ -294,6 +526,8 @@ async function SecondJudgeGatePlugin(ctx) {
             decisionCalls: st.decisionCalls,
             decisionConsulted: st.decisionConsulted,
             decisionReminded: st.decisionReminded,
+            ...(st.guard ? { guardSteps: st.guard.totalSteps, guardAdviceEpoch: st.guard.epoch } : {}),
+            ...(st.guardBudget && TaskGuardDecision ? { guardBudget: TaskGuardDecision.budgetSnapshot(st.guardBudget) } : {}),
           });
           st.decisionConsulted = false;
           st.decisionReminded = false;
@@ -317,6 +551,11 @@ SecondJudgeGatePlugin._internals = {
   injectDod,
   commandFromArgs,
   DECIDE_TOOL_RE,
+  GATE_TOOL_RE,
+  VERIFY_TOOL_RE,
+  detectJudgeKind,
+  extractJudgePayload,
+  judgeAcceptance,
 };
 
 // OpenCode 2.x entrypoint. The 2.x loader validates a default plugin definition
@@ -331,7 +570,7 @@ async function setupV2(ctx) {
     (ctx && ctx.directory) ||
     (ctx.location && typeof ctx.location.directory === "string" && ctx.location.directory) ||
     process.cwd();
-  const hooks = await SecondJudgeGatePlugin({ directory });
+  const hooks = await SecondJudgeGatePlugin({ directory, taskGuardTransport: ctx.taskGuardTransport });
 
   await ctx.tool.hook("execute.before", async (e) => {
     if (!e) return;
@@ -345,7 +584,7 @@ async function setupV2(ctx) {
     if (!e || e.status !== "completed") return;
     await hooks["tool.execute.after"](
       { tool: e.tool, sessionID: e.sessionID },
-      { args: e.input || {}, output: e.result && e.result.output }
+      { args: e.input || {}, output: e.result && e.result.output, result: e.result }
     );
   });
 
