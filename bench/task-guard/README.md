@@ -9,8 +9,8 @@ Each task is copied to a fresh temporary workspace per run, OpenCode receives on
 | Arm | Task Guard setting | Model cost |
 |---|---|---|
 | `A_no_guard` | `SECONDJUDGE_TASK_GUARD=0` (off) | Normal solver calls only |
-| `B_local_guard` | Default-on local checks | Normal solver calls only; zero drift calls |
-| `C_guard_drift` | Default-on plus `SECONDJUDGE_TASK_GUARD_DRIFT=1` | Adds capped drift checks (needs `OPENROUTER_API_KEY`) |
+| `B_local_guard` | Default-on local checks with `SECONDJUDGE_TASK_GUARD_DRIFT=0` | Normal solver calls only; zero drift calls |
+| `C_guard_drift` | Default-on plus explicit `SECONDJUDGE_TASK_GUARD_DRIFT=1` | Adds capped drift checks (needs `OPENROUTER_API_KEY`; also the default for ordinary sessions) |
 
 All other installed OpenCode configuration (MCP servers, skills, existing Second Judge tools) stays identical across arms. The comparison shows the incremental effect of Task Guard under your installed setup.
 

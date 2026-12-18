@@ -12,6 +12,7 @@ const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "sj-opencode-gate-"));
 process.env.USERPROFILE = tmpHome;
 process.env.HOME = tmpHome;
 delete process.env.SECONDJUDGE_ENHANCED_VERIFICATION; // default-mode fixtures
+delete process.env.OPENROUTER_API_KEY; // keep Task Guard drift offline in tests
 
 const require = createRequire(import.meta.url);
 const plugin = require("../examples/opencode-gate/secondjudge-gate.js");

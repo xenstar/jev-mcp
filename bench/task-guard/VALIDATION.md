@@ -47,7 +47,7 @@ This confirms pairing counts wins and regressions only on valid matched pairs an
 - `npm run typecheck`: pass.
 - Fresh task worktree `npm test`: **510 tests, 506 pass, 4 fail** — all four are the pre-existing `bench-classeval` dataset SHA-256 mismatch (dataset file untouched). On the merged main worktree after all five merges: `npm test` **510 tests, 510 pass, 0 fail** (build and typecheck also pass); targeted task-guard/gate tests 29/29 pass. After JM-89.15: merged main npm test 513 tests, 513 pass, 0 fail; targeted task-guard/gate tests 32/32 pass (fresh JM-89.15 worktree again had only the four unrelated ClassEval checksum failures before merge).
 - Offline overhead measured in JM-89.10: 20,000 unique no-warning observations took 144.99 ms (~7.25 microseconds/observation); 2,000 warn/deliver/recover lifecycles took 99.26 ms (~8.27 microseconds/observation). One sample warning lifecycle audit trail measured 1,083 bytes total (advisory 397, delivered 156, verification 153, outcome 264). These are local machine measurements, not production guarantees.
-- Task Guard makes zero model calls in local-only mode; drift checks are opt-in and capped. Replay/mock validation made no network calls.
+- Local Task Guard makes zero model calls; drift checks are on by default and capped, with `SECONDJUDGE_TASK_GUARD_DRIFT=0` as the local-only opt-out. Replay/mock validation made no network calls; tests delete `OPENROUTER_API_KEY`.
 
 ## Three adapter arms vs five pilot arms
 
@@ -56,8 +56,8 @@ This confirms pairing counts wins and regressions only on valid matched pairs an
 | `A_no_sj` | none directly | Adapter `A_no_guard` disables Task Guard but leaves the installed SJ MCP/skills/config in place; it is not "no Second Judge". |
 | `B_frozen_sj` | none | Adapter runs the currently installed SJ configuration; it cannot switch to old/frozen SJ logic. |
 | `C_corrected_sj` | none directly | The adapter compares Task Guard under the current installed SJ configuration; it does not isolate corrected reminders as a separate arm. |
-| `D_local_guard` | `B_local_guard` | Roughly equivalent: local Task Guard default-on, zero drift calls, other installed SJ config unchanged. |
-| `E_local_plus_jev` | `C_guard_drift` | Roughly equivalent: adds opt-in capped drift checks; other installed SJ config unchanged, so the incremental effect is relative to installed SJ, not a bare model. |
+| `D_local_guard` | `B_local_guard` | Roughly equivalent: local Task Guard default-on with explicit `SECONDJUDGE_TASK_GUARD_DRIFT=0`, zero drift calls, other installed SJ config unchanged. |
+| `E_local_plus_jev` | `C_guard_drift` | Roughly equivalent: capped drift checks (now the Task Guard default, set explicitly for this arm); other installed SJ config unchanged, so the incremental effect is relative to installed SJ, not a bare model. |
 
 Because the adapter has three arms, its results do not directly test the five-arm thresholds in `bench/task-guard/PLAN.md`. Use the adapter to answer "does Task Guard add benefit under my installed OpenCode/SJ setup?" and keep five-arm comparisons for a separate controlled setup.
 

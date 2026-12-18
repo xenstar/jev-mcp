@@ -11,6 +11,7 @@ process.env.USERPROFILE = tmpHome;
 process.env.HOME = tmpHome;
 delete process.env.SECONDJUDGE_TASK_GUARD;
 delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
+delete process.env.OPENROUTER_API_KEY;
 
 const require = createRequire(import.meta.url);
 const plugin = require("../examples/opencode-gate/secondjudge-gate.js");

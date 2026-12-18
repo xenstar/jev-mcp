@@ -48,13 +48,14 @@ const VERIFY_TOOL_RE = /secondjudge_verify$/i;
 const CODE_MODE_JUDGE_RE = /tools\.secondjudge\.secondjudge_/;
 const JUDGE_ANY_RE = /secondjudge_(?:decide|gate|verify|review|screen|audit|classify|compare|extract|find|rerank|trace|trajectory|probability|agree|disagree|synthesize)/i;
 
-function envFlag(name) {
-  return /^(1|true|yes|on)$/i.test(String(process.env[name] || "").trim());
+function envDisabled(name) {
+  const raw = String(process.env[name] ?? "").trim().toLowerCase();
+  return ["0", "false", "off", "no"].includes(raw);
 }
 
 // Task Guard is on by default for every OpenCode session. Set
-// SECONDJUDGE_TASK_GUARD=0 to disable it. Model-backed drift checks remain
-// explicitly opt-in through SECONDJUDGE_TASK_GUARD_DRIFT=1.
+// SECONDJUDGE_TASK_GUARD=0 to disable it. Model-backed drift checks are on by
+// default and capped; set SECONDJUDGE_TASK_GUARD_DRIFT=0 to turn them off.
 function taskGuardEnabled() {
   const raw = String(process.env.SECONDJUDGE_TASK_GUARD ?? "").trim().toLowerCase();
   return !["0", "false", "off", "no"].includes(raw);
@@ -456,7 +457,7 @@ async function SecondJudgeGatePlugin(ctx) {
   };
 
   const guardActive = () => taskGuardEnabled() && !!TaskGuard;
-  const driftActive = () => guardActive() && envFlag("SECONDJUDGE_TASK_GUARD_DRIFT") && !!TaskGuardDecision;
+  const driftActive = () => guardActive() && !envDisabled("SECONDJUDGE_TASK_GUARD_DRIFT") && !!TaskGuardDecision;
 
   const ensureGuard = (st, sid) => {
     if (!taskGuardEnabled()) return null;
@@ -660,8 +661,9 @@ async function SecondJudgeGatePlugin(ctx) {
           const detected = guardHas("lastDetection") ? TaskGuard.lastDetection(guard) : null;
           pushGuardAdvisory(st, sid, advisory, "local", detected && detected.id, detected && detected.type, detected && detected.recurrentOf);
         }
-        // Only milestone steps request a model check; never per-tool.
-        const after = TaskGuard.shouldRequestDriftCheck(guard);
+        // Milestones and local anomalies request a model check; the shared
+        // per-session budget caps total calls regardless of trigger count.
+        const after = TaskGuard.shouldRequestDriftCheck(guard) || !!advisory;
         if (after && driftActive() && !st.guardDecisionInFlight && st.guardTransport && st.guardBudget) {
           st.guardDecisionInFlight = true;
           try {

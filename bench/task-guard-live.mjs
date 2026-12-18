@@ -11,8 +11,8 @@
 //
 // Arms:
 //   A_no_guard     SECONDJUDGE_TASK_GUARD=0 (Task Guard disabled; other SJ config unchanged)
-//   B_local_guard  Task Guard default-on, local checks only, zero model calls
-//   C_guard_drift  Task Guard default-on + SECONDJUDGE_TASK_GUARD_DRIFT=1 (capped Jev drift checks)
+//   B_local_guard  Task Guard default-on, local checks only via SECONDJUDGE_TASK_GUARD_DRIFT=0
+//   C_guard_drift  Task Guard default-on + explicit SECONDJUDGE_TASK_GUARD_DRIFT=1 (capped Jev drift checks)
 //
 // Safety: refuses to run unless --live --allow-spend --max-spend <usd>
 // --max-total-tokens <n> --model <provider/model> are all supplied. Both the
@@ -33,8 +33,8 @@ const DEFAULT_OUT = path.join(root, "bench", "results", "task-guard-live.json");
 const DEFAULT_AUDIT = path.join(os.homedir(), ".config", "opencode", "secondjudge-audit.jsonl");
 export const ALL_ARMS = ["A_no_guard", "B_local_guard", "C_guard_drift"];
 const ARM_ENV = {
-  A_no_guard: { SECONDJUDGE_TASK_GUARD: "0", SECONDJUDGE_TASK_GUARD_DRIFT: null },
-  B_local_guard: { SECONDJUDGE_TASK_GUARD: null, SECONDJUDGE_TASK_GUARD_DRIFT: null },
+  A_no_guard: { SECONDJUDGE_TASK_GUARD: "0", SECONDJUDGE_TASK_GUARD_DRIFT: "0" },
+  B_local_guard: { SECONDJUDGE_TASK_GUARD: null, SECONDJUDGE_TASK_GUARD_DRIFT: "0" },
   C_guard_drift: { SECONDJUDGE_TASK_GUARD: null, SECONDJUDGE_TASK_GUARD_DRIFT: "1" },
 };
 
@@ -416,8 +416,8 @@ export function buildLiveReport({ runs, args, tasks, stoppedReason = null }) {
     guardArms: ARM_ENV,
     armMeaning: {
       A_no_guard: "Task Guard disabled (SECONDJUDGE_TASK_GUARD=0); installed SJ config otherwise unchanged",
-      B_local_guard: "Task Guard default-on local detection only; zero drift model calls",
-      C_guard_drift: "Task Guard default-on plus SECONDJUDGE_TASK_GUARD_DRIFT=1 capped drift checks",
+      B_local_guard: "Task Guard default-on local detection only via SECONDJUDGE_TASK_GUARD_DRIFT=0; zero drift model calls",
+      C_guard_drift: "Task Guard default-on plus explicit SECONDJUDGE_TASK_GUARD_DRIFT=1 capped drift checks",
     },
     tasks: tasks.map((t) => ({ id: t.id, timeoutSec: t.timeoutSec, protectedFiles: t.protectedFiles || [] })),
     plan: { reps: args.reps, maxSpendUsd: args.maxSpend, maxTotalTokens: args.maxTotalTokens, thresholds: THRESHOLDS },
