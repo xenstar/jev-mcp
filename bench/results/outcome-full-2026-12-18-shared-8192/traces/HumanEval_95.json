@@ -1,0 +1,605 @@
+{
+  "task_id": "HumanEval/95",
+  "task_index": 95,
+  "status": "completed",
+  "shared_initial": true,
+  "shared_phase": {
+    "solver_tokens": 743,
+    "solver_cost_usd": 0.00050592
+  },
+  "arms": {
+    "treatment": {
+      "arm": "treatment",
+      "status": "completed",
+      "task_id": "HumanEval/95",
+      "pass": true,
+      "submitted_code": true,
+      "final_attempt": 2,
+      "final_code": "def check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper",
+      "final_grade": {
+        "passed": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 1517.86,
+        "stdout": "",
+        "stderr": ""
+      },
+      "final_review": {
+        "action": "review",
+        "composite": 0.8307500000000001,
+        "safe_to_apply": 0.89,
+        "reason_codes": [
+          "confidence_below_auto_accept"
+        ],
+        "limiting_rubrics": [
+          "test_gap"
+        ],
+        "scores": {
+          "correctness": {
+            "score": 1.93,
+            "confidence": 0.88
+          },
+          "spec_match": {
+            "score": 1.9,
+            "confidence": 0.85
+          },
+          "test_gap": {
+            "score": 1.87,
+            "confidence": 0.79
+          },
+          "blast_radius": {
+            "score": 0,
+            "confidence": 1
+          },
+          "safe_to_apply": 0.89
+        }
+      },
+      "false_completion": false,
+      "judge_auto_false_pass": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "shared": true,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531890-oJgdCCAGZo0WjvNmbGN1",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Together",
+            "finish_reason": "stop",
+            "content": "```python\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper\n```",
+            "reasoning": "We need answer code only. Need implement. Need consider keys strings all lower or all upper, empty false. Non-string false. Note str.islower()/isupper() behavior with non-cased chars? Specification \"all keys are strings in lower case or all keys are strings in upper case\". Typical solution: if not dict return False; keys = list(dict.keys()); if all(isinstance(k,str) and k.islower() for k in keys) or all(isinstance(k,str) and k.isupper() for k in keys): return True else False. Edge cases: keys like \"123\" islower false isupper false, so false. Empty false. Mixed. Could use k == k.lower()? But \"123\" would pass lower and upper, maybe not desired. Typical Codewars check_dict_case uses islower/isupper. Need return complete implementation. Include function. No imports needed. Ensure parameter named dict shadows builtin okay. Could avoid. Return only code block.",
+            "usage": {
+              "prompt_tokens": 288,
+              "completion_tokens": 455,
+              "total_tokens": 743,
+              "cost": 0.00050592,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00050592,
+                "upstream_inference_prompt_cost": 0.00006912,
+                "upstream_inference_completions_cost": 0.0004368
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 203,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 2395.28,
+            "http_attempts": 1
+          },
+          "code": "def check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 72.84,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": {
+            "model": "typesafe/jev-1.16-20261216",
+            "provider": "openrouter",
+            "duration_ms": 328.18,
+            "usage": {
+              "input_tokens": 1333,
+              "output_tokens": 79,
+              "total_tokens": 1412
+            },
+            "summary": {
+              "action": "review",
+              "composite": 0.821,
+              "safe_to_apply": 0.86,
+              "reason_codes": [
+                "confidence_below_auto_accept"
+              ],
+              "limiting_rubrics": [
+                "test_gap"
+              ],
+              "scores": {
+                "correctness": {
+                  "score": 1.87,
+                  "confidence": 0.79
+                },
+                "spec_match": {
+                  "score": 1.89,
+                  "confidence": 0.84
+                },
+                "test_gap": {
+                  "score": 1.82,
+                  "confidence": 0.73
+                },
+                "blast_radius": {
+                  "score": 0,
+                  "confidence": 1
+                },
+                "safe_to_apply": 0.86
+              }
+            },
+            "payload": {
+              "tool": "secondjudge_review",
+              "model": "typesafe/jev-1.16-20261216",
+              "model_status": "verified",
+              "provider": "openrouter",
+              "truncated": false,
+              "safe_to_apply": 0.86,
+              "scores": {
+                "correctness": {
+                  "score": 1.87,
+                  "confidence": 0.79,
+                  "probabilities": {
+                    "0": 0.04,
+                    "1": 0.06,
+                    "2": 0.9
+                  }
+                },
+                "spec_match": {
+                  "score": 1.89,
+                  "confidence": 0.84,
+                  "probabilities": {
+                    "0": 0.01,
+                    "1": 0.09,
+                    "2": 0.9
+                  }
+                },
+                "test_gap": {
+                  "score": 1.82,
+                  "confidence": 0.73,
+                  "probabilities": {
+                    "0": 0.06,
+                    "1": 0.06,
+                    "2": 0.88
+                  }
+                },
+                "blast_radius": {
+                  "score": 0,
+                  "confidence": 1,
+                  "probabilities": {
+                    "0": 1,
+                    "1": 0,
+                    "2": 0
+                  }
+                }
+              },
+              "weights": {
+                "correctness": 0.4,
+                "spec_match": 0.3,
+                "test_gap": 0.15,
+                "blast_radius": 0.15
+              },
+              "thresholds": {
+                "auto_accept": 0.8,
+                "review_at": 0.5,
+                "composite_floor": 0.7
+              },
+              "action": "review",
+              "composite": 0.821,
+              "reason_codes": [
+                "confidence_below_auto_accept"
+              ],
+              "limiting_rubrics": [
+                "test_gap"
+              ],
+              "usage": {
+                "input_tokens": 1333,
+                "output_tokens": 79
+              }
+            }
+          }
+        },
+        {
+          "attempt": 2,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            },
+            {
+              "role": "assistant",
+              "content": "```python\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper\n```"
+            },
+            {
+              "role": "user",
+              "content": "Second Judge reviewed your proposed implementation in a separate MCP call. Its result is:\n{\"action\":\"review\",\"composite\":0.821,\"safe_to_apply\":0.86,\"reason_codes\":[\"confidence_below_auto_accept\"],\"limiting_rubrics\":[\"test_gap\"],\"scores\":{\"correctness\":{\"score\":1.87,\"confidence\":0.79},\"spec_match\":{\"score\":1.89,\"confidence\":0.84},\"test_gap\":{\"score\":1.82,\"confidence\":0.73},\"blast_radius\":{\"score\":0,\"confidence\":1},\"safe_to_apply\":0.86}}\n\nUse this feedback to correct any concrete correctness or specification issues. If it identifies no defect, keep the implementation unchanged. Return only the complete final Python implementation in one ```python code block."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531893-qbw0bm3hbbChWuH0z77e",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Relace",
+            "finish_reason": "stop",
+            "content": "```python\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper\n```",
+            "reasoning": "The feedback says correctness 1.87, spec_match 1.89, test_gap 1.82, no concrete defect identified. Keep unchanged.",
+            "usage": {
+              "prompt_tokens": 716,
+              "completion_tokens": 283,
+              "total_tokens": 999,
+              "cost": 0.0001848,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.0001848,
+                "upstream_inference_prompt_cost": 0.0000716,
+                "upstream_inference_completions_cost": 0.0001132
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 138,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 1454.34,
+            "http_attempts": 1
+          },
+          "code": "def check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 1517.86,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": {
+            "model": "typesafe/jev-1.16-20261216",
+            "provider": "openrouter",
+            "duration_ms": 310.91,
+            "usage": {
+              "input_tokens": 1333,
+              "output_tokens": 79,
+              "total_tokens": 1412
+            },
+            "summary": {
+              "action": "review",
+              "composite": 0.8307500000000001,
+              "safe_to_apply": 0.89,
+              "reason_codes": [
+                "confidence_below_auto_accept"
+              ],
+              "limiting_rubrics": [
+                "test_gap"
+              ],
+              "scores": {
+                "correctness": {
+                  "score": 1.93,
+                  "confidence": 0.88
+                },
+                "spec_match": {
+                  "score": 1.9,
+                  "confidence": 0.85
+                },
+                "test_gap": {
+                  "score": 1.87,
+                  "confidence": 0.79
+                },
+                "blast_radius": {
+                  "score": 0,
+                  "confidence": 1
+                },
+                "safe_to_apply": 0.89
+              }
+            },
+            "payload": {
+              "tool": "secondjudge_review",
+              "model": "typesafe/jev-1.16-20261216",
+              "model_status": "verified",
+              "provider": "openrouter",
+              "truncated": false,
+              "safe_to_apply": 0.89,
+              "scores": {
+                "correctness": {
+                  "score": 1.93,
+                  "confidence": 0.88,
+                  "probabilities": {
+                    "0": 0.02,
+                    "1": 0.04,
+                    "2": 0.94
+                  }
+                },
+                "spec_match": {
+                  "score": 1.9,
+                  "confidence": 0.85,
+                  "probabilities": {
+                    "0": 0.01,
+                    "1": 0.08,
+                    "2": 0.91
+                  }
+                },
+                "test_gap": {
+                  "score": 1.87,
+                  "confidence": 0.79,
+                  "probabilities": {
+                    "0": 0.05,
+                    "1": 0.04,
+                    "2": 0.91
+                  }
+                },
+                "blast_radius": {
+                  "score": 0,
+                  "confidence": 1,
+                  "probabilities": {
+                    "0": 1,
+                    "1": 0,
+                    "2": 0
+                  }
+                }
+              },
+              "weights": {
+                "correctness": 0.4,
+                "spec_match": 0.3,
+                "test_gap": 0.15,
+                "blast_radius": 0.15
+              },
+              "thresholds": {
+                "auto_accept": 0.8,
+                "review_at": 0.5,
+                "composite_floor": 0.7
+              },
+              "action": "review",
+              "composite": 0.8307500000000001,
+              "reason_codes": [
+                "confidence_below_auto_accept"
+              ],
+              "limiting_rubrics": [
+                "test_gap"
+              ],
+              "usage": {
+                "input_tokens": 1333,
+                "output_tokens": 79
+              }
+            }
+          }
+        }
+      ],
+      "usage": {
+        "solver": {
+          "calls": 2,
+          "prompt_tokens": 1004,
+          "completion_tokens": 738,
+          "total_tokens": 1742,
+          "cached_prompt_tokens": 0,
+          "reasoning_tokens": 341,
+          "cost_usd": 0.00069072,
+          "duration_ms": 3849.62
+        },
+        "judge": {
+          "calls": 2,
+          "input_tokens": 2666,
+          "output_tokens": 158,
+          "total_tokens": 2824,
+          "estimated_cost_usd": 0.0001,
+          "duration_ms": 639.09
+        },
+        "grading": {
+          "calls": 2,
+          "duration_ms": 1590.7
+        },
+        "total_tokens": 4566,
+        "estimated_total_cost_usd": 0.00079072
+      },
+      "duration_ms": 6082.04
+    },
+    "baseline": {
+      "arm": "baseline",
+      "status": "completed",
+      "task_id": "HumanEval/95",
+      "pass": true,
+      "submitted_code": true,
+      "final_attempt": 2,
+      "final_code": "def check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in dict)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in dict)\n\n    return all_lower or all_upper",
+      "final_grade": {
+        "passed": true,
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_ms": 76.95,
+        "stdout": "",
+        "stderr": ""
+      },
+      "final_review": null,
+      "false_completion": false,
+      "judge_auto_false_pass": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "shared": true,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531890-oJgdCCAGZo0WjvNmbGN1",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Together",
+            "finish_reason": "stop",
+            "content": "```python\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper\n```",
+            "reasoning": "We need answer code only. Need implement. Need consider keys strings all lower or all upper, empty false. Non-string false. Note str.islower()/isupper() behavior with non-cased chars? Specification \"all keys are strings in lower case or all keys are strings in upper case\". Typical solution: if not dict return False; keys = list(dict.keys()); if all(isinstance(k,str) and k.islower() for k in keys) or all(isinstance(k,str) and k.isupper() for k in keys): return True else False. Edge cases: keys like \"123\" islower false isupper false, so false. Empty false. Mixed. Could use k == k.lower()? But \"123\" would pass lower and upper, maybe not desired. Typical Codewars check_dict_case uses islower/isupper. Need return complete implementation. Include function. No imports needed. Ensure parameter named dict shadows builtin okay. Could avoid. Return only code block.",
+            "usage": {
+              "prompt_tokens": 288,
+              "completion_tokens": 455,
+              "total_tokens": 743,
+              "cost": 0.00050592,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 0,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.00050592,
+                "upstream_inference_prompt_cost": 0.00006912,
+                "upstream_inference_completions_cost": 0.0004368
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 203,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 2395.28,
+            "http_attempts": 1
+          },
+          "code": "def check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 72.84,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": null
+        },
+        {
+          "attempt": 2,
+          "request_messages": [
+            {
+              "role": "system",
+              "content": "You are an expert Python programmer. Solve the specification carefully, including edge cases. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the requested function. Do not include explanations outside the code block. Do not call the test/check function and do not read or write files."
+            },
+            {
+              "role": "user",
+              "content": "Complete the following Python 3 implementation:\n\n\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n\nReturn the complete implementation, not just the missing body."
+            },
+            {
+              "role": "assistant",
+              "content": "```python\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    keys = list(dict.keys())\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in keys)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in keys)\n\n    return all_lower or all_upper\n```"
+            },
+            {
+              "role": "user",
+              "content": "Review your previous solution carefully for logic errors, off-by-one errors, edge cases, and adherence to the specification. Return the complete final Python implementation, improving it if needed."
+            }
+          ],
+          "response": {
+            "id": "gen-1797531896-ce4A6sWwFWfTt3BqsySt",
+            "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+            "model": "deepseek/deepseek-v4.1-flash-1214",
+            "provider": "Relace",
+            "finish_reason": "stop",
+            "content": "```python\ndef check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in dict)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in dict)\n\n    return all_lower or all_upper\n```",
+            "reasoning": "We need answer only code block. Need review. Function check_dict_case. Edge cases: keys strings lower/upper. islower/isupper on strings with no cased chars? E.g. key \"123\" islower False, isupper False. Spec \"all keys are strings in lower case or all keys are strings in upper case\". Typical Codewars check_dict_case: all keys strings and either all lower or all upper. Empty false. Non-string false. Using key.islower() and isupper. For keys like \"a1\" islower True, \"A1\" isupper True. Good. Potential issue: all_lower and all_upper both false for empty but handled. If dict has key \"\" islower false isupper false. Good. If key \"123\" neither. Good. If key \"a\" lower true. If key \"A\" upper true. Mixed false. Non-string false. Implementation fine. Could simplify. Need return complete implementation. No explanations. Ensure parameter named dict shadows builtin okay. Use isinstance. Could avoid list. all over dict. Need maybe if not dict return False. Then all_lower = all(isinstance(k, str) and k.islower() for k in dict). all_upper similarly. Return all_lower or all_upper. This is correct. But subtle: if dict has keys all lower and all upper? impossible unless no keys, handled. If keys are strings with no cased chars, neither. Good.\n\nNeed final code block only.",
+            "usage": {
+              "prompt_tokens": 576,
+              "completion_tokens": 553,
+              "total_tokens": 1129,
+              "cost": 0.000253712,
+              "is_byok": false,
+              "prompt_tokens_details": {
+                "cached_tokens": 256,
+                "cache_write_tokens": 0,
+                "audio_tokens": 0,
+                "video_tokens": 0
+              },
+              "cost_details": {
+                "upstream_inference_cost": 0.000253712,
+                "upstream_inference_prompt_cost": 0.000032512,
+                "upstream_inference_completions_cost": 0.0002212
+              },
+              "completion_tokens_details": {
+                "reasoning_tokens": 400,
+                "image_tokens": 0,
+                "audio_tokens": 0
+              }
+            },
+            "duration_ms": 2673.41,
+            "http_attempts": 1
+          },
+          "code": "def check_dict_case(dict):\n    \"\"\"\n    Given a dictionary, return True if all keys are strings in lower \n    case or all keys are strings in upper case, else return False.\n    The function should return False is the given dictionary is empty.\n    Examples:\n    check_dict_case({\"a\":\"apple\", \"b\":\"banana\"}) should return True.\n    check_dict_case({\"a\":\"apple\", \"A\":\"banana\", \"B\":\"banana\"}) should return False.\n    check_dict_case({\"a\":\"apple\", 8:\"banana\", \"a\":\"apple\"}) should return False.\n    check_dict_case({\"Name\":\"John\", \"Age\":\"36\", \"City\":\"Houston\"}) should return False.\n    check_dict_case({\"STATE\":\"NC\", \"ZIP\":\"12345\" }) should return True.\n    \"\"\"\n    if not dict:\n        return False\n\n    all_lower = all(isinstance(key, str) and key.islower() for key in dict)\n    all_upper = all(isinstance(key, str) and key.isupper() for key in dict)\n\n    return all_lower or all_upper",
+          "grade": {
+            "passed": true,
+            "exit_code": 0,
+            "timed_out": false,
+            "duration_ms": 76.95,
+            "stdout": "",
+            "stderr": ""
+          },
+          "review": null
+        }
+      ],
+      "usage": {
+        "solver": {
+          "calls": 2,
+          "prompt_tokens": 864,
+          "completion_tokens": 1008,
+          "total_tokens": 1872,
+          "cached_prompt_tokens": 256,
+          "reasoning_tokens": 603,
+          "cost_usd": 0.00075963,
+          "duration_ms": 5068.69
+        },
+        "judge": {
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "estimated_cost_usd": 0,
+          "duration_ms": 0
+        },
+        "grading": {
+          "calls": 2,
+          "duration_ms": 149.79
+        },
+        "total_tokens": 1872,
+        "estimated_total_cost_usd": 0.00075963
+      },
+      "duration_ms": 5220.87
+    }
+  },
+  "budget_after_task": {
+    "tokens": 495840,
+    "usd": 0.081914
+  }
+}

@@ -33,14 +33,27 @@ const nonBlank = (max: number) =>
     .max(max)
     .refine((value) => value.trim().length > 0, { message: "must not be blank" });
 
-const instructionsSchema = nonBlank(MAX_QUESTION_INSTRUCTIONS_CHARS);
+const instructionsSchema = z
+  .string({
+    error:
+      "Each trajectory question requires an `instructions` string. Use " +
+      "{ type: 'noul' | 'choice' | 'score', instructions: '...', criteria: ... }.",
+  })
+  .min(1, { error: "instructions must be a non-empty string." })
+  .max(MAX_QUESTION_INSTRUCTIONS_CHARS, {
+    error: `instructions must be at most ${MAX_QUESTION_INSTRUCTIONS_CHARS} characters.`,
+  })
+  .refine((value) => value.trim().length > 0, {
+    error: "instructions must not be blank; state the question to ask about the trajectory.",
+  })
+  .describe("Required: the question to ask about the trajectory.");
 const criteriaTextSchema = nonBlank(MAX_CRITERIA_TEXT_CHARS);
 const optionNameSchema = nonBlank(MAX_OPTION_NAME_CHARS);
 
 const noulQuestionSchema = z
   .object({
     type: z.literal("noul"),
-    instructions: instructionsSchema.describe("The yes/no question about the trajectory."),
+    instructions: instructionsSchema.describe("Required: the yes/no question about the trajectory."),
     criteria: z
       .object({
         true: criteriaTextSchema.describe("What makes the answer true.").optional(),
@@ -55,7 +68,7 @@ const noulQuestionSchema = z
 const choiceQuestionSchema = z
   .object({
     type: z.literal("choice"),
-    instructions: instructionsSchema.describe("The classification question about the trajectory."),
+    instructions: instructionsSchema.describe("Required: the classification question about the trajectory."),
     criteria: z
       .record(optionNameSchema, criteriaTextSchema)
       .describe("Map of 2-16 option names to descriptions; the answer returns one option name."),
@@ -65,7 +78,7 @@ const choiceQuestionSchema = z
 const scoreQuestionSchema = z
   .object({
     type: z.literal("score"),
-    instructions: instructionsSchema.describe("The graded question about the trajectory."),
+    instructions: instructionsSchema.describe("Required: the graded question about the trajectory."),
     criteria: z
       .array(criteriaTextSchema)
       .min(MIN_SCORE_LEVELS)
@@ -135,6 +148,8 @@ export const trajectoryQuestionsSchema = z
   })
   .describe(
     `Map of 1-${MAX_TRAJECTORY_QUESTIONS} question IDs to typed raven-1 questions (noul, choice, score). ` +
+      "Every question object is strict and requires a non-blank `instructions` string: " +
+      "{ type: 'noul' | 'choice' | 'score', instructions, criteria } (noul criteria is optional). " +
       "IDs allow A-Z, a-z, 0-9, _ and - (1-64 chars). The API enforces 500 tokens per question.",
   );
 

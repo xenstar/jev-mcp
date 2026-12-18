@@ -10,10 +10,18 @@ import { after, test } from "node:test";
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "sj-opencode-gate-"));
 process.env.USERPROFILE = tmpHome;
 process.env.HOME = tmpHome;
+delete process.env.SECONDJUDGE_ENHANCED_VERIFICATION; // default-mode fixtures
 
 const require = createRequire(import.meta.url);
 const plugin = require("../examples/opencode-gate/secondjudge-gate.js");
-const { parseStatusChange, findTaskFile, RECEIPT_RE, injectDod } = plugin.server._internals;
+const {
+  parseStatusChange,
+  findTaskFile,
+  RECEIPT_RE,
+  injectDod,
+  PRE_DECISION_REMINDER,
+  COMPLETION_REMINDER,
+} = plugin.server._internals;
 const AUDIT_FILE = path.join(tmpHome, ".config", "opencode", "secondjudge-audit.jsonl");
 
 function readAudit() {
@@ -77,10 +85,22 @@ test("helpers: status parsing, task lookup, receipt regex, DoD injection", () =>
   assert.equal((fs.readFileSync(cfg, "utf8").match(/definition_of_done:/g) || []).length, 1);
 });
 
-test("1.x server hooks block Done without a receipt, allow it with one, and track audit", async () => {
+test("1.x hooks remind before edits, suppress after decide, reset on new turns, and keep completion gating", async () => {
   const root = makeProject("legacy");
   writeTask(root, "JM-1");
   const hooks = await plugin.server({ directory: root });
+
+  // The first model call gets the decision checkpoint before any tool edits anything.
+  let out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
+  assert.deepEqual(out.system, [PRE_DECISION_REMINDER]);
+  assert.match(PRE_DECISION_REMINDER, /secondjudge_decide/);
+  assert.match(PRE_DECISION_REMINDER, /Routine or deterministic work/);
+  assert.equal(readAudit().at(-1).type, "pre_decision_reminder");
+  assert.equal(readAudit().at(-1).sessionID, "s-legacy");
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
+  assert.equal(out.system.length, 0);
 
   await assert.rejects(
     () => hooks["tool.execute.before"]({ tool: "bash", sessionID: "s-legacy" }, { args: { command: "backlog task edit JM-1 -s Done", workdir: root } }),
@@ -93,9 +113,11 @@ test("1.x server hooks block Done without a receipt, allow it with one, and trac
   await hooks["tool.execute.before"]({ tool: "bash", sessionID: "s-legacy" }, { args: { command: "backlog task edit JM-2 -s Done", workdir: root } });
 
   await hooks["tool.execute.after"]({ tool: "edit", sessionID: "s-legacy" }, { args: { filePath: "x" } });
-  let out = { system: [] };
+  out = { system: [] };
   await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
-  assert.match(out.system.join("\n"), /\[Second Judge\]/);
+  assert.deepEqual(out.system, [COMPLETION_REMINDER]);
+  assert.match(out.system.join("\n"), /Before choosing a consequential next step among 2-6 evidence-backed options/);
+  assert.match(out.system.join("\n"), /a deterministic check that leaves one valid option needs no call/i);
 
   await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "s-legacy" }, { args: {} });
   assert.equal(readAudit().at(-1).type, "judge_call");
@@ -106,8 +128,57 @@ test("1.x server hooks block Done without a receipt, allow it with one, and trac
   await hooks.event({ event: { type: "session.idle", properties: { sessionID: "s-legacy" } } });
   const idle = readAudit().at(-1);
   assert.equal(idle.type, "session_idle");
+  assert.equal(idle.dirty, true);
+  assert.equal(idle.dirtyEvents, 1);
   assert.equal(idle.unjudged, false);
   assert.equal(idle.judgeCalls, 1);
+  assert.equal(idle.decisionCalls, 0);
+  assert.equal(idle.decisionConsulted, false);
+  assert.equal(idle.decisionReminded, true);
+
+  // A new turn starts undecided. Verify is not Decide, so it cannot suppress the checkpoint.
+  await hooks["tool.execute.after"]({ tool: "secondjudge_verify", sessionID: "s-legacy" }, { args: {} });
+  assert.equal(readAudit().at(-1).type, "judge_call");
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
+  assert.deepEqual(out.system, [PRE_DECISION_REMINDER]);
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
+  assert.equal(out.system.length, 0);
+
+  await hooks["tool.execute.after"]({ tool: "secondjudge_secondjudge_decide", sessionID: "s-legacy" }, { args: {} });
+  assert.equal(readAudit().at(-1).type, "decision_call");
+  assert.equal(readAudit().at(-1).sessionID, "s-legacy");
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
+  assert.equal(out.system.length, 0);
+
+  await hooks.event({ event: { type: "session.idle", properties: { sessionID: "s-legacy" } } });
+  const secondIdle = readAudit().at(-1);
+  assert.equal(secondIdle.type, "session_idle");
+  assert.equal(secondIdle.dirty, true);
+  assert.equal(secondIdle.decisionCalls, 1);
+  assert.equal(secondIdle.decisionConsulted, true);
+  assert.equal(secondIdle.decisionReminded, true);
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
+  assert.deepEqual(out.system, [PRE_DECISION_REMINDER]);
+
+  // A new turn with unjudged edits gets both independent reminders.
+  await hooks["tool.execute.after"]({ tool: "edit", sessionID: "s-both" }, { args: { filePath: "y" } });
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-both" }, out);
+  assert.deepEqual(out.system, [PRE_DECISION_REMINDER, COMPLETION_REMINDER]);
+
+  // Deleting a session also discards both decision fields.
+  await hooks["tool.execute.after"]({ tool: "secondjudge_decide", sessionID: "s-delete" }, { args: {} });
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-delete" }, out);
+  assert.equal(out.system.length, 0);
+  await hooks.event({ event: { type: "session.deleted", properties: { sessionID: "s-delete" } } });
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "s-delete" }, out);
+  assert.deepEqual(out.system, [PRE_DECISION_REMINDER]);
 });
 
 test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows Done", async () => {
@@ -148,6 +219,15 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   const afterHook = toolHooks.get("execute.after");
   const context = sessionHooks.get("context");
 
+  // V2 receives the checkpoint through its context hook before any tool or dirty edit.
+  let ev = { sessionID: "s-v2", system: [] };
+  await context(ev);
+  assert.deepEqual(ev.system.map((p) => p.text), [PRE_DECISION_REMINDER]);
+  assert.equal(readAudit().at(-1).type, "pre_decision_reminder");
+  ev = { sessionID: "s-v2", system: [] };
+  await context(ev);
+  assert.equal(ev.system.length, 0);
+
   await assert.rejects(
     () => before({ tool: "bash", sessionID: "s-v2", input: { command: "backlog task edit JM-3 -s Done" } }),
     /Second Judge gate blocked marking JM-3 Done/
@@ -160,14 +240,14 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
 
   // A failed edit must not count as dirty; a completed edit must.
   await afterHook({ tool: "edit", sessionID: "s-v2", status: "error", input: { filePath: "x" }, error: "nope" });
-  let ev = { sessionID: "s-v2", system: [] };
+  ev = { sessionID: "s-v2", system: [] };
   await context(ev);
   assert.equal(ev.system.length, 0);
 
   await afterHook({ tool: "edit", sessionID: "s-v2", status: "completed", input: { filePath: "x" }, result: { content: [{ type: "text", text: "ok" }] } });
   ev = { sessionID: "s-v2", system: [] };
   await context(ev);
-  assert.match(ev.system.map((p) => p.text).join("\n"), /\[Second Judge\]/);
+  assert.deepEqual(ev.system.map((p) => p.text), [COMPLETION_REMINDER]);
 
   await afterHook({ tool: "secondjudge_gate", sessionID: "s-v2", status: "completed", input: {}, result: { content: [] } });
   assert.equal(readAudit().at(-1).type, "judge_call");
@@ -180,8 +260,40 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   if (wake) wake();
   await waitFor(() => readAudit().some((r) => r.type === "session_idle" && r.sessionID === "s-v2"), "session_idle audit");
   const idle = readAudit().filter((r) => r.type === "session_idle").at(-1);
+  assert.equal(idle.dirty, true);
   assert.equal(idle.unjudged, false);
   assert.equal(idle.judgeCalls, 1);
+  assert.equal(idle.decisionCalls, 0);
+  assert.equal(idle.decisionConsulted, false);
+  assert.equal(idle.decisionReminded, true);
+
+  // session.idle resets the decision checkpoint for the next turn.
+  await afterHook({ tool: "edit", sessionID: "s-v2", status: "completed", input: { filePath: "y" }, result: { content: [] } });
+  ev = { sessionID: "s-v2", system: [] };
+  await context(ev);
+  assert.deepEqual(ev.system.map((p) => p.text), [PRE_DECISION_REMINDER, COMPLETION_REMINDER]);
+  await afterHook({ tool: "secondjudge_secondjudge_decide", sessionID: "s-v2", status: "completed", input: {}, result: { content: [] } });
+  assert.equal(readAudit().at(-1).type, "decision_call");
+  ev = { sessionID: "s-v2", system: [] };
+  await context(ev);
+  assert.equal(ev.system.length, 0);
+
+  queued.push({ type: "session.idle", data: { sessionID: "s-v2" }, location: { directory: root } });
+  if (wake) wake();
+  await waitFor(
+    () => readAudit().filter((r) => r.type === "session_idle" && r.sessionID === "s-v2").length >= 2,
+    "second session_idle audit"
+  );
+  const secondIdle = readAudit().filter((r) => r.type === "session_idle").at(-1);
+  assert.equal(secondIdle.dirty, true);
+  assert.equal(secondIdle.dirtyEvents, 2);
+  assert.equal(secondIdle.judgeCalls, 2);
+  assert.equal(secondIdle.decisionCalls, 1);
+  assert.equal(secondIdle.decisionConsulted, true);
+  assert.equal(secondIdle.decisionReminded, true);
+  ev = { sessionID: "s-v2", system: [] };
+  await context(ev);
+  assert.deepEqual(ev.system.map((p) => p.text), [PRE_DECISION_REMINDER]);
 
   queued.push({ type: "session.deleted", data: { sessionID: "s-v2" }, location: { directory: root } });
   if (wake) wake();

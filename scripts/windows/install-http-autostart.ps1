@@ -26,6 +26,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$helpersPath = Join-Path $PSScriptRoot 'secondjudge-windows-helpers.ps1'
+if (-not (Test-Path -LiteralPath $helpersPath)) {
+  throw "Windows helper script not found next to installer: $helpersPath"
+}
+. $helpersPath
 
 if (-not $InstallDir) {
   $InstallDir = Join-Path $env:LOCALAPPDATA 'secondjudge-mcp\http'
@@ -74,27 +79,29 @@ if ($nodeMajor -lt 22) {
 }
 
 if (-not $EntryPath) {
-  $candidates = New-Object System.Collections.Generic.List[string]
-  if ($env:LOCALAPPDATA) {
-    $candidates.Add((Join-Path $env:LOCALAPPDATA 'mcp-servers\secondjudge-mcp\node_modules\secondjudge-mcp\dist\index.js'))
-  }
-  if ($env:APPDATA) {
-    $candidates.Add((Join-Path $env:APPDATA 'npm\node_modules\secondjudge-mcp\dist\index.js'))
-  }
+  $npmGlobalRoot = ''
   try {
     $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
     if ($npmCmd) {
-      $globalRoot = (& $npmCmd.Source root -g 2>$null | Select-Object -First 1)
-      if ($globalRoot) {
-        $candidates.Add((Join-Path $globalRoot 'secondjudge-mcp\dist\index.js'))
-      }
+      $npmGlobalRoot = (& $npmCmd.Source root -g 2>$null | Select-Object -First 1)
     }
   } catch { }
-  $EntryPath = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+  # The package that owns this installer wins. The npm global root is next.
+  # Never search abandoned local-copy directories implicitly.
+  $packageRoot = Get-SecondJudgePackageRoot -ScriptRoot $PSScriptRoot
+  $candidates = Get-SecondJudgeEntryCandidates -PackageRoot $packageRoot -NpmGlobalRoot $npmGlobalRoot -AppDataRoot $env:APPDATA
+  $EntryPath = Select-SecondJudgeEntryPath -Candidates $candidates
 }
 if (-not $EntryPath -or -not (Test-Path -LiteralPath $EntryPath)) {
   throw 'secondjudge-mcp entry point was not found. Install secondjudge-mcp (for example npm install -g secondjudge-mcp) or pass -EntryPath.'
 }
+$entryPackageRoot = Split-Path -Parent (Split-Path -Parent $EntryPath)
+$entryPackageJson = Join-Path $entryPackageRoot 'package.json'
+if (-not (Test-Path -LiteralPath $entryPackageJson)) {
+  throw "secondjudge-mcp package metadata was not found next to $EntryPath"
+}
+$expectedVersion = (Get-Content -Raw -LiteralPath $entryPackageJson | ConvertFrom-Json).version
+if (-not $expectedVersion) { throw "Could not read the secondjudge-mcp version from $entryPackageJson" }
 
 $providerKey = $Provider.ToLowerInvariant()
 $missing = @()
@@ -146,6 +153,7 @@ if (-not (Test-Path -LiteralPath $supervisorSource)) {
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 $supervisorPath = Join-Path $InstallDir 'supervisor.ps1'
 Copy-Item -LiteralPath $supervisorSource -Destination $supervisorPath -Force
+Copy-Item -LiteralPath $helpersPath -Destination (Join-Path $InstallDir 'secondjudge-windows-helpers.ps1') -Force
 $logDir = Join-Path $InstallDir 'logs'
 
 $user = if ($env:USERDOMAIN) { "$env:USERDOMAIN\$env:USERNAME" } else { $env:USERNAME }
@@ -188,27 +196,80 @@ Write-Host "Supervisor: $supervisorPath"
 Write-Host "Server: http://${BindHost}:${Port}/mcp (health: http://${BindHost}:${Port}/health)"
 Write-Host "Logs: $logDir"
 
+$healthHost = if ($BindHost -eq '0.0.0.0' -or $BindHost -eq '::') { '127.0.0.1' } else { $BindHost }
+$healthUrl = "http://${healthHost}:${Port}/health"
+
+function Get-SecondJudgeHealthBody([string]$Url) {
+  try {
+    $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2
+    if ($response.StatusCode -eq 200) { return [string]$response.Content }
+  } catch { }
+  return $null
+}
+
+function Test-ListenerOwnedBySupervisor($Listener, [string]$SupervisorPath) {
+  try {
+    $process = Get-CimInstance Win32_Process -Filter "ProcessId = $($Listener.OwningProcess)" -ErrorAction Stop
+    if (-not $process -or -not $process.ParentProcessId) { return $false }
+    $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($process.ParentProcessId)" -ErrorAction Stop
+    return [bool]($parent.CommandLine -and $parent.CommandLine.ToLowerInvariant().Contains($SupervisorPath.ToLowerInvariant()))
+  } catch {
+    return $false
+  }
+}
+
 if ($StartNow) {
-  $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-  if (-not $listener) {
+  $listener = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1)
+  $listenerExists = $listener.Count -gt 0
+  $listenerOwned = $false
+  $healthCurrent = $false
+  if ($listenerExists) {
+    $listenerOwned = Test-ListenerOwnedBySupervisor -Listener $listener[0] -SupervisorPath $supervisorPath
+    if (-not $listenerOwned) {
+      $body = Get-SecondJudgeHealthBody $healthUrl
+      $healthCurrent = Test-SecondJudgeHealthPayload -Body $body -ExpectedVersion $expectedVersion
+    }
+  }
+  $decision = Get-SecondJudgeStartDecision -ListenerExists $listenerExists -ListenerOwned $listenerOwned -HealthCurrent $healthCurrent
+  if ($decision -eq 'FailConflict') {
+    throw "Port $Port is already served by PID $($listener[0].OwningProcess), but it is not the current Second Judge $expectedVersion managed by this task. Nothing was started. Stop that process or choose another -Port."
+  }
+  if ($decision -eq 'RestartOwned') {
+    try { Stop-ScheduledTask -TaskName $TaskName -TaskPath '\' -ErrorAction SilentlyContinue } catch { }
+    $ownedPid = [int]$listener[0].OwningProcess
+    if (Get-Process -Id $ownedPid -ErrorAction SilentlyContinue) {
+      Stop-Process -Id $ownedPid -Force -ErrorAction Stop
+    }
+    $freeDeadline = (Get-Date).AddSeconds(15)
+    while ((Get-Date) -lt $freeDeadline -and (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)) {
+      Start-Sleep -Milliseconds 500
+    }
+    if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
+      throw "The previous managed server did not release port $Port. See logs in $logDir."
+    }
+  }
+
+  if ($decision -ne 'KeepExternal') {
     Start-ScheduledTask -TaskName $TaskName -TaskPath '\'
   }
-  $healthHost = if ($BindHost -eq '0.0.0.0' -or $BindHost -eq '::') { '127.0.0.1' } else { $BindHost }
-  $healthUrl = "http://${healthHost}:${Port}/health"
   $deadline = (Get-Date).AddSeconds(30)
   $healthy = $false
+  $lastBody = $null
   while ((Get-Date) -lt $deadline) {
     Start-Sleep -Milliseconds 500
-    try {
-      $response = Invoke-WebRequest -Uri $healthUrl -UseBasicParsing -TimeoutSec 2
-      if ($response.StatusCode -eq 200) {
-        $healthy = $true
-        break
-      }
-    } catch { }
+    $lastBody = Get-SecondJudgeHealthBody $healthUrl
+    if (Test-SecondJudgeHealthPayload -Body $lastBody -ExpectedVersion $expectedVersion) {
+      $healthy = $true
+      break
+    }
   }
   if (-not $healthy) {
-    throw "Health check failed at $healthUrl. See logs in $logDir."
+    $observed = if ($lastBody) { $lastBody.Trim() } else { 'no HTTP 200 response' }
+    throw "Second Judge $expectedVersion could not be verified at $healthUrl (observed: $observed). See logs in $logDir."
   }
-  Write-Host "Health check passed: $healthUrl"
+  if ($decision -eq 'KeepExternal') {
+    Write-Host "Verified external Second Judge $expectedVersion at $healthUrl; the logon task was updated but not started."
+  } else {
+    Write-Host "Verified Second Judge $expectedVersion at $healthUrl"
+  }
 }

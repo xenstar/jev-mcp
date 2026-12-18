@@ -74,11 +74,14 @@ Before your agent says "done", Second Judge checks each claim against the eviden
 
 It typically runs in roughly **400–600 ms** on live OpenRouter calls, with about **5 ms** of local server overhead, for a **fraction of a cent** per check, using decision models purpose-built for calibrated, typed answers rather than general chat. Your code still owns the policy: thresholds, retries, blocks, and enforcement stay in your harness.
 
+For outcome evidence, the paired HumanEval benchmark branches both arms from the same DeepSeek V4.1 Flash 1214 initial answer: baseline passed **161/164** tasks and the Second Judge review workflow passed **162/164**, a small directional result (**+0.6 percentage points**, one task; exact McNemar p = 1.0; 95% paired risk-difference CI 0.0 to +1.8 points) that came from preventing one self-review regression. It used **911,716 tokens** and about **$0.16** in the final run. This is not a multiplier claim; read the [method, costs, and limits](docs/BENCHMARKS.md#paired-outcome-benchmark--2026-12-18-jm-81). The key-free `npm run bench` scorecard remains an internal regression check, not customer-outcome proof.
+
 The payoff: when your agent says "done", you can trust the evidence behind it and ship work you would sign your name to.
 
 ## ✨ Features
 
 - [x] 🧑‍⚖️ **13 typed judgment tools**: verification, screening, review, gating, search by meaning, classification, extraction, audit, comparison, decisions, probability, and optional agent-trajectory evaluation in one MCP server.
+- [x] 📊 **Paired outcome benchmark + regression scorecard**: `npm run bench:outcome` compares the same solver with and without the Second Judge review workflow on a pinned public GitHub task set with hidden tests, raw traces, uncertainty, and budget caps. `npm run bench` remains the key-free internal check of all 13 tools, workflows, and fail-closed behavior.
 - [x] 🧭 **Optional trajectory evaluation and guard reports**: `secondjudge_trajectory` uses LangChain's raven-1 Trajectory Model through OpenRouter to answer typed `noul`, `choice`, and `score` questions about an agent trajectory, with evidence spans mapped back to the trace. Send `preset: "guard"` instead of questions for a fail-closed `guard.action` (`continue` / `retry` / `review` / `stop`) with reason and signals, or aggregate saved runs offline with `secondjudge-mcp trajectory-eval` and compare against a baseline report. The other 12 tools keep the configured default decision model.
 - [x] 🎯 **Calibrated, fail-closed answers**: probability distributions, verdicts, confidence scores, and `auto` / `review` / `escalate` labels. Low-confidence or malformed answers never pass silently.
 - [x] ⚡ **Fast and cheap**: ~5 ms of local server overhead, with live OpenRouter calls typically 400–600 ms, for a fraction of a cent per check ([benchmarks](docs/BENCHMARKS.md)); cheap enough to re-check claims a frontier model is too slow or too expensive to verify.
@@ -110,7 +113,7 @@ Default to Jev 1.16 on OpenRouter: `OPENROUTER_API_KEY`, `SECONDJUDGE_PROVIDER=o
 
 After installing, tell me to restart/reload my harness, verify the `secondjudge_*` tools load, run one smoke test with `secondjudge_probability`, and show me model, model_status, provider, and usage.
 
-Also wire the calling rule and skill into my harness. Append (without overwriting existing notes) the Second Judge agent rule block from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my existing default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If those markers already exist, update the rule between them instead of adding a duplicate. Copy the whole skills/secondjudge folder into my skills directory if supported, replacing any older copy rather than duplicating it; if my harness has no writable instruction file or skills directory, show me the exact rule and path to add manually.
+Also wire the calling rule and skill into my harness. Append (without overwriting existing notes) the Second Judge agent rule block from docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to my existing default agent instruction file (for example ~/.config/opencode/AGENTS.md or ~/.codex/AGENTS.md), wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If those markers already exist, update the rule between them instead of adding a duplicate. Locate the installed `secondjudge-mcp` package with `npm root -g` and copy its `skills/secondjudge` folder into my skills directory if supported, replacing an older copy rather than duplicating it; if my harness has no writable instruction file or skills directory, show me the exact rule and path to add manually.
 ```
 
 </details>
@@ -294,13 +297,13 @@ Second Judge returns an `escalate` action with the failing claim marked `contrad
 
 </details>
 
-More patterns in [examples/](examples/): gate harness tool calls with hooks, classify a feed with Exa search, or enforce the gate in OpenCode with the [completion gate plugin](examples/opencode-gate/).
+More patterns in [examples/](examples/): gate harness tool calls with hooks, classify a feed with Exa search, or use the [OpenCode hooks plugin](examples/opencode-gate/) to inject an early `secondjudge_decide` reminder and enforce the Backlog.md completion gate. Codex users can install the [Codex completion gate plugin](plugins/secondjudge/) from this repository's marketplace (`codex plugin marketplace add xenstar/second-judge`, then `codex plugin add secondjudge@second-judge`) to get the skill and completion hooks without registering another MCP server.
 
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
 
 ## 📊 Performance and proof
 
-- **~150–500 ms** per judgment for a fraction of a cent; see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for measured conditions.
+- **25/25 controlled release checks** across all 13 tools with no API key, plus measured ~8–9 ms local overhead and 188.1 HTTP calls/s at concurrency 16 with a synthetic 30 ms provider delay; see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for the recorded run, conditions, and limits.
 - **Verified model profiles** and fail-closed handling for malformed or low-confidence answers.
 - **Node.js 22+**, stdio or stateless HTTP; `npm test` runs without an API key.
 - **MIT licensed**.
@@ -334,7 +337,7 @@ Set `SECONDJUDGE_PROVIDER` and `SECONDJUDGE_MCP_MODEL` to pick your route and mo
 - **OpenAI-format Decisions endpoints**: any endpoint speaking the OpenAI Decisions API (OpenAI or compatible marketplaces), with `SECONDJUDGE_PROVIDER=openai-decisions`, base URL, key, and model.
 - **Jev/System One-compatible endpoints**: your own endpoint, key, and model with `SECONDJUDGE_PROVIDER=compatible`.
 
-**Trajectory evaluation (optional):** `secondjudge_trajectory` calls LangChain's raven-1 Trajectory Model (beta; free until 2027-01-01 00:00 UTC) through OpenRouter `POST /api/v1/decisions`. Set `OPENROUTER_API_KEY`; the model defaults to `langchain/raven-1`. Send a trajectory (LangSmith, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, or ATIF; up to 5M tokens / 40 MB) and 1-10 typed `noul`, `choice`, or `score` questions. Each answer includes optional probabilities, confidence, legend, and evidence spans; malformed answers or refusals fail closed. See [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory) for the request shape.
+**Trajectory evaluation (optional):** `secondjudge_trajectory` calls LangChain's raven-1 Trajectory Model (beta; free until 2027-01-01 00:00 UTC) through OpenRouter `POST /api/v1/decisions`. Set `OPENROUTER_API_KEY`; the model defaults to `langchain/raven-1`. Send a trajectory (LangSmith, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, or ATIF; up to 5M tokens / 40 MB) and 1-10 typed `noul`, `choice`, or `score` questions. Each answer includes optional probabilities, confidence, legend, and evidence spans; malformed answers or refusals fail closed. The tool only runs when you or your agent call it. See [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory) for the request shape.
 
 **Trajectory guard and offline reports:** send `preset: "guard"` instead of `questions` for a built-in four-question check (safe to continue, failure mode, groundedness, recovery quality) and a `guard` block with `action` (`continue` / `retry` / `review` / `stop`), `reason`, normalized `policy`, and `signals`. Anything malformed, refused, low-confidence, or contradictory is `review`. Tune thresholds and mode lists with `guard_policy`. For saved runs, aggregate the same preset into a JSON report with baseline deltas:
 
@@ -345,11 +348,15 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseli
 
 Each JSONL line (or JSON-array entry) is `{"id": "optional", "label": "optional", "trajectory": ...}`. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md#trajectory-evaluation-raven-1) and [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory).
 
-**Post-run trajectory hook (opt-in):** set `OPENROUTER_API_KEY` and `SECONDJUDGE_TRAJECTORY_HOOK=1`, then wire `npx -y secondjudge-mcp trajectory-hook` into your harness. It is harness-neutral: Claude Code and Codex `Stop` hooks work directly (auto-detecting their transcripts), an OpenCode V2 plugin can listen to `session.idle`, and generic adapters/wrappers/CI jobs can send an inline raven-1 trajectory or a transcript file. At the end of each request it evaluates the completed trajectory with the guard preset, shows a compact mini report (action, failure mode, scores, what to fix, evidence), and appends the full evidence result to `~/.secondjudge/trajectory-evaluations.jsonl`. The hook is advisory-only by default; `SECONDJUDGE_TRAJECTORY_GUARD=1` enables guard actions (retry returns a Stop-hook block decision unless `stop_hook_active`, while stop/review stay user warnings). Aggregate saved runs with:
+**Post-run trajectory hook (opt-in):** The hook is off by default. Set `OPENROUTER_API_KEY` and `SECONDJUDGE_TRAJECTORY_HOOK=1` (or pass `--enable`), then wire `npx -y secondjudge-mcp trajectory-hook` into your harness. With the flag unset, the command exits 0 silently and calls no model. It is harness-neutral: Claude Code and Codex `Stop` hooks work directly (auto-detecting their transcripts), an OpenCode V2 plugin can listen to `session.idle`, and generic adapters, wrappers, or CI jobs can send an inline raven-1 trajectory or a transcript file.
+
+Each enabled run evaluates the completed trajectory with the guard preset, shows a compact mini report (action, failure mode, scores, what to fix, evidence), and appends one observation to `~/.secondjudge/trajectory-evaluations.jsonl` (override with `SECONDJUDGE_TRAJECTORY_LOG` or `--log`; disable with `--no-log`). The full trajectory is sent to OpenRouter/raven-1 but is not written to the log. To confirm observations are being recorded, check that file or aggregate it into a report (add `--baseline prior.json` for deltas):
 
 ```sh
-secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json --baseline baseline.json
+secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json
 ```
+
+The hook is advisory-only by default; `SECONDJUDGE_TRAJECTORY_GUARD=1` enables guard actions (retry returns a Stop-hook block decision unless `stop_hook_active`, while stop/review stay user warnings).
 
 See [examples/trajectory-hook.md](examples/trajectory-hook.md) for Claude Code, Codex, and OpenCode setup, the generic adapter contract, guard behavior, privacy, and costs.
 
@@ -368,7 +375,7 @@ It will, using the same model, context, and blind spots. Second Judge adds a sep
 No. It returns typed structures: probability distributions, verdicts, scores, action labels, and confidence. Your code applies the thresholds and policy.
 
 **Does my data go anywhere?**
-The text and media you send go to your configured decision-model provider. Second Judge stores nothing itself.
+By default, the text and media you send go to your configured decision-model provider, and Second Judge stores nothing itself. Opt-in features keep their own local records (for example, trajectory observations and private evidence receipts); cloud review in the evidence CLI requires explicit permission. See [docs/EVIDENCE.md](docs/EVIDENCE.md) and [examples/trajectory-hook.md](examples/trajectory-hook.md).
 
 **Which harnesses does it work with?**
 Any MCP client. See the [harness guides](#-install-by-harness) for the ones with copy-paste configs.
@@ -390,49 +397,11 @@ Yes, as optional `media` attachments through OpenRouter or compatible endpoints 
 
 Report vulnerabilities per [SECURITY.md](SECURITY.md).
 
+### Optional: private evidence and local review
+
+Enhanced Verification is off by default. Set `SECONDJUDGE_ENHANCED_VERIFICATION=true` to use the separate `secondjudge-mcp evidence` CLI, which runs trusted checks locally in a protected task directory outside the repository and signs a receipt that can be verified offline before accepting a task. It adds no filesystem or execution tools to the MCP server, and existing MCP calls continue to use your configured provider. Review is local-only by default; cloud review requires explicit permission. See [docs/EVIDENCE.md](docs/EVIDENCE.md) for setup, review choices, cleanup, limits, and the trust boundary.
+
 <div align="right"><a href="#second-judge"><img src="https://img.shields.io/badge/-BACK_TO_TOP-black?style=flat-square" alt="Back to top" /></a></div>
-
-### Private evidence and local review
-
-**Enhanced Verification** is an opt-in CLI for keeping completion evidence in a private folder outside your repository. It runs your checks, signs a receipt, and verifies it offline. It is disabled by default and adds no filesystem or execution tools to the MCP server. Enable it with `SECONDJUDGE_ENHANCED_VERIFICATION=true`.
-
-<details>
-<summary><strong>See the commands, policy, and limits</strong></summary>
-
-Use `secondjudge-mcp evidence` in a trusted Git working tree. Existing MCP calls still use your configured provider.
-
-1. From the repository root, before editing, run `secondjudge-mcp evidence init /absolute/private/T-1 T-1`. Choose a new directory under a protected parent outside the checkout (on Windows, for example, `C:\Private\T-1`). Keep one directory per task. Restrict access with OS permissions. The command creates a signing key, verification key and `policy.json` with the repository, task, base commit and `target`. For work already committed, pin the full starting commit ID.
-2. In the generated policy, keep those fields and fill in the remaining values. Example fields:
-
-```json
-{
-  "target": "commit",
-  "request": "Reject blank parser input",
-  "claims": ["The parser test covers blank input"],
-  "checks": [["/usr/bin/node", "--test", "test/parser.test.mjs"]],
-  "files": []
-}
-```
-
-`"target": "working-tree"` (the default) reviews tracked, staged and non-ignored new files in the working tree. For completion or merge approval, use `"target": "commit"`: it reviews the staged index and requires a clean working tree with no unstaged changes and no non-ignored untracked files. A file used by a check but left untracked is rejected in commit mode instead of silently passing the working-tree check. After committing that exact tree, rerun `run` and `verify`; the receipt is bound to the candidate HEAD and tree.
-
-3. Use the absolute executable path for each trusted command; arguments are separate strings. To compare an installed copy, add `{"root":"/absolute/installed/skill","file":"SKILL.md","matches":"skills/demo/SKILL.md"}` to `files`. The optional `matches` path is relative to the repo. A mismatch stops the run.
-4. Run `secondjudge-mcp evidence run /absolute/private/T-1 T-1`. For a completion hook, **require exit 0 from `secondjudge-mcp evidence verify /absolute/private/T-1 T-1`** immediately before accepting the task. Verification repeats the snapshot and checks the signed receipt offline. Exit 2 means local checks passed with claims awaiting review. Exit 1 requires investigation. Only a successful checks run plus an approved model review yields exit 0 from run/verify. `init` is setup only. The CLI does not install a hook or change Backlog status. Cloud receipts bind the provider, requested model, ZDR requirement and enforcement, and endpoint route; changing any of those makes an older cloud approval fail verification, so rerun the checks.
-
-**Review choices.**
-
-- **Local only (default).** Add `"local":{"port":8123,"model":"your-model"}` to the policy for local claim and patch review. Without a local model and cloud permission, the CLI issues a checks-only receipt (exit 2).
-- **Cloud, explicitly permitted.** Set `SECONDJUDGE_EVIDENCE_SHARING=cloud` to let the evidence CLI use your configured MCP provider when no policy `local` model is set. Collected diff, check output and selected files may leave the machine after the CLI's secret/path filters. Use a provider approved for your code. To require zero-data-retention routing, set `SECONDJUDGE_REQUIRE_ZDR=true`: OpenRouter receives `provider.zdr: true`; Vercel additionally needs `SECONDJUDGE_VERCEL_ZERO_DATA_RETENTION=true`; unsupported providers are refused before transfer. ZDR limits routine storage, not processing; OpenRouter account privacy settings still govern its documented retention exceptions.
-
-Separately, to route ordinary MCP text judgments locally, launch the server with `SECONDJUDGE_PROVIDER=local`, `SECONDJUDGE_LOCAL_PORT=8123` and `SECONDJUDGE_MCP_MODEL=your-model`. Both local routes need a trusted local service implementing `POST http://127.0.0.1:8123/decisions` with `{model,state,questions}` in and `{answers}` out, using the Jev-compatible Decisions format. A generic chat endpoint needs an adapter. The client sends no provider key, rejects redirects and has no cloud fallback in local mode. Check the service's own logging and network policy. Local MCP mode rejects attachments. The evidence policy controls the CLI independently of server settings.
-
-**Retention and cleanup.** Keep one protected directory per task and remove expired task directories explicitly. From outside the repository, preview with `secondjudge-mcp evidence clean /absolute/private --older-than 7d --dry-run` (default 7 days), then omit `--dry-run` to delete only recognized private task directories whose newest file is older than the threshold. Recent directories, directories marked `busy`, unknown files and unrelated entries are kept. The receipt expires after 15 minutes; cleanup is a separate maintenance action.
-
-**Scope and limits.** The CLI checks changes since the pinned base (including non-ignored new files in working-tree mode and the staged index in commit mode), the index fingerprint, selected files, and actual check exits and output. It rejects common sensitive paths and secret patterns, binary changes, unsafe paths, excessive input and some zero-test summaries. Detection is heuristic. Review output can include source, paths, arguments and logs, so keep secrets out of commands and files. The receipt retains hashes, check exits, snapshot metadata, time and outcome; raw logs stay out of it. Reconcile files with both staged and unstaged edits first; commit mode additionally refuses any unstaged or non-ignored untracked file. Limits include 64 changed files, 12 extra files, 8 checks, 120 seconds per check and 50,000 characters per patch or review item. Split larger changes for review. With Enhanced Verification off, no collection work runs. Offline `verify` stays local and makes no model call; enabling evidence collection adds snapshot, hashing and check time (a small Windows one-file test added about 2.5 seconds for run plus verify over a direct check). Accuracy gains have not been benchmarked; compare both modes on your own tasks before relying on auto-approval.
-
-Use only trusted projects, Git configuration, checks, policies and local services. Checks run with your account privileges and may use the network. A process with access to the signing key or verifier can undermine the receipt. Use an isolated runner and protected state for stronger assurance. Changes outside the snapshot (ignored outputs, remote services, database state and deployments) need their own checks. Passing checks cannot establish test coverage or model accuracy.
-
-</details>
 
 ## 💬 Community and support
 

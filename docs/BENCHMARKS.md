@@ -1,10 +1,71 @@
-# Performance baseline — 2026-12-16 (T21)
+# Benchmarks and performance baselines
 
-Measured build: commit `b3ec18b` (Second Judge after T18-T20 rename and neutral docs).
+## Internal release scorecard — 2026-12-17
+
+Measured from the working tree based on `f9f958b`: Windows 11 x64,
+Node `v24.23.0`. Raw JSON:
+[`bench/results/latest.json`](../bench/results/latest.json). Harness:
+[`bench/release.mjs`](../bench/release.mjs).
+
+`npm run bench` is key-free. It drives the compiled server over stdio while a
+loopback compatible endpoint returns controlled answers, and it excludes ambient
+provider credentials from the child environment.
+
+### Controlled protocol scorecard
+
+| Category | Passed | What it verifies |
+| --- | ---: | --- |
+| Capability | 13/13 | One representative call per `secondjudge_*` tool |
+| Workflows | 3/3 | Screen→verify→review→gate, find→rerank→classify→compare→decide, and trajectory guard policy |
+| Fail-closed | 9/9 | Missing/malformed answers, non-argmax choice, gate contradiction, trajectory refusal, and strict schema rejection |
+| **Total** | **25/25** | **Controlled checks completed in 35.0 s; 13/13 tools listed and covered** |
+
+The run verified, among other contracts:
+
+- all 13 tools listed by the compiled MCP server and exercised through the
+  client boundary;
+- two-claim verification, clean screening, retrieval ordering, classification,
+  verbatim regex extraction, audit, review, completion gating, comparison,
+  decisions, and trajectory typed answers with evidence spans;
+- malformed probability answers became `invalid_response` with no label or
+  `auto` flag;
+- missing screening answers required `review`, and missing verification
+  answers became `unknown`;
+- a contradicted completion claim escalated the gate;
+- trajectory refusal and malformed answers both produced `guard.action = review`;
+- an unknown top-level input key was rejected with zero provider requests.
+
+**Limits:** controlled answers verify translation, validation, composition, and
+fail-closed behavior. They do not measure live model accuracy, reasoning
+quality, provider uptime, or live model latency.
+
+### Runtime appendix
+
+The scorecard also ran the existing runtime harness with 20 samples per tool:
+
+| Metric | Result |
+| --- | ---: |
+| stdio startup cold / warm median | 265.1 / 271.2 ms |
+| HTTP boot / total median | 245.4 / 363.3 ms |
+| Local tool p50 range (8 tools) | 8.2–9.3 ms |
+| `secondjudge_extract` local p50 | 9.0 ms |
+| Transport p50, stdio / HTTP | 10.6 / 23.8 ms |
+| HTTP minus stdio p50 | +13.2 ms |
+| HTTP throughput, 30 ms provider delay, c=1 / 4 / 8 / 16 | 15.9 / 64.4 / 122.1 / **188.1** calls/s |
+| stdio throughput, 30 ms provider delay, c=1 / 16 | 21.2 / **298.7** calls/s |
+| RSS after transport load, stdio / HTTP | 95.3 / 113.4 MB |
+
+These figures are machine-specific. They are useful as a reproducible local
+baseline and as the runtime context beside the capability scorecard, not as a
+live-provider quality claim.
+
+## Runtime baseline — 2026-12-16
+
+Measured build: commit `b3ec18b` (Second Judge after the naming cleanup and neutral docs).
 Environment: Windows 11 x64, Node `v24.23.0`, local loopback mock for local suites; OpenRouter Decisions API for live calls.
 Raw JSON: [`bench/results/2026-12-16-baseline.json`](../bench/results/2026-12-16-baseline.json). Harness: [`bench/run.mjs`](../bench/run.mjs).
 
-The T21 benchmark adds no runtime optimization, so the tool behavior and the Phase 3 quality battery are unchanged from the pre-benchmark build. Re-run `npm run eval:phase3` after T22/T23 runtime changes before adopting them.
+This benchmark adds no runtime optimization, so the tool behavior and the Phase 3 quality battery are unchanged from the pre-benchmark build. Re-run `npm run eval:phase3` after runtime changes before adopting them.
 
 ## Startup
 
@@ -49,7 +110,7 @@ For `secondjudge_verify` over stdio with the loopback mock:
 | Same call with a synthetic 50 ms provider delay | 62.41 ms (delta +56.87 ms) |
 
 - **Provider/network time dominates live calls.** Live OpenRouter calls are 400-600 ms; the local non-provider overhead is about 5 ms (roughly 1-2%).
-- **`secondjudge_extract` is the outlier locally**: ~20 ms slower than every other tool, consistent with spawning the regex worker for a call. It is a clear T22 candidate for worker reuse/lazy loading.
+- **`secondjudge_extract` is the outlier locally**: ~20 ms slower than every other tool, consistent with spawning the regex worker for a call. It is a clear candidate for worker reuse/lazy loading.
 - **HTTP costs about 8.2 ms more p50 than stdio** for the same tool: stdio 5.65 ms vs HTTP 13.71 ms (mock provider delay 0).
 
 ## Transport overhead and throughput
@@ -63,7 +124,7 @@ Throughput uses a synthetic 30 ms provider delay, 32 calls per measurement:
 
 HTTP concurrency scales 9.6x from c=1 to c=16; stdio reaches 331.6 calls/s at c=16. The server's default max concurrency is 16.
 
-RSS after transport load: stdio **93.4 MB**, HTTP **111.1 MB**; RSS after the longer tool-latency loop ranged **75.4 → 118.7 MB** without a forced GC. These are baseline numbers for the T22 footprint audit.
+RSS after transport load: stdio **93.4 MB**, HTTP **111.1 MB**; RSS after the longer tool-latency loop ranged **75.4 → 118.7 MB** without a forced GC. These are baseline numbers for the footprint audit.
 
 ## Live provider latency, tokens, and cost
 
@@ -76,11 +137,11 @@ Warm stdio server, `SECONDJUDGE_PROVIDER=openrouter`, 8 measured calls per model
 
 Cost is estimated from the prompt-token rates derived from OpenRouter `usage.cost` in `eval/results/phase3-latest.json` ($0 completion cost there); this run's small sample is directional, not a pricing guarantee. RSS after live calls: ~90.9 MB (Gemini) / ~90.6 MB (Liquid).
 
-## Addendum — post-optimization (T23, 2026-12-16)
+## Addendum — post-optimization (2026-12-16)
 
 After adopting the reusable regex worker in `src/lib.ts`, the local benchmark was re-run with the same harness (local suites, 60 samples/tool) and saved to [`bench/results/2026-12-16-post-regex-worker.json`](../bench/results/2026-12-16-post-regex-worker.json):
 
-| Metric | T21 baseline | Post-worker |
+| Metric | Baseline | Post-worker |
 | --- | ---: | ---: |
 | `secondjudge_extract` local p50 / p90 / p99 | 25.82 / 30.08 / 42.21 ms | **4.94 / 5.61 / 6.20 ms** |
 | Other seven tools local p50 range | 5.09-5.99 ms | 4.52-5.36 ms |
@@ -93,20 +154,20 @@ After adopting the reusable regex worker in `src/lib.ts`, the local benchmark wa
 
 Quality regression check: Phase 3 battery re-run on this build (`npm run eval:phase3`) produced the same direct metrics as the 2026-12-16 baseline report for every available model: Jev 1.14, Clef 2, Liquid d1.3 Ultra and Gemini Decision Latest all 240/240 valid; MCP strict results Jev 48/51 (baseline), Clef/Liquid/Gemini 51/51; Drex v2.0 remained blocked at 404 as before.
 
-## Takeaways for T22
+## Runtime optimization takeaways
 
 1. Provider latency is ~98% of an end-to-end live call; local optimization cannot move live latency much beyond a few milliseconds per call.
 2. `secondjudge_extract`'s ~20 ms regex-worker overhead is the largest local optimization target.
 3. HTTP adds ~8 ms p50 per call but scales cleanly with concurrency; stdio is faster for single-call throughput.
-4. The server footprint baseline is ~76 MB idle RSS; after-load spikes to ~119 MB warrant a lazy-loading / dependency audit in T22.
+4. The server footprint baseline is ~76 MB idle RSS; after-load spikes to ~119 MB warrant a lazy-loading / dependency audit.
 
-## Addendum — runtime efficiency and distribution (JM-30, 2026-12-16)
+## Addendum — runtime efficiency and distribution (2026-12-16)
 
-Raw JSON: [`bench/results/2026-12-16-jm30-baseline.json`](../bench/results/2026-12-16-jm30-baseline.json) and [`bench/results/2026-12-16-jm30-post.json`](../bench/results/2026-12-16-jm30-post.json). Analysis: [`docs/RUNTIME-EFFICIENCY.md`](RUNTIME-EFFICIENCY.md).
+Raw JSON is stored under [`bench/results/`](../bench/results/). Analysis: [`docs/RUNTIME-EFFICIENCY.md`](RUNTIME-EFFICIENCY.md).
 
 After moving to local question constructors (removing `@typesafe-ai/sdk` from production), lazy-loading provider transports, enabling Node's compile cache, and adding explicit `stdio`/`http` CLI modes:
 
-| Metric | JM-30 baseline | JM-30 post |
+| Metric | Baseline | Post |
 | --- | ---: | ---: |
 | stdio cold / warm median total | 201.9 / 184.3 ms | 186.0 / 178.8 ms |
 | HTTP boot / total median | 183.8 / 255.5 ms | 169.0 / 250.4 ms |

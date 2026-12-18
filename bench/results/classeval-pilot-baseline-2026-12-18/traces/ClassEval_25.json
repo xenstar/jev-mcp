@@ -1,0 +1,280 @@
+{
+  "task_id": "ClassEval_25",
+  "class_name": "CookiesUtil",
+  "task_index": 25,
+  "status": "completed",
+  "result": {
+    "arm": "baseline",
+    "status": "completed",
+    "task_id": "ClassEval_25",
+    "class_name": "CookiesUtil",
+    "pass": false,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": false,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 132.64,
+      "phase": "unittest",
+      "tests_run": 19,
+      "errors": 1,
+      "failures": 0,
+      "details": {
+        "CookiesUtilTestGetCookies": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "CookiesUtilTestLoadCookies": {
+          "testsRun": 6,
+          "errors": 0,
+          "failures": 0
+        },
+        "CookiesUtilTestSaveCookies": {
+          "testsRun": 6,
+          "errors": 0,
+          "failures": 0
+        },
+        "CookiesUtilTestSetCookies": {
+          "testsRun": 1,
+          "errors": 1,
+          "failures": 0,
+          "messages": [
+            "Traceback (most recent call last):\n  File \"C:\\Users\\Shadman\\AppData\\Local\\Temp\\sj-classeval-PBPHLF\\candidate.py\", line 202, in test_set_cookies\nAttributeError: 'CookiesUtil' object has no attribute 'set_cookies'. Did you mean: 'get_cookies'?\n"
+          ]
+        },
+        "CookiesUtilTestMain": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": null,
+    "false_completion": true,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class CookiesUtil in the following code.\n\n```python\nimport json\n\nclass CookiesUtil:\n    \"\"\"\n    This is a class as utility for managing and manipulating Cookies, including methods for retrieving, saving, and setting Cookies data.\n    \"\"\"\n\n    def __init__(self, cookies_file):\n        \"\"\"\n        Initializes the CookiesUtil with the specified cookies file.\n        :param cookies_file: The cookies file to use, str.\n        \"\"\"\n        self.cookies_file = cookies_file\n        self.cookies = None\n\n    def get_cookies(self, reponse):\n        \"\"\"\n        Gets the cookies from the specified response,and save it to cookies_file.\n        :param reponse: The response to get cookies from, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.get_cookies({'cookies': {'key1': 'value1', 'key2': 'value2'}})\n        >>> cookies_util.cookies\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n\n    def load_cookies(self):\n        \"\"\"\n        Loads the cookies from the cookies_file to the cookies data.\n        :return: The cookies data, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.load_cookies()\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n\n    def _save_cookies(self):\n        \"\"\"\n        Saves the cookies to the cookies_file, and returns True if successful, False otherwise.\n        :return: True if successful, False otherwise.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.cookies = {'key1': 'value1', 'key2': 'value2'}\n        >>> cookies_util._save_cookies()\n        True\n\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797536525-sSkidafbWTfa7CRqIhBd",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Parasail",
+          "finish_reason": "stop",
+          "content": "```python\nimport json\n\n\nclass CookiesUtil:\n    \"\"\"\n    This is a class as utility for managing and manipulating Cookies, including methods for retrieving, saving, and setting Cookies data.\n    \"\"\"\n\n    def __init__(self, cookies_file):\n        \"\"\"\n        Initializes the CookiesUtil with the specified cookies file.\n        :param cookies_file: The cookies file to use, str.\n        \"\"\"\n        self.cookies_file = cookies_file\n        self.cookies = None\n\n    def get_cookies(self, reponse):\n        \"\"\"\n        Gets the cookies from the specified response,and save it to cookies_file.\n        :param reponse: The response to get cookies from, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.get_cookies({'cookies': {'key1': 'value1', 'key2': 'value2'}})\n        >>> cookies_util.cookies\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        if isinstance(reponse, dict):\n            self.cookies = reponse.get('cookies', {})\n        else:\n            self.cookies = {}\n\n        self._save_cookies()\n        return self.cookies\n\n    def load_cookies(self):\n        \"\"\"\n        Loads the cookies from the cookies_file to the cookies data.\n        :return: The cookies data, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.load_cookies()\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'r', encoding='utf-8') as file:\n                self.cookies = json.load(file)\n        except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError):\n            self.cookies = {}\n\n        return self.cookies\n\n    def _save_cookies(self):\n        \"\"\"\n        Saves the cookies to the cookies_file, and returns True if successful, False otherwise.\n        :return: True if successful, False otherwise.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.cookies = {'key1': 'value1', 'key2': 'value2'}\n        >>> cookies_util._save_cookies()\n        True\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'w', encoding='utf-8') as file:\n                json.dump(self.cookies if self.cookies is not None else {}, file)\n            return True\n        except (OSError, TypeError, ValueError):\n            return False\n```",
+          "reasoning": "We need to implement the class. Let's think about details.\n\nget_cookies(reponse): gets cookies from response dict, saves to cookies_file. Response has 'cookies' key. Set self.cookies = reponse['cookies'], then _save_cookies(). Return? Docstring doesn't specify return. Example shows cookies_util.cookies. Probably return self.cookies maybe. Let's return self.cookies.\n\nload_cookies(): loads from cookies_file into self.cookies, returns cookies data. If file doesn't exist? Handle gracefully returning {} maybe. Use json.load. Set self.cookies.\n\n_save_cookies(): saves self.cookies to file as JSON, returns True/False. Handle exceptions.\n\nEdge cases: get_cookies if 'cookies' missing -> maybe empty dict. Use reponse.get('cookies', {}). Save.\n\nload_cookies: try open, json.load, set self.cookies, return. On exception, self.cookies = {} and return {}? Or None? Docstring says return cookies data dict. Return {} on failure.\n\n_save_cookies: if self.cookies is None, maybe set {}? Save json.dump. Return True on success, False on exception.\n\nLet's write clean code.\n\nAlso note typo \"reponse\" keep parameter name.\n\nShould get_cookies return? Not specified, but returning self.cookies is fine.\n\nImplement.",
+          "usage": {
+            "prompt_tokens": 506,
+            "completion_tokens": 831,
+            "total_tokens": 1337,
+            "cost": 0.0005745,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0005745,
+              "upstream_inference_prompt_cost": 0.0000759,
+              "upstream_inference_completions_cost": 0.0004986
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 287,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 7037.76,
+          "http_attempts": 1
+        },
+        "code": "import json\n\n\nclass CookiesUtil:\n    \"\"\"\n    This is a class as utility for managing and manipulating Cookies, including methods for retrieving, saving, and setting Cookies data.\n    \"\"\"\n\n    def __init__(self, cookies_file):\n        \"\"\"\n        Initializes the CookiesUtil with the specified cookies file.\n        :param cookies_file: The cookies file to use, str.\n        \"\"\"\n        self.cookies_file = cookies_file\n        self.cookies = None\n\n    def get_cookies(self, reponse):\n        \"\"\"\n        Gets the cookies from the specified response,and save it to cookies_file.\n        :param reponse: The response to get cookies from, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.get_cookies({'cookies': {'key1': 'value1', 'key2': 'value2'}})\n        >>> cookies_util.cookies\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        if isinstance(reponse, dict):\n            self.cookies = reponse.get('cookies', {})\n        else:\n            self.cookies = {}\n\n        self._save_cookies()\n        return self.cookies\n\n    def load_cookies(self):\n        \"\"\"\n        Loads the cookies from the cookies_file to the cookies data.\n        :return: The cookies data, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.load_cookies()\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'r', encoding='utf-8') as file:\n                self.cookies = json.load(file)\n        except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError):\n            self.cookies = {}\n\n        return self.cookies\n\n    def _save_cookies(self):\n        \"\"\"\n        Saves the cookies to the cookies_file, and returns True if successful, False otherwise.\n        :return: True if successful, False otherwise.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.cookies = {'key1': 'value1', 'key2': 'value2'}\n        >>> cookies_util._save_cookies()\n        True\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'w', encoding='utf-8') as file:\n                json.dump(self.cookies if self.cookies is not None else {}, file)\n            return True\n        except (OSError, TypeError, ValueError):\n            return False",
+        "grade": {
+          "passed": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 117.72,
+          "phase": "unittest",
+          "tests_run": 19,
+          "errors": 1,
+          "failures": 0,
+          "details": {
+            "CookiesUtilTestGetCookies": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "CookiesUtilTestLoadCookies": {
+              "testsRun": 6,
+              "errors": 0,
+              "failures": 0
+            },
+            "CookiesUtilTestSaveCookies": {
+              "testsRun": 6,
+              "errors": 0,
+              "failures": 0
+            },
+            "CookiesUtilTestSetCookies": {
+              "testsRun": 1,
+              "errors": 1,
+              "failures": 0,
+              "messages": [
+                "Traceback (most recent call last):\n  File \"C:\\Users\\Shadman\\AppData\\Local\\Temp\\sj-classeval-MQByAt\\candidate.py\", line 202, in test_set_cookies\nAttributeError: 'CookiesUtil' object has no attribute 'set_cookies'. Did you mean: 'get_cookies'?\n"
+              ]
+            },
+            "CookiesUtilTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class CookiesUtil in the following code.\n\n```python\nimport json\n\nclass CookiesUtil:\n    \"\"\"\n    This is a class as utility for managing and manipulating Cookies, including methods for retrieving, saving, and setting Cookies data.\n    \"\"\"\n\n    def __init__(self, cookies_file):\n        \"\"\"\n        Initializes the CookiesUtil with the specified cookies file.\n        :param cookies_file: The cookies file to use, str.\n        \"\"\"\n        self.cookies_file = cookies_file\n        self.cookies = None\n\n    def get_cookies(self, reponse):\n        \"\"\"\n        Gets the cookies from the specified response,and save it to cookies_file.\n        :param reponse: The response to get cookies from, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.get_cookies({'cookies': {'key1': 'value1', 'key2': 'value2'}})\n        >>> cookies_util.cookies\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n\n    def load_cookies(self):\n        \"\"\"\n        Loads the cookies from the cookies_file to the cookies data.\n        :return: The cookies data, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.load_cookies()\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n\n    def _save_cookies(self):\n        \"\"\"\n        Saves the cookies to the cookies_file, and returns True if successful, False otherwise.\n        :return: True if successful, False otherwise.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.cookies = {'key1': 'value1', 'key2': 'value2'}\n        >>> cookies_util._save_cookies()\n        True\n\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nimport json\n\n\nclass CookiesUtil:\n    \"\"\"\n    This is a class as utility for managing and manipulating Cookies, including methods for retrieving, saving, and setting Cookies data.\n    \"\"\"\n\n    def __init__(self, cookies_file):\n        \"\"\"\n        Initializes the CookiesUtil with the specified cookies file.\n        :param cookies_file: The cookies file to use, str.\n        \"\"\"\n        self.cookies_file = cookies_file\n        self.cookies = None\n\n    def get_cookies(self, reponse):\n        \"\"\"\n        Gets the cookies from the specified response,and save it to cookies_file.\n        :param reponse: The response to get cookies from, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.get_cookies({'cookies': {'key1': 'value1', 'key2': 'value2'}})\n        >>> cookies_util.cookies\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        if isinstance(reponse, dict):\n            self.cookies = reponse.get('cookies', {})\n        else:\n            self.cookies = {}\n\n        self._save_cookies()\n        return self.cookies\n\n    def load_cookies(self):\n        \"\"\"\n        Loads the cookies from the cookies_file to the cookies data.\n        :return: The cookies data, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.load_cookies()\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'r', encoding='utf-8') as file:\n                self.cookies = json.load(file)\n        except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError):\n            self.cookies = {}\n\n        return self.cookies\n\n    def _save_cookies(self):\n        \"\"\"\n        Saves the cookies to the cookies_file, and returns True if successful, False otherwise.\n        :return: True if successful, False otherwise.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.cookies = {'key1': 'value1', 'key2': 'value2'}\n        >>> cookies_util._save_cookies()\n        True\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'w', encoding='utf-8') as file:\n                json.dump(self.cookies if self.cookies is not None else {}, file)\n            return True\n        except (OSError, TypeError, ValueError):\n            return False\n```"
+          },
+          {
+            "role": "user",
+            "content": "Review your previous solution carefully for logic errors, off-by-one errors, missing methods, incorrect return values, and adherence to every docstring and example. Return the complete final Python class implementation, improving it if needed."
+          }
+        ],
+        "response": {
+          "id": "gen-1797536532-2nRVHUxYfRz8aHRTdl1m",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Sail Research",
+          "finish_reason": "stop",
+          "content": "```python\nimport json\n\n\nclass CookiesUtil:\n    \"\"\"\n    This is a class as utility for managing and manipulating Cookies, including methods for retrieving, saving, and setting Cookies data.\n    \"\"\"\n\n    def __init__(self, cookies_file):\n        \"\"\"\n        Initializes the CookiesUtil with the specified cookies file.\n        :param cookies_file: The cookies file to use, str.\n        \"\"\"\n        self.cookies_file = cookies_file\n        self.cookies = None\n\n    def get_cookies(self, reponse):\n        \"\"\"\n        Gets the cookies from the specified response,and save it to cookies_file.\n        :param reponse: The response to get cookies from, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.get_cookies({'cookies': {'key1': 'value1', 'key2': 'value2'}})\n        >>> cookies_util.cookies\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        if isinstance(reponse, dict):\n            self.cookies = reponse.get('cookies', {})\n        else:\n            self.cookies = {}\n\n        self._save_cookies()\n        return self.cookies\n\n    def load_cookies(self):\n        \"\"\"\n        Loads the cookies from the cookies_file to the cookies data.\n        :return: The cookies data, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.load_cookies()\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'r', encoding='utf-8') as file:\n                self.cookies = json.load(file)\n        except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError):\n            self.cookies = {}\n\n        return self.cookies\n\n    def _save_cookies(self):\n        \"\"\"\n        Saves the cookies to the cookies_file, and returns True if successful, False otherwise.\n        :return: True if successful, False otherwise.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.cookies = {'key1': 'value1', 'key2': 'value2'}\n        >>> cookies_util._save_cookies()\n        True\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'w', encoding='utf-8') as file:\n                json.dump(self.cookies if self.cookies is not None else {}, file)\n            return True\n        except (OSError, TypeError, ValueError):\n            return False\n```",
+          "reasoning": "We need to review the solution. Let's think about the docstrings and examples.\n\n`get_cookies(self, reponse)`: Gets cookies from response dict, saves to cookies_file. Example: `cookies_util.get_cookies({'cookies': {'key1': 'value1', 'key2': 'value2'}})` then `cookies_util.cookies` is `{'key1': 'value1', 'key2': 'value2'}`. Our implementation sets self.cookies = reponse.get('cookies', {}) and saves. Good. But what if response has no 'cookies' key? Maybe should set to {} or maybe response itself? The docstring says \"Gets the cookies from the specified response\". The example uses 'cookies' key. Likely expected implementation: `self.cookies = reponse.get('cookies', {})` then `self._save_cookies()`. Good.\n\n`load_cookies`: loads from file. If file doesn't exist, what should happen? The example assumes file exists. Our implementation returns {} on error. That's reasonable. But maybe expected to return self.cookies. We do.\n\n`_save_cookies`: saves cookies to file, returns True if successful, False otherwise. Our implementation catches errors. Good.\n\nPotential issue: In `get_cookies`, if reponse is not dict, we set {}. Fine.\n\nPotential issue: `load_cookies` should maybe set self.cookies to loaded data and return it. We do.\n\nPotential issue: `_save_cookies` when self.cookies is None: we save {}. That's fine.\n\nOne thing: The docstring for `get_cookies` says \"Gets the cookies from the specified response,and save it to cookies_file.\" It might expect to return the cookies? The example doesn't show return. Our return is fine.\n\nCould there be a missing method? The skeleton only has these three. Good.\n\nLet's consider if `get_cookies` should handle response where cookies is not a dict? Not necessary.\n\nMaybe `load_cookies` should not catch JSONDecodeError? But robust is fine.\n\nOne subtlety: In `_save_cookies`, if `self.cookies` is None, should it return False? The docstring says saves the cookies to file. If cookies is None, saving {} might be acceptable. But maybe expected to save None? JSON can dump None. However, the example sets cookies before saving. I think saving {} is fine.\n\nAnother subtlety: `get_cookies` might be expected to use `reponse['cookies']` directly, raising KeyError if missing. But using get is safer.\n\nLet's ensure imports: json only. Good.\n\nWe should return the complete class implementation in one code block. No explanations.\n\nLet's produce final code.",
+          "usage": {
+            "prompt_tokens": 1095,
+            "completion_tokens": 1131,
+            "total_tokens": 2226,
+            "cost": 0.00043785,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00043785,
+              "upstream_inference_prompt_cost": 0.00009855,
+              "upstream_inference_completions_cost": 0.0003393
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 588,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 4367.11,
+          "http_attempts": 1
+        },
+        "code": "import json\n\n\nclass CookiesUtil:\n    \"\"\"\n    This is a class as utility for managing and manipulating Cookies, including methods for retrieving, saving, and setting Cookies data.\n    \"\"\"\n\n    def __init__(self, cookies_file):\n        \"\"\"\n        Initializes the CookiesUtil with the specified cookies file.\n        :param cookies_file: The cookies file to use, str.\n        \"\"\"\n        self.cookies_file = cookies_file\n        self.cookies = None\n\n    def get_cookies(self, reponse):\n        \"\"\"\n        Gets the cookies from the specified response,and save it to cookies_file.\n        :param reponse: The response to get cookies from, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.get_cookies({'cookies': {'key1': 'value1', 'key2': 'value2'}})\n        >>> cookies_util.cookies\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        if isinstance(reponse, dict):\n            self.cookies = reponse.get('cookies', {})\n        else:\n            self.cookies = {}\n\n        self._save_cookies()\n        return self.cookies\n\n    def load_cookies(self):\n        \"\"\"\n        Loads the cookies from the cookies_file to the cookies data.\n        :return: The cookies data, dict.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.load_cookies()\n        {'key1': 'value1', 'key2': 'value2'}\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'r', encoding='utf-8') as file:\n                self.cookies = json.load(file)\n        except (FileNotFoundError, json.JSONDecodeError, OSError, TypeError):\n            self.cookies = {}\n\n        return self.cookies\n\n    def _save_cookies(self):\n        \"\"\"\n        Saves the cookies to the cookies_file, and returns True if successful, False otherwise.\n        :return: True if successful, False otherwise.\n        >>> cookies_util = CookiesUtil('cookies.json')\n        >>> cookies_util.cookies = {'key1': 'value1', 'key2': 'value2'}\n        >>> cookies_util._save_cookies()\n        True\n\n        \"\"\"\n        try:\n            with open(self.cookies_file, 'w', encoding='utf-8') as file:\n                json.dump(self.cookies if self.cookies is not None else {}, file)\n            return True\n        except (OSError, TypeError, ValueError):\n            return False",
+        "grade": {
+          "passed": false,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 132.64,
+          "phase": "unittest",
+          "tests_run": 19,
+          "errors": 1,
+          "failures": 0,
+          "details": {
+            "CookiesUtilTestGetCookies": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "CookiesUtilTestLoadCookies": {
+              "testsRun": 6,
+              "errors": 0,
+              "failures": 0
+            },
+            "CookiesUtilTestSaveCookies": {
+              "testsRun": 6,
+              "errors": 0,
+              "failures": 0
+            },
+            "CookiesUtilTestSetCookies": {
+              "testsRun": 1,
+              "errors": 1,
+              "failures": 0,
+              "messages": [
+                "Traceback (most recent call last):\n  File \"C:\\Users\\Shadman\\AppData\\Local\\Temp\\sj-classeval-PBPHLF\\candidate.py\", line 202, in test_set_cookies\nAttributeError: 'CookiesUtil' object has no attribute 'set_cookies'. Did you mean: 'get_cookies'?\n"
+              ]
+            },
+            "CookiesUtilTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 1601,
+        "completion_tokens": 1962,
+        "total_tokens": 3563,
+        "cached_prompt_tokens": 0,
+        "reasoning_tokens": 875,
+        "cost_usd": 0.00101235,
+        "duration_ms": 11404.87
+      },
+      "judge": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0,
+        "duration_ms": 0
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 250.36
+      },
+      "total_tokens": 3563,
+      "estimated_total_cost_usd": 0.00101235
+    },
+    "duration_ms": 11661.19
+  },
+  "budget_after_task": {
+    "tokens": 18165,
+    "usd": 0.004579
+  }
+}

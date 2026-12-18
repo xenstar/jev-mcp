@@ -96,6 +96,29 @@ function safeOpenRouterErrorType(bodyText: string): string | undefined {
 /** Only the not-processed status allowlist is retried, and 5xx means 500-599: out-of-range statuses are protocol noise, not retry signals. */
 const isRetryableStatus = (status: number) => status === 408 || status === 409 || status === 429 || (status >= 500 && status <= 599);
 
+const CONNECTIVITY_FAILURE_MESSAGE =
+  "Decision provider connection failed before a complete response was received " +
+  "(transient connectivity/network error, not an input validation error). " +
+  "The request was not retried automatically because an ambiguous network failure may already have been processed; " +
+  "check connectivity, then retry manually if appropriate.";
+
+/** Node fetch network failures are TypeErrors; never echo their raw cause or provider text. */
+function isFetchConnectivityError(error: unknown): boolean {
+  return error instanceof TypeError || (error instanceof Error && error.message === "fetch failed");
+}
+
+function connectivityFailureError(): Error {
+  return new Error(CONNECTIVITY_FAILURE_MESSAGE);
+}
+
+// The published SDK drivers turn their own fetch/JSON transport failures into
+// these fixed strings before the package catch converts them to request_failed.
+const SDK_TRANSPORT_FAILURE = /^(?:TypeSafe API request failed|Vercel AI Gateway request failed \(response omitted\))$/;
+
+function isSdkTransportFailure(error: unknown): boolean {
+  return error instanceof Error && SDK_TRANSPORT_FAILURE.test(error.message);
+}
+
 interface Deadline {
   signal: AbortSignal;
   timedOut: () => boolean;
@@ -207,6 +230,7 @@ async function readBodyBounded(
         ? new Error(`Decision request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline while reading the response.`)
         : deadline.signal.reason;
     }
+    if (isFetchConnectivityError(error)) throw connectivityFailureError();
     throw error;
   } finally {
     deadline.signal.removeEventListener("abort", onAbort);
@@ -255,7 +279,9 @@ async function fetchWithResilience(url: string, init: RequestInit, deadline: Dea
       if (deadline.timedOut()) {
         throw new Error(`Decision request exceeded the ${REQUEST_TIMEOUT_MS}ms deadline.`);
       }
-      throw error; // caller cancellation or network failure: never re-sent
+      if (deadline.signal.aborted) throw deadline.signal.reason;
+      if (isFetchConnectivityError(error)) throw connectivityFailureError();
+      throw error; // never re-sent
     }
     if (isRetryableStatus(response.status) && attempt < MAX_ATTEMPTS) {
       // Drain and release the connection before backing off.
@@ -370,18 +396,23 @@ export async function askDecisionModel(
     // the shared package rejects a whole batch if even one answer is invalid.
     const builtin = resolveUpstreamTransport(process.env, process.env.SECONDJUDGE_PROVIDER || "auto");
     let reply: JevTransportReply | undefined;
+    let transportError: unknown;
+    let hadTransportError = false;
     const transport: JevTransport = {
       name: builtin.name,
       async ask(input) {
         try {
           return reply = await builtin.ask(input);
         } catch (error) {
+          hadTransportError = true;
+          transportError = error;
           // Both published drivers throw on an invalid usage *container* before
           // the Result validator sees it. Preserve the validation path, not a
           // misleading request_failed network error. Never reinterpret other
           // transport exceptions (including cancellation).
           if (error instanceof Error && (error.message === "TypeSafe API invalid usage (response omitted)" ||
               error.message === "Vercel AI Gateway invalid usage (response omitted)")) {
+            hadTransportError = false;
             return reply = { answers: {}, usage: { input_tokens: 0, output_tokens: 0 }, model: input.model };
           }
           throw error;
@@ -390,6 +421,12 @@ export async function askDecisionModel(
     };
     const result = await ask({ state, questions, model, signal: signal ?? new AbortController().signal }, { transport });
     if (!result.ok) {
+      if (hadTransportError) {
+        // The SDK catch converts thrown transport errors into request_failed.
+        // Reclassify only its fixed network/parse failure strings; HTTP status
+        // errors and cancellation keep the SDK's existing error path.
+        if (isFetchConnectivityError(transportError) || isSdkTransportFailure(transportError)) throw connectivityFailureError();
+      }
       if (result.code === "request_failed" || result.code === "rate_limited" || result.code === "unavailable") throw new Error(result.message);
       // Envelope validation cannot be projected to individual judgments.
       // A bad envelope invalidates the call's judgments, not the MCP call.

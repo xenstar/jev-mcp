@@ -111,5 +111,5 @@ distribution path; no separate Rust/Bun binary is required.
 - `npm run typecheck`
 - `npm run build`
 - `npm test`
-- `npm run bench` (baseline and post JSON above)
+- `npm run bench:runtime` (baseline and post JSON above)
 - `rustc -O bench/prototypes/rust-mcp-probe.rs -o bench/prototypes/rust-mcp-probe.exe && node bench/prototypes/rust-probe.mjs`

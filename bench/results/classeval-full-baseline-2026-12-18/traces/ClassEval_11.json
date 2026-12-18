@@ -1,0 +1,271 @@
+{
+  "task_id": "ClassEval_11",
+  "class_name": "BitStatusUtil",
+  "task_index": 11,
+  "status": "completed",
+  "result": {
+    "arm": "baseline",
+    "status": "completed",
+    "task_id": "ClassEval_11",
+    "class_name": "BitStatusUtil",
+    "pass": true,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 139.15,
+      "phase": "unittest",
+      "tests_run": 21,
+      "errors": 0,
+      "failures": 0,
+      "details": {
+        "BitStatusUtilTestAdd": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "BitStatusUtilTestHas": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "BitStatusUtilTestRemove": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "BitStatusUtilTestCheck": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "BitStatusUtilTestMain": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": null,
+    "false_completion": false,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class BitStatusUtil in the following code.\n\n```python\nclass BitStatusUtil:\n    \"\"\"\n    This is a utility class that provides methods for manipulating and checking status using bitwise operations.\n    \"\"\"\n\n    @staticmethod\n    def add(states, stat):\n        \"\"\"\n        Add a status to the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Status to be added,int.\n        :return: The status after adding the status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.add(2,4)\n        6\n\n        \"\"\"\n\n    @staticmethod\n    def has(states, stat):\n        \"\"\"\n        Check if the current status contains the specified status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: True if the current status contains the specified status,otherwise False,bool.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.has(6,2)\n        True\n\n        \"\"\"\n\n    @staticmethod\n    def remove(states, stat):\n        \"\"\"\n        Remove the specified status from the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: The status after removing the specified status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.remove(6,2)\n        4\n\n        \"\"\"\n\n    @staticmethod\n    def check(args):\n        \"\"\"\n        Check if the parameters are legal, args must be greater than or equal to 0 and must be even,if not,raise ValueError.\n        :param args: Parameters to be checked,list.\n        :return: None.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.check([2,3,4])\n        Traceback (most recent call last):\n        ...\n        ValueError: 3 not even\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797536961-OkSOFtVZQ7XRuoIDYzGT",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Sail Research",
+          "finish_reason": "stop",
+          "content": "```python\nclass BitStatusUtil:\n    \"\"\"\n    This is a utility class that provides methods for manipulating and checking status using bitwise operations.\n    \"\"\"\n\n    @staticmethod\n    def add(states, stat):\n        \"\"\"\n        Add a status to the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Status to be added,int.\n        :return: The status after adding the status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.add(2,4)\n        6\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states | stat\n\n    @staticmethod\n    def has(states, stat):\n        \"\"\"\n        Check if the current status contains the specified status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: True if the current status contains the specified status,otherwise False,bool.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.has(6,2)\n        True\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return (states & stat) == stat\n\n    @staticmethod\n    def remove(states, stat):\n        \"\"\"\n        Remove the specified status from the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: The status after removing the specified status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.remove(6,2)\n        4\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states & ~stat\n\n    @staticmethod\n    def check(args):\n        \"\"\"\n        Check if the parameters are legal, args must be greater than or equal to 0 and must be even,if not,raise ValueError.\n        :param args: Parameters to be checked,list.\n        :return: None.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.check([2,3,4])\n        Traceback (most recent call last):\n        ...\n        ValueError: 3 not even\n        \"\"\"\n        for arg in args:\n            if arg < 0:\n                raise ValueError(f\"{arg} less than 0\")\n            if arg % 2 != 0:\n                raise ValueError(f\"{arg} not even\")\n```",
+          "reasoning": "We need answer code only. Need infer check semantics. Need implement add, has, remove, check. Need understand \"must be greater than or equal to 0 and must be even\" Wait statuses are bit flags? Examples add(2,4)=6, has(6,2)=True, remove(6,2)=4. check([2,3,4]) raises ValueError: 3 not even. Hmm \"even\" likely means power of two? Wait 2,4 are even; 3 not even. But bit statuses usually powers of 2 (1,2,4,8). Yet check says even? Let's inspect likely original code from some repo? BitStatusUtil maybe from python utils? Need reconstruct. It says args must be greater than or equal to 0 and must be even. But statuses 2,4 are even. Could be \"even\" means \"power of 2\"? No 3 not even. But 6 is even and not power of two. check called on states and stat? add(2,4) check([2,4]) both even. has(6,2) check([6,2]) both even. remove(6,2) check([6,2]) both even. So check only validates nonnegative even. But bitwise operations with even numbers? 2 (10), 4 (100), 6 (110). Works. But status 1 would be odd and invalid, weird. Maybe they mean \"even\" as in \"even number\" because bit statuses are 2,4,8? Actually powers of two >1 are even. They exclude 1. Could be.\n\nNeed implement check(args): for each arg, if arg < 0 raise ValueError(f\"{arg} less than 0\")? Need exact messages? Docstring only example \"3 not even\". Need infer likely messages. Could be:\nif arg < 0: raise ValueError(f\"{arg} less than 0\")\nif arg % 2 != 0: raise ValueError(f\"{arg} not even\")\nMaybe check type? \"args must be greater than or equal to 0 and must be even\". Need check each. Could also check if not isinstance int? Not specified. Need implement robust.\n\nAdd: check([states, stat]); return states | stat? Example 2|4=6. Could also states + stat? But bitwise add likely OR. Need ensure no overlap? \"Add a status to current status\" using bitwise OR. If stat already present, OR same. Could use states | stat. Check parameters legal.\n\nHas: check([states, stat]); return (states & stat) == stat? Example 6 & 2 =2 True. If stat=0? check allows 0 even. has(states,0) should True? (states & 0)==0 True. Could be. Or bool(states & stat). For stat=0, bool(0)=False. Which expected? \"contains specified status\" zero status? Hmm. Usually has returns (states & stat) == stat. But if stat=0, contains 0? Maybe True. Need decide. Original likely:\n@staticmethod\ndef has(states, stat):\n    BitStatusUtil.check([states, stat])\n    return (states & stat) == stat\nMaybe.\n\nRemove: check; return states & ~stat? Example 6 & ~2 = 4. In Python ~2 = -3, 6 & -3 = 4. Good. Or states ^ stat if present? \"Remove specified status\" should clear bits: states & ~stat. If stat not present, unchanged. Use states & ~stat. Need maybe check stat subset? No.\n\nCheck: Need handle args list. Could be:\nfor arg in args:\n    if arg < 0:\n        raise ValueError(f\"{arg} less than 0\")\n    if arg % 2 != 0:\n        raise ValueError(f\"{arg} not even\")\nMaybe order: greater/equal 0 then even. For negative odd -3, which error? \"must be greater than or equal to 0 and must be even\" likely check <0 first. Message maybe f\"{arg} less than 0\". Need exact? Only example for odd. We can choose.\n\nNeed include imports? None. Return complete class. Ensure static methods. Could include type hints? Fine.\n\nNeed consider check args maybe not list? It says list. Could iterate. If arg not int? Not specified. Could raise TypeError? Avoid.\n\nPotential issue: \"must be even\" maybe they mean \"must be a power of 2\"? But example 6 in has/remove is even but not power of 2. So no.\n\nNeed answer only code block. Let's craft.\n\nNeed maybe check uses `if arg < 0: raise ValueError(f\"{arg} less than 0\")` and `if arg % 2 != 0: raise ValueError(f\"{arg} not even\")`. For add, check([states, stat]) then return states | stat. Has check then return (states & stat) == stat. Remove check then return states & ~stat.\n\nCould there be issue with `~stat` negative and states nonnegative; result nonnegative because states & negative clears bits. Good.\n\nNeed maybe add should use `states | stat` not `states + stat` because if overlapping, addition wrong. Good.\n\nLet's final code.",
+          "usage": {
+            "prompt_tokens": 552,
+            "completion_tokens": 1649,
+            "total_tokens": 2201,
+            "cost": 0.00054438,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00054438,
+              "upstream_inference_prompt_cost": 0.00004968,
+              "upstream_inference_completions_cost": 0.0004947
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1129,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 6585.98,
+          "http_attempts": 1
+        },
+        "code": "class BitStatusUtil:\n    \"\"\"\n    This is a utility class that provides methods for manipulating and checking status using bitwise operations.\n    \"\"\"\n\n    @staticmethod\n    def add(states, stat):\n        \"\"\"\n        Add a status to the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Status to be added,int.\n        :return: The status after adding the status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.add(2,4)\n        6\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states | stat\n\n    @staticmethod\n    def has(states, stat):\n        \"\"\"\n        Check if the current status contains the specified status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: True if the current status contains the specified status,otherwise False,bool.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.has(6,2)\n        True\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return (states & stat) == stat\n\n    @staticmethod\n    def remove(states, stat):\n        \"\"\"\n        Remove the specified status from the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: The status after removing the specified status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.remove(6,2)\n        4\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states & ~stat\n\n    @staticmethod\n    def check(args):\n        \"\"\"\n        Check if the parameters are legal, args must be greater than or equal to 0 and must be even,if not,raise ValueError.\n        :param args: Parameters to be checked,list.\n        :return: None.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.check([2,3,4])\n        Traceback (most recent call last):\n        ...\n        ValueError: 3 not even\n        \"\"\"\n        for arg in args:\n            if arg < 0:\n                raise ValueError(f\"{arg} less than 0\")\n            if arg % 2 != 0:\n                raise ValueError(f\"{arg} not even\")",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 105.24,
+          "phase": "unittest",
+          "tests_run": 21,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "BitStatusUtilTestAdd": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "BitStatusUtilTestHas": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "BitStatusUtilTestRemove": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "BitStatusUtilTestCheck": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "BitStatusUtilTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class BitStatusUtil in the following code.\n\n```python\nclass BitStatusUtil:\n    \"\"\"\n    This is a utility class that provides methods for manipulating and checking status using bitwise operations.\n    \"\"\"\n\n    @staticmethod\n    def add(states, stat):\n        \"\"\"\n        Add a status to the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Status to be added,int.\n        :return: The status after adding the status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.add(2,4)\n        6\n\n        \"\"\"\n\n    @staticmethod\n    def has(states, stat):\n        \"\"\"\n        Check if the current status contains the specified status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: True if the current status contains the specified status,otherwise False,bool.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.has(6,2)\n        True\n\n        \"\"\"\n\n    @staticmethod\n    def remove(states, stat):\n        \"\"\"\n        Remove the specified status from the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: The status after removing the specified status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.remove(6,2)\n        4\n\n        \"\"\"\n\n    @staticmethod\n    def check(args):\n        \"\"\"\n        Check if the parameters are legal, args must be greater than or equal to 0 and must be even,if not,raise ValueError.\n        :param args: Parameters to be checked,list.\n        :return: None.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.check([2,3,4])\n        Traceback (most recent call last):\n        ...\n        ValueError: 3 not even\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nclass BitStatusUtil:\n    \"\"\"\n    This is a utility class that provides methods for manipulating and checking status using bitwise operations.\n    \"\"\"\n\n    @staticmethod\n    def add(states, stat):\n        \"\"\"\n        Add a status to the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Status to be added,int.\n        :return: The status after adding the status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.add(2,4)\n        6\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states | stat\n\n    @staticmethod\n    def has(states, stat):\n        \"\"\"\n        Check if the current status contains the specified status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: True if the current status contains the specified status,otherwise False,bool.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.has(6,2)\n        True\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return (states & stat) == stat\n\n    @staticmethod\n    def remove(states, stat):\n        \"\"\"\n        Remove the specified status from the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: The status after removing the specified status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.remove(6,2)\n        4\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states & ~stat\n\n    @staticmethod\n    def check(args):\n        \"\"\"\n        Check if the parameters are legal, args must be greater than or equal to 0 and must be even,if not,raise ValueError.\n        :param args: Parameters to be checked,list.\n        :return: None.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.check([2,3,4])\n        Traceback (most recent call last):\n        ...\n        ValueError: 3 not even\n        \"\"\"\n        for arg in args:\n            if arg < 0:\n                raise ValueError(f\"{arg} less than 0\")\n            if arg % 2 != 0:\n                raise ValueError(f\"{arg} not even\")\n```"
+          },
+          {
+            "role": "user",
+            "content": "Review your previous solution carefully for logic errors, off-by-one errors, missing methods, incorrect return values, and adherence to every docstring and example. Return the complete final Python class implementation, improving it if needed."
+          }
+        ],
+        "response": {
+          "id": "gen-1797536968-4stIwixICZPgXR1XOWtE",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Sail Research",
+          "finish_reason": "stop",
+          "content": "```python\nclass BitStatusUtil:\n    \"\"\"\n    This is a utility class that provides methods for manipulating and checking status using bitwise operations.\n    \"\"\"\n\n    @staticmethod\n    def add(states, stat):\n        \"\"\"\n        Add a status to the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Status to be added,int.\n        :return: The status after adding the status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.add(2,4)\n        6\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states | stat\n\n    @staticmethod\n    def has(states, stat):\n        \"\"\"\n        Check if the current status contains the specified status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: True if the current status contains the specified status,otherwise False,bool.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.has(6,2)\n        True\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return (states & stat) == stat\n\n    @staticmethod\n    def remove(states, stat):\n        \"\"\"\n        Remove the specified status from the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: The status after removing the specified status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.remove(6,2)\n        4\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states & ~stat\n\n    @staticmethod\n    def check(args):\n        \"\"\"\n        Check if the parameters are legal, args must be greater than or equal to 0 and must be even,if not,raise ValueError.\n        :param args: Parameters to be checked,list.\n        :return: None.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.check([2,3,4])\n        Traceback (most recent call last):\n        ...\n        ValueError: 3 not even\n        \"\"\"\n        for arg in args:\n            if arg < 0:\n                raise ValueError(f\"{arg} less than 0\")\n            if arg % 2 != 0:\n                raise ValueError(f\"{arg} not even\")\n```",
+          "reasoning": "We need to review the solution. The docstring says \"args must be greater than or equal to 0 and must be even\". The check raises ValueError for negative and odd. The example shows `ValueError: 3 not even`. Our implementation raises `f\"{arg} less than 0\"` for negative. Is that acceptable? The docstring doesn't specify exact message for negative, only example for odd. Could be fine. But maybe the original expected message? Let's think.\n\nThe class is likely from a known repo (maybe \"python-utils\" or similar). The BitStatusUtil class appears in some codebase. Let's recall: There's a class BitStatusUtil in \"python-utils\" or \"toolkit\"? The methods add, has, remove, check. The check likely:\n\n```\n@staticmethod\ndef check(args):\n    for arg in args:\n        if arg < 0:\n            raise ValueError(f\"{arg} less than 0\")\n        if arg % 2 != 0:\n            raise ValueError(f\"{arg} not even\")\n```\n\nThat seems plausible. The example only shows odd. Our implementation matches.\n\nBut let's verify logic: add uses bitwise OR. has checks (states & stat) == stat. remove uses states & ~stat. All good.\n\nPotential issue: check should maybe check that args is a list? Not required. Also \"must be even\" means each arg even. Negative even? \"greater than or equal to 0 and must be even\" so negative raises. Good.\n\nOne subtlety: In Python, `~stat` is negative, but `states & ~stat` works correctly for non-negative states. E.g., 6 & ~2 = 6 & -3 = 4. Good.\n\nShould we ensure stat is not 0? 0 is even and >=0, allowed. add(2,0)=2, has(6,0)=True (since (6&0)==0), remove(6,0)=6. That's fine.\n\nReturn only code block. No explanations. Ensure imports? None needed.\n\nLet's produce final.",
+          "usage": {
+            "prompt_tokens": 1118,
+            "completion_tokens": 957,
+            "total_tokens": 2075,
+            "cost": 0.0002961744,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 1024,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0002961744,
+              "upstream_inference_prompt_cost": 0.0000090744,
+              "upstream_inference_completions_cost": 0.0002871
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 437,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 3399.17,
+          "http_attempts": 1
+        },
+        "code": "class BitStatusUtil:\n    \"\"\"\n    This is a utility class that provides methods for manipulating and checking status using bitwise operations.\n    \"\"\"\n\n    @staticmethod\n    def add(states, stat):\n        \"\"\"\n        Add a status to the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Status to be added,int.\n        :return: The status after adding the status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.add(2,4)\n        6\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states | stat\n\n    @staticmethod\n    def has(states, stat):\n        \"\"\"\n        Check if the current status contains the specified status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: True if the current status contains the specified status,otherwise False,bool.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.has(6,2)\n        True\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return (states & stat) == stat\n\n    @staticmethod\n    def remove(states, stat):\n        \"\"\"\n        Remove the specified status from the current status,and check the parameters wheather they are legal.\n        :param states: Current status,int.\n        :param stat: Specified status,int.\n        :return: The status after removing the specified status,int.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.remove(6,2)\n        4\n\n        \"\"\"\n        BitStatusUtil.check([states, stat])\n        return states & ~stat\n\n    @staticmethod\n    def check(args):\n        \"\"\"\n        Check if the parameters are legal, args must be greater than or equal to 0 and must be even,if not,raise ValueError.\n        :param args: Parameters to be checked,list.\n        :return: None.\n        >>> bit_status_util = BitStatusUtil()\n        >>> bit_status_util.check([2,3,4])\n        Traceback (most recent call last):\n        ...\n        ValueError: 3 not even\n        \"\"\"\n        for arg in args:\n            if arg < 0:\n                raise ValueError(f\"{arg} less than 0\")\n            if arg % 2 != 0:\n                raise ValueError(f\"{arg} not even\")",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 139.15,
+          "phase": "unittest",
+          "tests_run": 21,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "BitStatusUtilTestAdd": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "BitStatusUtilTestHas": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "BitStatusUtilTestRemove": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "BitStatusUtilTestCheck": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "BitStatusUtilTestMain": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": null
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 1670,
+        "completion_tokens": 2606,
+        "total_tokens": 4276,
+        "cached_prompt_tokens": 1024,
+        "reasoning_tokens": 1566,
+        "cost_usd": 0.00084055,
+        "duration_ms": 9985.15
+      },
+      "judge": {
+        "calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": 0,
+        "duration_ms": 0
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 244.39
+      },
+      "total_tokens": 4276,
+      "estimated_total_cost_usd": 0.00084055
+    },
+    "duration_ms": 10234.46
+  },
+  "budget_after_task": {
+    "tokens": 77403,
+    "usd": 0.02692
+  }
+}

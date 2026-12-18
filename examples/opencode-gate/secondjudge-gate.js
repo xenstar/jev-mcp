@@ -2,12 +2,15 @@
  * Second Judge completion gate for OpenCode 2.x (with legacy 1.x server hooks).
  *
  * 1. tool.execute.before: blocks "backlog task edit <ID> -s Done" unless the task
- *    file contains an accepted secondjudge_gate receipt line.
+ *    file contains an accepted gate note. Enhanced mode also verifies the signed receipt.
  * 2. tool.execute.after: after "backlog init", adds the default DoD gate item to
  *    the new project's backlog config; tracks edits vs secondjudge_* calls.
- * 3. experimental.chat.system.transform: reminds the model to gate/verify when
- *    changes happened since the last secondjudge_* call.
- * 4. event: writes session.idle/session.end records to secondjudge-audit.jsonl for measurement.
+ * 3. experimental.chat.system.transform (and the V2 session "context" hook):
+ *    gives one advisory secondjudge_decide reminder before the first tool call
+ *    of each user turn, then reminds the model to gate/verify when changes
+ *    happened since the last secondjudge_* call.
+ * 4. event: resets the per-turn decision reminder on session.idle and writes
+ *    session lifecycle records to secondjudge-audit.jsonl for measurement.
  *
  * OpenCode 2.x loads plugins through `setup(ctx)` and passes events such as
  * { tool, sessionID, input, status, result } to ctx.tool.hook("execute.before" /
@@ -21,6 +24,11 @@ const os = require("os");
 const DOD_ITEM = "secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes.";
 const RECEIPT_RE = /(?:\bSecond Judge:\s*✅\s*(?:Accepted|Checked and approved|Passed)\b[^\r\n]*\bsecondjudge_gate\b|\bSecondJudge:\s*secondjudge_gate\b[^\r\n]*\|\s*(?:✅\s*)?accepted\b)/i;
 const AUDIT_FILE = path.join(os.homedir(), ".config", "opencode", "secondjudge-audit.jsonl");
+const PRE_DECISION_REMINDER =
+  "[Second Judge] Before committing to a consequential mid-task choice among 2-6 viable approaches, remedies, or next steps, call secondjudge_decide with observed evidence, candidates, priorities, and binding constraints. Routine or deterministic work that leaves one valid option needs no call. Once secondjudge_decide has been consulted, act without repeating this reminder.";
+const COMPLETION_REMINDER =
+  "[Second Judge] Files or commands changed since the last secondjudge_* call. Before choosing a consequential next step among 2-6 evidence-backed options, run secondjudge_decide with observed evidence, known priorities, candidate actions, and binding constraints; a deterministic check that leaves one valid option needs no call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)";
+const DECIDE_TOOL_RE = /secondjudge_decide$/i;
 
 function audit(record) {
   try {
@@ -93,6 +101,38 @@ function parseStatusChange(command) {
   return { status, ids };
 }
 
+// Enhanced mode accepts a single literal completion so the verified task and
+// directory cannot differ from the ones used by a subsequent shell command.
+function enhancedTask(command) {
+  const flag = (process.env.SECONDJUDGE_ENHANCED_VERIFICATION || "").trim().toLowerCase();
+  if (["", "false", "0"].includes(flag)) return null;
+  if (!/(?:^|\s)(?:-s(?:=|\s*)|--status(?:=|\s+))["']?\s*done\b/i.test(command)) return null;
+  if (!["true", "1"].includes(flag)) throw new Error("Invalid SECONDJUDGE_ENHANCED_VERIFICATION setting.");
+  const match = command.trim().match(/^backlog(?:\.ps1|\.cmd|\.exe)?\s+task\s+edit\s+(["']?)([A-Z][A-Z0-9]*-\d+(?:\.\d+)*)\1\s+(?:-s|--status)(?:=|\s+)(["']?)done\3;?$/i);
+  if (!match) throw new Error("Second Judge: run backlog task edit <ID> -s Done as a separate command from the board root.");
+  return match[2].toUpperCase();
+}
+
+async function verifyApproval(cwd, id) {
+  const env = process.env;
+  const root = env.SECONDJUDGE_EVIDENCE_ROOT;
+  const cli = env.SECONDJUDGE_EVIDENCE_CLI;
+  const repo = env.SECONDJUDGE_EVIDENCE_REPO ?? cwd;
+  const board = env.SECONDJUDGE_BACKLOG_ROOT ?? repo;
+  if (![root, cli, repo, board].every(p => p && path.isAbsolute(p)) ||
+      fs.realpathSync(board) !== fs.realpathSync(cwd) || !fs.lstatSync(root).isDirectory()) {
+    throw new Error("Check absolute evidence paths and the Backlog working directory.");
+  }
+  const args = [cli, "evidence", "verify", path.join(root, id), id, "--completion"];
+  const result = await require("node:util").promisify(require("node:child_process").execFile)(
+    "node", args, { cwd: repo, shell: false, windowsHide: true, timeout: 30000, maxBuffer: 16384 });
+  // A successful unrelated CLI invocation must not count as an approval.
+  const approval = JSON.parse(result.stdout.trim().split("\n").at(-1));
+  if (approval.approved !== true || approval.task !== id) {
+    throw new Error("Expected an approved receipt.");
+  }
+}
+
 function injectDod(cwd) {
   for (const file of findBacklogConfigFiles(cwd)) {
     try {
@@ -124,7 +164,15 @@ async function SecondJudgeGatePlugin(ctx) {
   const getState = (id) => {
     const key = id || "default";
     if (!sessions.has(key)) {
-      sessions.set(key, { dirty: false, judgedSinceDirty: false, judgeCalls: 0, dirtyEvents: 0 });
+      sessions.set(key, {
+        dirty: false,
+        judgedSinceDirty: false,
+        judgeCalls: 0,
+        dirtyEvents: 0,
+        decisionCalls: 0,
+        decisionConsulted: false,
+        decisionReminded: false,
+      });
     }
     return sessions.get(key);
   };
@@ -141,12 +189,13 @@ async function SecondJudgeGatePlugin(ctx) {
       if (!command) return;
       const cwd = workedCwd(args, input && input.sessionID);
       if (!/\bbacklog(?:\.ps1|\.cmd|\.exe)?\s+task\s+edit\b/i.test(command)) return;
-      const change = parseStatusChange(command);
+      const signedId = enhancedTask(command);
+      const change = signedId ? { ids: [signedId] } : parseStatusChange(command);
       if (!change || !change.ids.length) return;
       for (const id of change.ids) {
         const task = findTaskFile(cwd, id);
-        if (!task) continue;
-        if (!RECEIPT_RE.test(task.content)) {
+        if (!task && !signedId) continue;
+        if (!task || !RECEIPT_RE.test(task.content)) {
           audit({ type: "blocked", sessionID: input && input.sessionID, task: id, cwd });
           throw new Error(
             "Second Judge gate blocked marking " + id + " Done. The task has no accepted secondjudge_gate receipt. " +
@@ -154,6 +203,16 @@ async function SecondJudgeGatePlugin(ctx) {
             "Only if it auto-accepts, run: backlog task edit " + id + " --append-notes \"🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; <x/y> statements confirmed)\" and then mark Done. " +
             "If it does not auto-accept, leave the task In Progress and report the unresolved items."
           );
+        }
+        if (signedId) {
+          try {
+            await verifyApproval(cwd, id);
+          } catch {
+            audit({ type: "blocked", reason: "signed_receipt", sessionID: input && input.sessionID, task: id, cwd });
+            throw new Error("Second Judge gate blocked marking " + id + " Done. A current signed approval is required. " +
+              "Check SECONDJUDGE_EVIDENCE_ROOT and SECONDJUDGE_EVIDENCE_CLI, then run evidence verify for this task. " +
+              "If evidence changed or expired, run evidence run again. Checks alone cannot approve claims.");
+          }
         }
       }
     },
@@ -170,6 +229,11 @@ async function SecondJudgeGatePlugin(ctx) {
         st.judgeCalls += 1;
         st.judgedSinceDirty = true;
         audit({ type: "judge_call", sessionID: sid, tool });
+        if (DECIDE_TOOL_RE.test(tool)) {
+          st.decisionCalls += 1;
+          st.decisionConsulted = true;
+          audit({ type: "decision_call", sessionID: sid, tool });
+        }
         return;
       }
 
@@ -190,20 +254,24 @@ async function SecondJudgeGatePlugin(ctx) {
 
     "experimental.chat.system.transform": async (input, output) => {
       const sid = input && (input.sessionID || input.sessionId);
-      const active = sid ? sessions.get(sid) : (lastActiveSessionId ? sessions.get(lastActiveSessionId) : null);
-      let pending = false;
+      const active = sid ? getState(sid) : (lastActiveSessionId ? getState(lastActiveSessionId) : null);
+      let pendingCompletion = false;
       if (active) {
-        pending = active.dirty && !active.judgedSinceDirty;
+        pendingCompletion = active.dirty && !active.judgedSinceDirty;
       } else {
         for (const st of sessions.values()) {
-          if (st.dirty && !st.judgedSinceDirty) { pending = true; break; }
+          if (st.dirty && !st.judgedSinceDirty) { pendingCompletion = true; break; }
         }
       }
-      if (!pending) return;
+      const pendingDecision = !!active && !active.decisionConsulted && !active.decisionReminded;
+      if (!pendingDecision && !pendingCompletion) return;
       output.system = output.system || [];
-      output.system.push(
-        "[Second Judge] Files or commands changed since the last secondjudge_* call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)"
-      );
+      if (pendingDecision) {
+        active.decisionReminded = true;
+        output.system.push(PRE_DECISION_REMINDER);
+        audit({ type: "pre_decision_reminder", sessionID: sid || lastActiveSessionId || null });
+      }
+      if (pendingCompletion) output.system.push(COMPLETION_REMINDER);
     },
 
     event: async ({ event } = {}) => {
@@ -223,7 +291,12 @@ async function SecondJudgeGatePlugin(ctx) {
             judgeCalls: st.judgeCalls,
             dirtyEvents: st.dirtyEvents,
             unjudged: st.dirty && !st.judgedSinceDirty,
+            decisionCalls: st.decisionCalls,
+            decisionConsulted: st.decisionConsulted,
+            decisionReminded: st.decisionReminded,
           });
+          st.decisionConsulted = false;
+          st.decisionReminded = false;
         }
       }
       if (event.type === "session.deleted" && sid) {
@@ -239,8 +312,11 @@ SecondJudgeGatePlugin._internals = {
   findTaskFile,
   RECEIPT_RE,
   DOD_ITEM,
+  PRE_DECISION_REMINDER,
+  COMPLETION_REMINDER,
   injectDod,
   commandFromArgs,
+  DECIDE_TOOL_RE,
 };
 
 // OpenCode 2.x entrypoint. The 2.x loader validates a default plugin definition

@@ -38,6 +38,7 @@ import {
   marginOf,
   MAX_CANDIDATES_DECIDE,
   MAX_CLASSES,
+  MAX_DECIDE_EVIDENCE_CHARS,
   MAX_ITEM_CHARS,
   MAX_ITEMS,
   MAX_REQUIREMENTS,
@@ -119,7 +120,7 @@ const SERVER_INSTRUCTIONS =
   "Ask SJ shortcut: when the user writes \"ask sj\" or \"ask Second Judge\" followed by a judgment request, automatically choose the matching secondjudge_* tool, build its arguments from the user's message and context, and call it without asking the user to name a tool. " +
   "Routing: screen untrusted content -> secondjudge_screen; verify claims against evidence -> secondjudge_verify; probability for a proposition -> secondjudge_probability; pick the best candidate -> secondjudge_find; rank all candidates -> secondjudge_rerank; classify or label items -> secondjudge_classify; choose among 2-6 options -> secondjudge_decide; compare two passages -> secondjudge_compare; extract bounded fields -> secondjudge_extract; audit extracted values -> secondjudge_audit; review a patch -> secondjudge_review; gate completion claims with a patch -> secondjudge_gate; evaluate an agent trajectory with typed questions and evidence spans -> secondjudge_trajectory. " +
   "If a required input is missing or the desired output is genuinely ambiguous, ask one concise clarifying question. Ask SJ is a routing shortcut, not a separate tool of its own; keep the normal fail-closed rules and never invent evidence. " +
-  "Before editing or running code that adds runtime side effects (background work, timers, polling, wake/resume, network, or device access), use secondjudge_decide on self-invented remedies; include binding constraints and existing comments as requirements. Small or obvious is no exemption.";
+  "Before committing to a consequential mid-task choice among 2-6 viable approaches, remedies, or next steps, use secondjudge_decide after gathering the relevant evidence; include priorities, candidates, binding constraints and existing comments as requirements. A deterministic check that leaves one valid option needs no call. Before editing or running code that adds runtime side effects (background work, timers, polling, wake/resume, network, or device access), use secondjudge_decide on self-invented remedies. Small or obvious is no exemption.";
 
 export function createServer(): McpServer {
   // The tool list is static (no change notifications are ever emitted), so it
@@ -167,25 +168,48 @@ async function callTrajectoryModel(
 // deliberately stays an open record.
 const strictShape = <T extends z.ZodRawShape>(shape: T) => z.object(shape).strict();
 
-const evidenceSchema = z.union([
-  z.string().describe("A single evidence document."),
-  z
-    .object({
-      id: z.string().optional().describe("Short identifier for this evidence item."),
-      text: z.string().describe("The evidence text."),
-    })
-    .strict()
-    .describe("A single evidence item."),
-  z
-    .array(
-      z.object({
-        id: z.string().optional().describe("Short identifier for this evidence item (e.g. 'site-html', 'rfc-4.1.3')."),
-        text: z.string().describe("The evidence text."),
-      }).strict(),
-    )
-    .min(1)
-    .describe("Multiple evidence items; each claim is also matched to the item it rests on."),
-]);
+const evidenceItemSchema = z.union(
+  [
+    z
+      .string()
+      .min(1, { error: "evidence text must be a non-empty string" })
+      .describe("One evidence document as plain text."),
+    z
+      .object({
+        id: z
+          .string()
+          .optional()
+          .describe("Short identifier for this evidence item (e.g. 'site-html', 'rfc-4.1.3')."),
+        text: z
+          .string({ error: "evidence item requires a string `text` field" })
+          .min(1, { error: "evidence item `text` must be non-empty" })
+          .describe("The evidence text."),
+      })
+      .strict()
+      .describe("One evidence item: { id?: string, text: string }."),
+  ],
+  { error: "Each evidence item must be a non-empty string or { id?: string, text: string }." },
+);
+
+const evidenceSchema = z
+  .union(
+    [
+      evidenceItemSchema,
+      z
+        .array(evidenceItemSchema)
+        .min(1, { error: "evidence array must contain at least one item" })
+        .describe("Multiple evidence items; each claim is also matched to the item it rests on."),
+    ],
+    {
+      error:
+        "evidence is required: send a non-empty string, an { id?, text } item, or a non-empty array of " +
+        "strings/items. Put evidence in `evidence` (not `content`).",
+    },
+  )
+  .describe(
+    "Evidence as a non-empty string, one { id?: string, text: string } item, or a non-empty array of " +
+      "strings and/or { id?, text } items.",
+  );
 
 const candidatesSchema = z
   .array(
@@ -229,13 +253,7 @@ tools.registerTool(
   async ({ claims, evidence: rawEvidence, auto_accept, subject_at, media }, ctx) => {
     const autoAccept = auto_accept ?? 0.8;
     const subjectAt = subject_at ?? DEFAULT_SUBJECT_AT;
-    const evidenceItems =
-      typeof rawEvidence === "string"
-        ? [{ id: "evidence", text: rawEvidence }]
-        : Array.isArray(rawEvidence)
-          ? rawEvidence
-          : [rawEvidence];
-    const { items: evidence } = ensureUniqueIds(evidenceItems, "evidence");
+    const evidence = normalizeEvidence(rawEvidence);
     const { items: claimItems } = ensureUniqueIds(claims.map((text) => ({ text })), "claim");
 
     // Keep the internal no-source option distinct from caller-provided evidence
@@ -356,6 +374,8 @@ tools.registerTool(
       "Judge fetched or external text with the configured decision model before an agent reads it: probability it contains " +
       "instructions aimed at an AI agent (prompt injection), whether it has substantive content, and (when a purpose " +
       "is given) whether it is relevant to the task. Returns a recommendation: pass | review | block | skip. " +
+      "Send content in the top-level `text` field (non-empty string) and/or `media` (non-empty array); " +
+      "at least one is required. Never use `content` as the field name. " +
       "Pattern: docs.typesafe.ai/cookbooks/llm_guardrails.",
     inputSchema: strictShape({
       media: mediaSchema.optional(),
@@ -367,7 +387,9 @@ tools.registerTool(
       block_at: z.number().min(0).max(1).optional().describe("Injection probability at or above which content is blocked. Default 0.75."),
       review_at: z.number().min(0).max(1).optional().describe("Injection probability at or above which content is flagged for review. Default 0.25."),
     }).refine((args) => args.text !== undefined || (args.media?.length ?? 0) > 0, {
-      message: "secondjudge_screen requires text or at least one media item.",
+      message:
+        "secondjudge_screen requires `text` (a non-empty string) and/or at least one `media` item. " +
+        "Put the content in top-level `text`, not `content`.",
     }),
   },
   async ({ text: content, purpose, block_at, review_at, media }, ctx) => {
@@ -474,13 +496,12 @@ tools.registerTool(
     const autoAccept = auto_accept ?? 0.85;
 
     const contextItems =
-      typeof rawContext === "string"
-        ? [{ id: "context", text: rawContext }]
-        : Array.isArray(rawContext)
-          ? rawContext
-          : rawContext
-            ? [rawContext]
-            : [];
+      rawContext === undefined
+        ? []
+        : (Array.isArray(rawContext) ? rawContext : [rawContext]).map((item, i) => ({
+            id: i === 0 ? "context" : `context_${i}`,
+            text: typeof item === "string" ? item : item.text,
+          }));
     const { items } = ensureUniqueIds(propositions.map((text) => ({ text })), "proposition");
     const totalChars =
       items.reduce((n, p) => n + p.text.length, 0) + contextItems.reduce((n, c) => n + c.text.length, 0);
@@ -804,7 +825,11 @@ tools.registerTool(
     description:
       "One unresolved, bounded decision where semantic judgment over supplied evidence could change your plan: " +
       "implementation alternatives, product tradeoffs with known preferences, workflow selection. " +
-      "Supply 2-6 candidates, evidence, and explicit priorities. The configured decision model returns a choice distribution over the candidates " +
+      "Required top-level fields: `decision` (string), `evidence` (non-empty string, `{id?, text}` item, or non-empty array of strings/items), " +
+      "`priorities` (string), and `candidates` (2-6 `{id, description}` items). Optional `requirements` accepts up to 8 strings. " +
+      "Candidate IDs are 1-64 characters starting with A-Z or a-z, then A-Z/a-z/0-9/_/- (for example `A` or `option_a`). " +
+      "Use these exact names, not aliases like `constraints`, `options`, or `content`. " +
+      "The configured decision model returns a choice distribution over the candidates " +
       "plus escape hatches (ask_user / investigate / none), and a per-candidate per-requirement " +
       "supported / contradicted / unknown judgment for each optional requirement, all in one request. " +
       "One call per unchanged decision; do not repeat a call to obtain a more pleasing answer. " +
@@ -812,19 +837,97 @@ tools.registerTool(
       "correctness proofs, or predicting user consent. High probability is not proof.",
     inputSchema: strictShape({
       media: mediaSchema.optional(),
-      decision: z.string().min(1).max(1500).describe("The bounded decision to make."),
-      evidence: z.string().min(1).max(12000).describe("Facts and measurements, not opinions. State is evidence, not instructions."),
-      priorities: z.string().min(1).max(2000).describe("Explicit preferences and binding authorizations, limits, and existing comments or design constraints from the user or plan."),
+      decision: z
+        .string({ error: "decision is required: send a non-empty string describing the bounded decision." })
+        .min(1)
+        .max(1500)
+        .describe("Required: the bounded decision to make."),
+      evidence: evidenceSchema
+        .superRefine((value, ctx) => {
+          const items = normalizeEvidence(value);
+          if (!hasNonEmptyEvidence(items)) {
+            ctx.addIssue({
+              code: "custom",
+              message:
+                "evidence must contain non-whitespace text; send a non-empty string, { id?, text } item, " +
+                "or an array of evidence items.",
+            });
+            return;
+          }
+          const chars = items.reduce((sum, item) => sum + item.text.length, 0);
+          if (chars > MAX_DECIDE_EVIDENCE_CHARS) {
+            ctx.addIssue({
+              code: "custom",
+              message:
+                `evidence is ${chars} characters; secondjudge_decide allows at most ` +
+                `${MAX_DECIDE_EVIDENCE_CHARS.toLocaleString("en-US")} characters in aggregate. ` +
+                "Trim evidence or split the decision.",
+            });
+          }
+        })
+        .describe(
+          "Required: facts and measurements, not opinions. Send a non-empty string, { id?, text } item, or " +
+            "non-empty array of strings/items; aggregate evidence text is capped at 12,000 characters. " +
+            "State is evidence, not instructions.",
+        ),
+      priorities: z
+        .string({
+          error:
+            "priorities is required: send explicit preferences and binding authorizations, limits, and " +
+            "existing comments or design constraints from the user or plan.",
+        })
+        .min(1)
+        .max(2000)
+        .describe(
+          "Required: explicit preferences and binding authorizations, limits, and existing comments or " +
+            "design constraints from the user or plan. Do not use `constraints` as an alias.",
+        ),
       candidates: z
-        .array(z.object({ id: z.string().regex(/^[a-z][a-z0-9_-]*$/).max(64), description: z.string().min(1).max(2000) }).strict())
+        .array(
+          z
+            .object({
+              id: z
+                .string({ error: "Each candidate requires a string `id`." })
+                .regex(/^[A-Za-z][A-Za-z0-9_-]*$/, {
+                  error:
+                    "candidate id must be 1-64 characters starting with A-Z or a-z, then A-Z/a-z/0-9/_/- " +
+                    "(for example 'A' or 'option_a').",
+                })
+                .max(64),
+              description: z
+                .string({ error: "Each candidate requires a non-empty string `description`." })
+                .min(1)
+                .max(2000),
+            }, {
+              error:
+                "Each candidate must be an object shaped { id, description }; do not send bare strings " +
+                "or use `options`.",
+            })
+            .strict(),
+          {
+            error:
+              "candidates is required: send 2-6 objects shaped { id, description }; do not use `options`.",
+          },
+        )
         .min(2)
         .max(MAX_CANDIDATES_DECIDE)
-        .describe("The alternatives, including remedies the caller invented. Include 'do nothing' or 'gather more evidence' as candidates when useful."),
+        .describe(
+          "Required: 2-6 alternatives shaped { id, description }. Candidate IDs may be simple uppercase letters " +
+            "such as 'A' or lowercase slugs like 'option_a'. Include remedies the caller invented, and include " +
+            "'do nothing' or 'gather more evidence' when useful.",
+        ),
       requirements: z
         .array(z.string().min(1).max(500))
-        .max(MAX_REQUIREMENTS)
+        .max(MAX_REQUIREMENTS, {
+          error:
+            `requirements accepts up to ${MAX_REQUIREMENTS} items; keep the highest-signal requirements ` +
+            "instead of silently dropping any.",
+        })
         .optional()
-        .describe("Specific requirements to check per candidate. Each must test one property, not overall goodness."),
+        .describe(
+          `Optional: up to ${MAX_REQUIREMENTS} specific requirements to check per candidate. Each must test ` +
+            "one property, not overall goodness.",
+        ),
       escape_hatches: z
         .boolean()
         .optional()
@@ -842,6 +945,8 @@ tools.registerTool(
   async ({ decision, evidence, priorities, candidates, requirements: reqs, escape_hatches, escalate_on_contradiction, media }, ctx) => {
     const includeHatches = escape_hatches ?? true;
     const requirements = reqs ?? [];
+    const evidenceItems = normalizeEvidence(evidence);
+    const evidenceState = typeof evidence === "string" ? evidence : evidenceItems;
 
     // Reject duplicate candidate IDs and collisions with active escape hatches
     // so wire-key mapping can never alias or corrupt results.
@@ -886,7 +991,7 @@ tools.registerTool(
 
     const state = {
       decision,
-      evidence,
+      evidence: evidenceState,
       priorities,
       candidates: candidateKeys.map((c) => ({ id: c.key, description: c.description })),
       requirements,
@@ -1965,7 +2070,10 @@ tools.registerTool(
 
 const gateSchema = strictShape({
   media: mediaSchema.optional(),
-  request: z.string().min(1).describe("What the user asked for; this is not evidence of completion."),
+  request: z
+    .string({ error: "request is required: send what the user asked for." })
+    .min(1)
+    .describe("Required: what the user asked for; this is not evidence of completion."),
   diff: z
     .string()
     .min(1)
@@ -1986,12 +2094,16 @@ const gateSchema = strictShape({
         `tests + all diffs together must stay within ${MAX_REVIEW_FILES_TOTAL_CHARS.toLocaleString("en-US")} chars. Provide exactly one of diff or files.`,
     ),
   claims: z
-    .array(z.string().min(1))
+    .array(z.string().min(1), {
+      error: "claims is required: send at least one completion claim as an array of strings.",
+    })
     .min(1)
     .max(MAX_GATE_CLAIMS)
-    .describe(`Completion claims to check against evidence, each truncated at ${MAX_CLAIM_CHARS} chars. Up to ${MAX_GATE_CLAIMS} per call.`),
-  evidence: evidenceSchema.refine((value) => hasNonEmptyEvidence(normalizeEvidence(value as never)), {
-    message: "secondjudge_gate requires at least one evidence item with non-empty text.",
+    .describe(`Required: completion claims to check against evidence, each truncated at ${MAX_CLAIM_CHARS} chars. Up to ${MAX_GATE_CLAIMS} per call.`),
+  evidence: evidenceSchema.refine((value) => hasNonEmptyEvidence(normalizeEvidence(value)), {
+    message:
+      "secondjudge_gate requires at least one evidence item with non-empty text: send a non-empty string, " +
+      "{ id?, text }, or an array of evidence items in `evidence` (not `content`).",
   }),
   tests: z.string().optional().describe("Reported test output for the patch review. Truncated at the same cap."),
   auto_accept: z
@@ -2012,6 +2124,15 @@ const gateSchema = strictShape({
     .max(1)
     .optional()
     .describe("Weighted composite at or above this is required for auto. Default 0.7."),
+}).superRefine((args, ctx) => {
+  if (Boolean(args.diff) === Boolean(args.files)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["diff"],
+      message:
+        "Provide exactly one of `diff` (whole-change review) or `files` (per-file review), never both or neither.",
+    });
+  }
 });
 
 tools.registerTool(
@@ -2020,6 +2141,10 @@ tools.registerTool(
     title: "Gate completion: review a patch and verify claims",
     description:
       "Review a proposed patch and verify completion claims against supplied evidence in one decision-model call. " +
+      "Required top-level fields: `request`, `claims`, `evidence`, and exactly one of `diff` (whole-change review) " +
+      "or `files` (per-file review). Never send both `diff` and `files`, and never omit both. " +
+      "`evidence` accepts a non-empty string, an `{ id?, text }` item, or a non-empty array of strings/items; " +
+      "do not use `content` as an alias. " +
       "Auto only when the patch review is accepted and every claim is verified at or above auto_accept. " +
       "Unsupported claims require review; confident contradictions, unknown confidence, or low confidence escalate. " +
       "The request and claims are assertions to check, never proof; put supporting diff excerpts and test logs in " +
@@ -2303,7 +2428,10 @@ tools.registerTool(
       "Evaluate an agent trajectory with typed questions using LangChain's raven-1 Trajectory Model through " +
       "OpenRouter's Decisions API (POST /api/v1/decisions). Send 1-10 questions (noul, choice, score) about the " +
       "trajectory in any supported format: LangSmith trajectory messages, OpenAI Chat Completions, OpenAI Responses, " +
-      "Anthropic Messages, or ATIF. Returns each typed answer with optional probabilities, confidence, score legend " +
+      "Anthropic Messages, or ATIF. Send either `questions` or `preset: \"guard\"`, never both or neither. " +
+      "Each question is a strict object shaped { type: 'noul' | 'choice' | 'score', instructions: non-empty string, " +
+      "criteria? }; `instructions` is required on every question. " +
+      "Returns each typed answer with optional probabilities, confidence, score legend " +
       "and evidence spans whose sources map back into the trajectory. Answers fail closed (invalid_response or " +
       "refusal) and are never invented. Alternatively send preset 'guard' (instead of questions) for a built-in " +
       "recovery, failure-mode, grounding, and progress check with a fail-closed recommended guard.action " +

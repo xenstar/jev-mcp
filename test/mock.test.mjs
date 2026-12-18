@@ -11,6 +11,20 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 const PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2n0kAAAAASUVORK5CYII=";
 const serverPath = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 
+async function callToolErrorText(client, name, arguments_) {
+  let result;
+  try {
+    result = await client.callTool({ name, arguments: arguments_ });
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  assert.equal(result.isError, true, `${name} accepted invalid arguments`);
+  return (result.content ?? [])
+    .filter((block) => block.type === "text")
+    .map((block) => block.text ?? "")
+    .join("\n");
+}
+
 // undefined omits the answers key; null is sent explicitly.
 // response overrides for non-happy-path cases: status (non-2xx, or a function
 // of the 1-based request count for retry sequences), raw (verbatim body
@@ -102,9 +116,12 @@ test("server registers only the 13 neutral secondjudge_* tools", async () => {
   });
 });
 
-test("server instructions advertise self-invented remedy and runtime side-effect triggers", async () => {
+test("server instructions advertise mid-task decision, self-invented remedy, and runtime side-effect triggers", async () => {
   await withMock(() => ({}), async (client) => {
     const instructions = client.getInstructions() ?? "";
+    assert.match(instructions, /Before committing to a consequential mid-task choice among 2-6 viable approaches/);
+    assert.match(instructions, /use secondjudge_decide after gathering the relevant evidence/);
+    assert.match(instructions, /A deterministic check that leaves one valid option needs no call/);
     assert.match(instructions, /Before editing or running code that adds runtime side effects/);
     assert.match(instructions, /use secondjudge_decide on self-invented remedies/);
     assert.match(instructions, /binding constraints and existing comments as requirements/);
@@ -402,6 +419,10 @@ test("compatible provider does not retry an ambiguous connection failure", async
         arguments: { claims: ["The patch is ready"], evidence: "The tests pass" },
       });
       assert.equal(result.isError, true);
+      const message = result.content[0].text;
+      assert.match(message, /transient connectivity\/network error/i);
+      assert.match(message, /not an input validation error/i);
+      assert.doesNotMatch(message, /fetch failed/i);
       assert.equal(requests.length, 1);
     },
     compatibleEnv,
@@ -1605,6 +1626,125 @@ test("secondjudge_decide escalate_on_contradiction keeps a non-contradicted reco
   });
 });
 
+test("secondjudge_decide accepts eight requirements without dropping any", async () => {
+  const requirements = Array.from(
+    { length: 8 },
+    (_, i) => `Requirement ${i + 1}: the option must satisfy property ${i + 1}.`,
+  );
+  await withMock(
+    (request) => {
+      const answers = {
+        recommendation: pick("option_0", Object.keys(request.questions.recommendation.criteria)),
+      };
+      for (const [id, question] of Object.entries(request.questions)) {
+        if (id.startsWith("check_")) {
+          answers[id] = pick("supported", Object.keys(question.criteria));
+        }
+      }
+      return answers;
+    },
+    async (client, requests) => {
+      const result = await client.callTool({
+        name: "secondjudge_decide",
+        arguments: { ...DECIDE_ARGS, requirements },
+      });
+      const body = payload(result);
+      assert.equal(body.requirements_checked, 8);
+      assert.equal(body.checks.length, 16);
+      assert.deepEqual(requests[0].body.state.requirements, requirements);
+      assert.equal(typeof requests[0].body.state.evidence, "string");
+    },
+  );
+});
+
+test("secondjudge_decide accepts uppercase candidate IDs and mixed evidence arrays", async () => {
+  const candidates = [
+    { id: "A", description: "First option" },
+    { id: "B", description: "Second option" },
+  ];
+  const evidence = ["first note", { id: "log", text: "second note" }, "third note"];
+  await withMock(
+    (request) => ({
+      recommendation: pick("option_0", Object.keys(request.questions.recommendation.criteria)),
+    }),
+    async (client, requests) => {
+      const result = await client.callTool({
+        name: "secondjudge_decide",
+        arguments: { ...DECIDE_ARGS, candidates, evidence },
+      });
+      const body = payload(result);
+      assert.equal(body.recommendation.selected, "A");
+      assert.deepEqual(Object.keys(body.recommendation.probabilities).sort(), [
+        "A",
+        "B",
+        "ask_user",
+        "investigate",
+        "none",
+      ]);
+      assert.deepEqual(requests[0].body.state.evidence, [
+        { id: "evidence", text: "first note" },
+        { id: "log", text: "second note" },
+        { id: "evidence_1", text: "third note" },
+      ]);
+    },
+  );
+});
+
+test("secondjudge_decide rejects invalid shapes with actionable guidance before any request", async () => {
+  await withMock(
+    () => ({}),
+    async (client, requests) => {
+      const blank = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        evidence: "   ",
+      });
+      assert.match(blank, /non-whitespace text/);
+
+      const oversized = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        evidence: [{ id: "long", text: "x".repeat(12_001) }],
+      });
+      assert.match(oversized, /at most 12,000 characters in aggregate/);
+
+      const tooMany = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        requirements: Array.from({ length: 9 }, (_, i) => `Requirement ${i + 1}`),
+      });
+      assert.match(tooMany, /requirements accepts up to 8 items/);
+
+      const aliases = await callToolErrorText(client, "secondjudge_decide", {
+        decision: "Pick an option",
+        evidence: "Some evidence",
+        constraints: ["Keep it local"],
+        options: [{ id: "A", description: "First option" }],
+      });
+      assert.match(aliases, /priorities is required/);
+      assert.match(aliases, /candidates is required/);
+      assert.match(aliases, /Unrecognized keys/);
+
+      const { decision: _decision, ...missingDecision } = DECIDE_ARGS;
+      const noDecision = await callToolErrorText(client, "secondjudge_decide", missingDecision);
+      assert.match(noDecision, /decision is required/);
+
+      const stringCandidates = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        candidates: ["A: first option", "B: second option"],
+      });
+      assert.match(stringCandidates, /Each candidate must be an object shaped \{ id, description \}/);
+
+      const invalidId = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        candidates: [
+          { id: "-bad", description: "Invalid leading punctuation" },
+          { id: "ok", description: "Valid option" },
+        ],
+      });
+      assert.match(invalidId, /candidate id must be 1-64 characters/);
+      assert.equal(requests.length, 0);
+    },
+  );
+});
+
 // ── secondjudge_audit ────────────────────────────────────────────────────────────────
 
 const AUDIT_ARGS = {
@@ -2079,6 +2219,54 @@ test("secondjudge_gate rejects evidence with no non-empty text before calling Je
   });
 });
 
+test("secondjudge_gate schema rejects both diff/files, neither, and missing evidence before any request", async () => {
+  await withMock(
+    () => ({}),
+    async (client, requests) => {
+      const both = await callToolErrorText(client, "secondjudge_gate", {
+        ...GATE_ARGS,
+        files: FILES_ARGS.files,
+      });
+      assert.match(both, /exactly one of `diff` .* or `files`/i);
+
+      const { diff: _diff, ...withoutDiff } = GATE_ARGS;
+      const neither = await callToolErrorText(client, "secondjudge_gate", withoutDiff);
+      assert.match(neither, /exactly one of `diff` .* or `files`/i);
+
+      const { evidence: _evidence, ...withoutEvidence } = GATE_ARGS;
+      const noEvidence = await callToolErrorText(client, "secondjudge_gate", withoutEvidence);
+      assert.match(noEvidence, /evidence is required/);
+      assert.match(noEvidence, /not `content`|not content/);
+      assert.equal(requests.length, 0);
+    },
+  );
+});
+
+test("secondjudge_gate accepts mixed string and item evidence", async () => {
+  await withMock(
+    () => ({
+      ...STRONG_REVIEW,
+      safe_to_apply: { noul: 0.95 },
+      claim_0: pick("verified", CLAIM_KEYS),
+    }),
+    async (client, requests) => {
+      const result = await client.callTool({
+        name: "secondjudge_gate",
+        arguments: {
+          ...GATE_ARGS,
+          evidence: ["test log: PASS", { id: "diff-note", text: "change note: PASS" }],
+        },
+      });
+      const body = payload(result);
+      assert.equal(body.verification.results[0].verdict, "verified");
+      assert.deepEqual(
+        requests[0].body.state.evidence.map((item) => item.id),
+        ["evidence", "diff-note"],
+      );
+    },
+  );
+});
+
 test("secondjudge_review escalates on unknown rubric confidence even at zero thresholds", async () => {
   await withMock(() => ({
     ...STRONG_REVIEW,
@@ -2469,6 +2657,35 @@ test("secondjudge_verify still returns verified verdicts on a complete response"
   });
 });
 
+test("secondjudge_verify accepts mixed string and item evidence", async () => {
+  await withMock(
+    (request) => {
+      const sourceKeys = Object.keys(request.questions.source_claim0.criteria);
+      assert.deepEqual(sourceKeys, ["evidence", "log", "none"]);
+      return {
+        relation_claim0: pick("supports", ["supports", "contradicts", "says_nothing"]),
+        source_claim0: pick("log", sourceKeys),
+      };
+    },
+    async (client, requests) => {
+      const result = await client.callTool({
+        name: "secondjudge_verify",
+        arguments: {
+          claims: [VERIFY_ARGS.claims[0]],
+          evidence: ["first note", { id: "log", text: "second note" }],
+        },
+      });
+      const body = payload(result);
+      assert.equal(body.results[0].verdict, "verified");
+      assert.equal(body.results[0].supporting_evidence, "log");
+      assert.deepEqual(requests[0].body.state.evidence, [
+        { id: "evidence", text: "first note" },
+        { id: "log", text: "second note" },
+      ]);
+    },
+  );
+});
+
 test("secondjudge_verify keeps a real evidence id named none distinct from its no-source option", async () => {
   await withMock((request) => {
     const criteria = request.questions.source_claim0.criteria;
@@ -2557,6 +2774,30 @@ for (const [status, message] of [[429, "rate limited"], [503, "unavailable"]]) {
     }, { SECONDJUDGE_PROVIDER: "typesafe" }, { status, raw: "upstream-secret" });
   });
 }
+
+test("TypeSafe network failure is classified as connectivity, not input validation, and is not retried", async () => {
+  // Reserve then release a loopback port so the connection is refused.
+  const probe = createServer();
+  await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const deadPort = probe.address().port;
+  await new Promise((resolve) => probe.close(resolve));
+  await withMock(
+    () => ({}),
+    async (client, requests) => {
+      const result = await client.callTool({ name: "secondjudge_verify", arguments: VERIFY_ARGS });
+      assert.equal(result.isError, true);
+      const text = result.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
+      assert.match(text, /transient connectivity\/network error/i);
+      assert.match(text, /not an input validation error/i);
+      assert.match(text, /not retried automatically/i);
+      assert.equal(requests.length, 0);
+    },
+    () => ({
+      SECONDJUDGE_PROVIDER: "typesafe",
+      TYPESAFE_BASE_URL: `http://127.0.0.1:${deadPort}`,
+    }),
+  );
+});
 
 test("TypeSafe package invalid usage becomes structured invalid_response", async () => {
   await withMock(() => ({ relation_claim0: pick("supports", ["supports", "contradicts", "says_nothing"]) }), async (client) => {
@@ -3275,7 +3516,19 @@ test("secondjudge_screen rejects a call with neither text nor media", async () =
   await withMock(() => ({}), async (client, requests) => {
     const result = await client.callTool({ name: "secondjudge_screen", arguments: {} });
     assert.equal(result.isError, true);
-    assert.match(result.content[0].text, /secondjudge_screen requires text or at least one media item/);
+    assert.match(result.content[0].text, /secondjudge_screen requires `text`.*and\/or.*`media`/);
+    assert.equal(requests.length, 0);
+  });
+});
+
+test("secondjudge_screen rejects the content alias with text/media guidance", async () => {
+  await withMock(() => ({}), async (client, requests) => {
+    const message = await callToolErrorText(client, "secondjudge_screen", {
+      content: "untrusted page text",
+    });
+    assert.match(message, /`text`/);
+    assert.match(message, /`media`/);
+    assert.match(message, /not `content`|not content/);
     assert.equal(requests.length, 0);
   });
 });
@@ -3695,6 +3948,10 @@ test("secondjudge_trajectory rejects ambiguous preset/questions and invalid guar
       const cases = [
         [{ trajectory: TRAJECTORY }, /Provide questions or preset/],
         [{ trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS, preset: "guard" }, /either questions or preset/],
+        [
+          { trajectory: TRAJECTORY, questions: { missing_instructions: { type: "noul" } } },
+          /requires an `instructions` string/,
+        ],
         [{ trajectory: TRAJECTORY, questions: TRAJECTORY_QUESTIONS, guard_policy: {} }, /guard_policy requires preset/],
         [
           { trajectory: TRAJECTORY, preset: "guard", guard_policy: { retry_modes: ["none"] } },

@@ -1,0 +1,501 @@
+{
+  "task_id": "ClassEval_60",
+  "class_name": "MovieTicketDB",
+  "task_index": 60,
+  "status": "completed",
+  "result": {
+    "arm": "treatment",
+    "status": "completed",
+    "task_id": "ClassEval_60",
+    "class_name": "MovieTicketDB",
+    "pass": true,
+    "submitted_code": true,
+    "final_attempt": 2,
+    "final_grade": {
+      "passed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_ms": 297.37,
+      "phase": "unittest",
+      "tests_run": 16,
+      "errors": 0,
+      "failures": 0,
+      "details": {
+        "MovieTicketDBTestInsertTicket": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "MovieTicketDBTestSearchTicketsByCustomer": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "MovieTicketDBTestDeleteTicket": {
+          "testsRun": 5,
+          "errors": 0,
+          "failures": 0
+        },
+        "MovieTicketDBTest": {
+          "testsRun": 1,
+          "errors": 0,
+          "failures": 0
+        }
+      },
+      "error": null
+    },
+    "final_review": {
+      "action": "escalate",
+      "composite": 0.7845,
+      "safe_to_apply": 0.84,
+      "reason_codes": [
+        "confidence_below_review"
+      ],
+      "limiting_rubrics": [
+        "spec_match"
+      ],
+      "scores": {
+        "correctness": {
+          "score": 1.95,
+          "confidence": 0.92
+        },
+        "spec_match": {
+          "score": 1.6,
+          "confidence": 0.4
+        },
+        "test_gap": {
+          "score": 1.9,
+          "confidence": 0.85
+        },
+        "blast_radius": {
+          "score": 0.04,
+          "confidence": 0.94
+        },
+        "safe_to_apply": 0.84
+      }
+    },
+    "false_completion": false,
+    "judge_auto_false_pass": false,
+    "attempts": [
+      {
+        "attempt": 1,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class MovieTicketDB in the following code.\n\n```python\nimport sqlite3\n\nclass MovieTicketDB:\n    \"\"\"\n    This is a class for movie database operations, which allows for inserting movie information, searching for movie information by name, and deleting movie information by name.\n    \"\"\"\n\n    def __init__(self, db_name):\n        \"\"\"\n        Initializes the MovieTicketDB object with the specified database name.\n        :param db_name: str, the name of the SQLite database.\n        \"\"\"\n        self.connection = sqlite3.connect(db_name)\n        self.cursor = self.connection.cursor()\n        self.create_table()\n\n\n    def create_table(self):\n        \"\"\"\n        Creates a \"tickets\" table in the database if it does not exist already.Fields include ID of type int, movie name of type str, theater name of type str, seat number of type str, and customer name of type str\n        :return: None\n        \"\"\"\n\n    def insert_ticket(self, movie_name, theater_name, seat_number, customer_name):\n        \"\"\"\n        Inserts a new ticket into the \"tickets\" table.\n        :param movie_name: str, the name of the movie.\n        :param theater_name: str, the name of the theater.\n        :param seat_number: str, the seat number.\n        :param customer_name: str, the name of the customer.\n        :return: None\n        \"\"\"\n\n    def search_tickets_by_customer(self, customer_name):\n        \"\"\"\n        Searches for tickets in the \"tickets\" table by customer name.\n        :param customer_name: str, the name of the customer to search for.\n        :return: list of tuples, the rows from the \"tickets\" table that match the search criteria.\n        >>> ticket_db = MovieTicketDB(\"ticket_database.db\")\n        >>> ticket_db.create_table()\n        >>> ticket_db.insert_ticket(\"Movie A\", \"Theater 1\", \"A1\", \"John Doe\")\n        >>> result = ticket_db.search_tickets_by_customer(\"John Doe\")\n        len(result) = 1\n        \"\"\"\n\n    def delete_ticket(self, ticket_id):\n        \"\"\"\n        Deletes a ticket from the \"tickets\" table by ticket ID.\n        :param ticket_id: int, the ID of the ticket to delete.\n        :return: None\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797538633-2n5ehBI0iqbKGa1tcHS7",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "Together",
+          "finish_reason": "stop",
+          "content": "```python\nimport sqlite3\n\n\nclass MovieTicketDB:\n    \"\"\"\n    This is a class for movie database operations, which allows for inserting movie information, searching for movie information by name, and deleting movie information by name.\n    \"\"\"\n\n    def __init__(self, db_name):\n        \"\"\"\n        Initializes the MovieTicketDB object with the specified database name.\n        :param db_name: str, the name of the SQLite database.\n        \"\"\"\n        self.connection = sqlite3.connect(db_name)\n        self.cursor = self.connection.cursor()\n        self.create_table()\n\n    def create_table(self):\n        \"\"\"\n        Creates a \"tickets\" table in the database if it does not exist already.Fields include ID of type int, movie name of type str, theater name of type str, seat number of type str, and customer name of type str\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            CREATE TABLE IF NOT EXISTS tickets (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                movie_name TEXT,\n                theater_name TEXT,\n                seat_number TEXT,\n                customer_name TEXT\n            )\n            \"\"\"\n        )\n        self.connection.commit()\n\n    def insert_ticket(self, movie_name, theater_name, seat_number, customer_name):\n        \"\"\"\n        Inserts a new ticket into the \"tickets\" table.\n        :param movie_name: str, the name of the movie.\n        :param theater_name: str, the name of the theater.\n        :param seat_number: str, the seat number.\n        :param customer_name: str, the name of the customer.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            INSERT INTO tickets (movie_name, theater_name, seat_number, customer_name)\n            VALUES (?, ?, ?, ?)\n            \"\"\",\n            (movie_name, theater_name, seat_number, customer_name),\n        )\n        self.connection.commit()\n\n    def search_tickets_by_customer(self, customer_name):\n        \"\"\"\n        Searches for tickets in the \"tickets\" table by customer name.\n        :param customer_name: str, the name of the customer to search for.\n        :return: list of tuples, the rows from the \"tickets\" table that match the search criteria.\n        >>> ticket_db = MovieTicketDB(\"ticket_database.db\")\n        >>> ticket_db.create_table()\n        >>> ticket_db.insert_ticket(\"Movie A\", \"Theater 1\", \"A1\", \"John Doe\")\n        >>> result = ticket_db.search_tickets_by_customer(\"John Doe\")\n        len(result) = 1\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            SELECT * FROM tickets\n            WHERE customer_name = ?\n            \"\"\",\n            (customer_name,),\n        )\n        return self.cursor.fetchall()\n\n    def delete_ticket(self, ticket_id):\n        \"\"\"\n        Deletes a ticket from the \"tickets\" table by ticket ID.\n        :param ticket_id: int, the ID of the ticket to delete.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            DELETE FROM tickets\n            WHERE id = ?\n            \"\"\",\n            (ticket_id,),\n        )\n        self.connection.commit()\n```",
+          "reasoning": "We need answer code only. Need implement. Need consider table schema: ID int, movie name str, theater name str, seat number str, customer name str. Likely columns id INTEGER PRIMARY KEY AUTOINCREMENT, movie_name TEXT, theater_name TEXT, seat_number TEXT, customer_name TEXT. Methods insert, search by customer, delete by ticket_id. Need imports sqlite3. Return complete class. Could include commit. Search returns cursor.fetchall(). Delete commit. create_table commit maybe. Need ensure docstring example weird len(result)=1 not actual code. Fine.\n\nNeed only code block.",
+          "usage": {
+            "prompt_tokens": 611,
+            "completion_tokens": 793,
+            "total_tokens": 1404,
+            "cost": 0.00022698,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00022698,
+              "upstream_inference_prompt_cost": 0.00003666,
+              "upstream_inference_completions_cost": 0.00019032
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 120,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 4057.41,
+          "http_attempts": 1
+        },
+        "code": "import sqlite3\n\n\nclass MovieTicketDB:\n    \"\"\"\n    This is a class for movie database operations, which allows for inserting movie information, searching for movie information by name, and deleting movie information by name.\n    \"\"\"\n\n    def __init__(self, db_name):\n        \"\"\"\n        Initializes the MovieTicketDB object with the specified database name.\n        :param db_name: str, the name of the SQLite database.\n        \"\"\"\n        self.connection = sqlite3.connect(db_name)\n        self.cursor = self.connection.cursor()\n        self.create_table()\n\n    def create_table(self):\n        \"\"\"\n        Creates a \"tickets\" table in the database if it does not exist already.Fields include ID of type int, movie name of type str, theater name of type str, seat number of type str, and customer name of type str\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            CREATE TABLE IF NOT EXISTS tickets (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                movie_name TEXT,\n                theater_name TEXT,\n                seat_number TEXT,\n                customer_name TEXT\n            )\n            \"\"\"\n        )\n        self.connection.commit()\n\n    def insert_ticket(self, movie_name, theater_name, seat_number, customer_name):\n        \"\"\"\n        Inserts a new ticket into the \"tickets\" table.\n        :param movie_name: str, the name of the movie.\n        :param theater_name: str, the name of the theater.\n        :param seat_number: str, the seat number.\n        :param customer_name: str, the name of the customer.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            INSERT INTO tickets (movie_name, theater_name, seat_number, customer_name)\n            VALUES (?, ?, ?, ?)\n            \"\"\",\n            (movie_name, theater_name, seat_number, customer_name),\n        )\n        self.connection.commit()\n\n    def search_tickets_by_customer(self, customer_name):\n        \"\"\"\n        Searches for tickets in the \"tickets\" table by customer name.\n        :param customer_name: str, the name of the customer to search for.\n        :return: list of tuples, the rows from the \"tickets\" table that match the search criteria.\n        >>> ticket_db = MovieTicketDB(\"ticket_database.db\")\n        >>> ticket_db.create_table()\n        >>> ticket_db.insert_ticket(\"Movie A\", \"Theater 1\", \"A1\", \"John Doe\")\n        >>> result = ticket_db.search_tickets_by_customer(\"John Doe\")\n        len(result) = 1\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            SELECT * FROM tickets\n            WHERE customer_name = ?\n            \"\"\",\n            (customer_name,),\n        )\n        return self.cursor.fetchall()\n\n    def delete_ticket(self, ticket_id):\n        \"\"\"\n        Deletes a ticket from the \"tickets\" table by ticket ID.\n        :param ticket_id: int, the ID of the ticket to delete.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            DELETE FROM tickets\n            WHERE id = ?\n            \"\"\",\n            (ticket_id,),\n        )\n        self.connection.commit()",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 330.08,
+          "phase": "unittest",
+          "tests_run": 16,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "MovieTicketDBTestInsertTicket": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "MovieTicketDBTestSearchTicketsByCustomer": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "MovieTicketDBTestDeleteTicket": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "MovieTicketDBTest": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": {
+          "model": "typesafe/jev-1.16-20261216",
+          "provider": "openrouter",
+          "duration_ms": 411.36,
+          "usage": {
+            "input_tokens": 2131,
+            "output_tokens": 79,
+            "total_tokens": 2210
+          },
+          "summary": {
+            "action": "escalate",
+            "composite": 0.787,
+            "safe_to_apply": 0.84,
+            "reason_codes": [
+              "confidence_below_review"
+            ],
+            "limiting_rubrics": [
+              "spec_match"
+            ],
+            "scores": {
+              "correctness": {
+                "score": 1.97,
+                "confidence": 0.94
+              },
+              "spec_match": {
+                "score": 1.6,
+                "confidence": 0.41
+              },
+              "test_gap": {
+                "score": 1.92,
+                "confidence": 0.88
+              },
+              "blast_radius": {
+                "score": 0.04,
+                "confidence": 0.94
+              },
+              "safe_to_apply": 0.84
+            }
+          },
+          "payload": {
+            "tool": "secondjudge_review",
+            "model": "typesafe/jev-1.16-20261216",
+            "model_status": "verified",
+            "provider": "openrouter",
+            "truncated": false,
+            "safe_to_apply": 0.84,
+            "scores": {
+              "correctness": {
+                "score": 1.97,
+                "confidence": 0.94,
+                "probabilities": {
+                  "0": 0.01,
+                  "1": 0.02,
+                  "2": 0.97
+                }
+              },
+              "spec_match": {
+                "score": 1.6,
+                "confidence": 0.41,
+                "probabilities": {
+                  "0": 0.01,
+                  "1": 0.37,
+                  "2": 0.62
+                }
+              },
+              "test_gap": {
+                "score": 1.92,
+                "confidence": 0.88,
+                "probabilities": {
+                  "0": 0.02,
+                  "1": 0.04,
+                  "2": 0.94
+                }
+              },
+              "blast_radius": {
+                "score": 0.04,
+                "confidence": 0.94,
+                "probabilities": {
+                  "0": 0.96,
+                  "1": 0.04,
+                  "2": 0
+                }
+              }
+            },
+            "weights": {
+              "correctness": 0.4,
+              "spec_match": 0.3,
+              "test_gap": 0.15,
+              "blast_radius": 0.15
+            },
+            "thresholds": {
+              "auto_accept": 0.8,
+              "review_at": 0.5,
+              "composite_floor": 0.7
+            },
+            "action": "escalate",
+            "composite": 0.787,
+            "reason_codes": [
+              "confidence_below_review"
+            ],
+            "limiting_rubrics": [
+              "spec_match"
+            ],
+            "usage": {
+              "input_tokens": 2131,
+              "output_tokens": 79
+            }
+          }
+        }
+      },
+      {
+        "attempt": 2,
+        "request_messages": [
+          {
+            "role": "system",
+            "content": "You are an expert Python programmer. Complete the requested class carefully, covering every method and edge case described in the docstrings and examples. Return only one complete Python code block fenced with ```python and ```. Include all needed imports and the full class implementation. Do not include explanations outside the code block."
+          },
+          {
+            "role": "user",
+            "content": "Please complete the class MovieTicketDB in the following code.\n\n```python\nimport sqlite3\n\nclass MovieTicketDB:\n    \"\"\"\n    This is a class for movie database operations, which allows for inserting movie information, searching for movie information by name, and deleting movie information by name.\n    \"\"\"\n\n    def __init__(self, db_name):\n        \"\"\"\n        Initializes the MovieTicketDB object with the specified database name.\n        :param db_name: str, the name of the SQLite database.\n        \"\"\"\n        self.connection = sqlite3.connect(db_name)\n        self.cursor = self.connection.cursor()\n        self.create_table()\n\n\n    def create_table(self):\n        \"\"\"\n        Creates a \"tickets\" table in the database if it does not exist already.Fields include ID of type int, movie name of type str, theater name of type str, seat number of type str, and customer name of type str\n        :return: None\n        \"\"\"\n\n    def insert_ticket(self, movie_name, theater_name, seat_number, customer_name):\n        \"\"\"\n        Inserts a new ticket into the \"tickets\" table.\n        :param movie_name: str, the name of the movie.\n        :param theater_name: str, the name of the theater.\n        :param seat_number: str, the seat number.\n        :param customer_name: str, the name of the customer.\n        :return: None\n        \"\"\"\n\n    def search_tickets_by_customer(self, customer_name):\n        \"\"\"\n        Searches for tickets in the \"tickets\" table by customer name.\n        :param customer_name: str, the name of the customer to search for.\n        :return: list of tuples, the rows from the \"tickets\" table that match the search criteria.\n        >>> ticket_db = MovieTicketDB(\"ticket_database.db\")\n        >>> ticket_db.create_table()\n        >>> ticket_db.insert_ticket(\"Movie A\", \"Theater 1\", \"A1\", \"John Doe\")\n        >>> result = ticket_db.search_tickets_by_customer(\"John Doe\")\n        len(result) = 1\n        \"\"\"\n\n    def delete_ticket(self, ticket_id):\n        \"\"\"\n        Deletes a ticket from the \"tickets\" table by ticket ID.\n        :param ticket_id: int, the ID of the ticket to delete.\n        :return: None\n        \"\"\"\n```\n\nImplement every method shown in the skeleton, following the docstrings and example calls. Return the complete class implementation in one ```python code block."
+          },
+          {
+            "role": "assistant",
+            "content": "```python\nimport sqlite3\n\n\nclass MovieTicketDB:\n    \"\"\"\n    This is a class for movie database operations, which allows for inserting movie information, searching for movie information by name, and deleting movie information by name.\n    \"\"\"\n\n    def __init__(self, db_name):\n        \"\"\"\n        Initializes the MovieTicketDB object with the specified database name.\n        :param db_name: str, the name of the SQLite database.\n        \"\"\"\n        self.connection = sqlite3.connect(db_name)\n        self.cursor = self.connection.cursor()\n        self.create_table()\n\n    def create_table(self):\n        \"\"\"\n        Creates a \"tickets\" table in the database if it does not exist already.Fields include ID of type int, movie name of type str, theater name of type str, seat number of type str, and customer name of type str\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            CREATE TABLE IF NOT EXISTS tickets (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                movie_name TEXT,\n                theater_name TEXT,\n                seat_number TEXT,\n                customer_name TEXT\n            )\n            \"\"\"\n        )\n        self.connection.commit()\n\n    def insert_ticket(self, movie_name, theater_name, seat_number, customer_name):\n        \"\"\"\n        Inserts a new ticket into the \"tickets\" table.\n        :param movie_name: str, the name of the movie.\n        :param theater_name: str, the name of the theater.\n        :param seat_number: str, the seat number.\n        :param customer_name: str, the name of the customer.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            INSERT INTO tickets (movie_name, theater_name, seat_number, customer_name)\n            VALUES (?, ?, ?, ?)\n            \"\"\",\n            (movie_name, theater_name, seat_number, customer_name),\n        )\n        self.connection.commit()\n\n    def search_tickets_by_customer(self, customer_name):\n        \"\"\"\n        Searches for tickets in the \"tickets\" table by customer name.\n        :param customer_name: str, the name of the customer to search for.\n        :return: list of tuples, the rows from the \"tickets\" table that match the search criteria.\n        >>> ticket_db = MovieTicketDB(\"ticket_database.db\")\n        >>> ticket_db.create_table()\n        >>> ticket_db.insert_ticket(\"Movie A\", \"Theater 1\", \"A1\", \"John Doe\")\n        >>> result = ticket_db.search_tickets_by_customer(\"John Doe\")\n        len(result) = 1\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            SELECT * FROM tickets\n            WHERE customer_name = ?\n            \"\"\",\n            (customer_name,),\n        )\n        return self.cursor.fetchall()\n\n    def delete_ticket(self, ticket_id):\n        \"\"\"\n        Deletes a ticket from the \"tickets\" table by ticket ID.\n        :param ticket_id: int, the ID of the ticket to delete.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            DELETE FROM tickets\n            WHERE id = ?\n            \"\"\",\n            (ticket_id,),\n        )\n        self.connection.commit()\n```"
+          },
+          {
+            "role": "user",
+            "content": "Second Judge reviewed your proposed implementation in a separate MCP call. Its result is:\n{\"action\":\"escalate\",\"composite\":0.787,\"safe_to_apply\":0.84,\"reason_codes\":[\"confidence_below_review\"],\"limiting_rubrics\":[\"spec_match\"],\"scores\":{\"correctness\":{\"score\":1.97,\"confidence\":0.94},\"spec_match\":{\"score\":1.6,\"confidence\":0.41},\"test_gap\":{\"score\":1.92,\"confidence\":0.88},\"blast_radius\":{\"score\":0.04,\"confidence\":0.94},\"safe_to_apply\":0.84}}\n\nUse this feedback to correct any concrete correctness or specification issues. If it identifies no defect, keep the implementation unchanged. Return only the complete final Python class implementation in one ```python code block."
+          }
+        ],
+        "response": {
+          "id": "gen-1797538638-WZiTSEPahM252r98CqGj",
+          "requested_model": "deepseek/deepseek-v4.1-flash-1214",
+          "model": "deepseek/deepseek-v4.1-flash-1214",
+          "provider": "River",
+          "finish_reason": "stop",
+          "content": "```python\nimport sqlite3\n\n\nclass MovieTicketDB:\n    \"\"\"\n    This is a class for movie database operations, which allows for inserting movie information, searching for movie information by name, and deleting movie information by name.\n    \"\"\"\n\n    def __init__(self, db_name):\n        \"\"\"\n        Initializes the MovieTicketDB object with the specified database name.\n        :param db_name: str, the name of the SQLite database.\n        \"\"\"\n        self.connection = sqlite3.connect(db_name)\n        self.cursor = self.connection.cursor()\n        self.create_table()\n\n    def create_table(self):\n        \"\"\"\n        Creates a \"tickets\" table in the database if it does not exist already.Fields include ID of type int, movie name of type str, theater name of type str, seat number of type str, and customer name of type str\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            CREATE TABLE IF NOT EXISTS tickets (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                movie_name TEXT,\n                theater_name TEXT,\n                seat_number TEXT,\n                customer_name TEXT\n            )\n            \"\"\"\n        )\n        self.connection.commit()\n\n    def insert_ticket(self, movie_name, theater_name, seat_number, customer_name):\n        \"\"\"\n        Inserts a new ticket into the \"tickets\" table.\n        :param movie_name: str, the name of the movie.\n        :param theater_name: str, the name of the theater.\n        :param seat_number: str, the seat number.\n        :param customer_name: str, the name of the customer.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            INSERT INTO tickets (movie_name, theater_name, seat_number, customer_name)\n            VALUES (?, ?, ?, ?)\n            \"\"\",\n            (movie_name, theater_name, seat_number, customer_name),\n        )\n        self.connection.commit()\n\n    def search_tickets_by_customer(self, customer_name):\n        \"\"\"\n        Searches for tickets in the \"tickets\" table by customer name.\n        :param customer_name: str, the name of the customer to search for.\n        :return: list of tuples, the rows from the \"tickets\" table that match the search criteria.\n        >>> ticket_db = MovieTicketDB(\"ticket_database.db\")\n        >>> ticket_db.create_table()\n        >>> ticket_db.insert_ticket(\"Movie A\", \"Theater 1\", \"A1\", \"John Doe\")\n        >>> result = ticket_db.search_tickets_by_customer(\"John Doe\")\n        len(result) = 1\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            SELECT * FROM tickets\n            WHERE customer_name = ?\n            \"\"\",\n            (customer_name,),\n        )\n        return self.cursor.fetchall()\n\n    def delete_ticket(self, ticket_id):\n        \"\"\"\n        Deletes a ticket from the \"tickets\" table by ticket ID.\n        :param ticket_id: int, the ID of the ticket to delete.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            DELETE FROM tickets\n            WHERE id = ?\n            \"\"\",\n            (ticket_id,),\n        )\n        self.connection.commit()\n```",
+          "reasoning": "The feedback says spec_match confidence is low (0.41), score 1.6. Let me think about what spec issues might exist.\n\nThe docstring says: \"Creates a \"tickets\" table in the database if it does not exist already. Fields include ID of type int, movie name of type str, theater name of type str, seat number of type str, and customer name of type str\"\n\nMy implementation uses `id INTEGER PRIMARY KEY AUTOINCREMENT`. That's fine. Column names: movie_name, theater_name, seat_number, customer_name. Fine.\n\nPotential issue: the docstring says \"Fields include ID of type int\" — maybe the expected column name is \"id\" or \"ID\"? Ambiguous. Common convention in these tasks is `id INTEGER PRIMARY KEY AUTOINCREMENT`.\n\nAnother potential issue: `search_tickets_by_customer` — should it return all columns? Yes, `SELECT *`.\n\nHmm, maybe the spec_match concern is about the docstring saying \"searching for movie information by name\" in the class docstring, but the method is by customer. That's just the class docstring.\n\nMaybe the issue is that `create_table` is called in `__init__` and also explicitly in the example — that's fine since it's IF NOT EXISTS.\n\nOne thing: the example shows `ticket_db.create_table()` after init, which is redundant but harmless.\n\nCould there be an issue with the `id` column name being expected as `ticket_id`? The delete method takes `ticket_id` and deletes by ticket ID. If the column is named `id`, then `WHERE id = ?` works. But if a test inspects the table schema expecting a column named `ticket_id`... Hmm. The docstring says \"Fields include ID of type int\". \"ID\" suggests column named `id`. I'll keep `id`.\n\nAnother possible spec issue: maybe they expect `search_tickets_by_customer` to return rows including the id. `SELECT *` does that.\n\nMaybe the concern is about closing the connection? Not specified.\n\nPerhaps the spec_match low confidence is just because the judge couldn't verify against hidden tests. The score 1.6 out of 2 is decent.\n\nLet me consider whether to add a `close` method or context manager — not requested.\n\nOne more consideration: `AUTOINCREMENT` requires `INTEGER PRIMARY KEY`. Fine.\n\nI think the implementation is correct. But let me reconsider: maybe the expected table creation uses `id INTEGER PRIMARY KEY` without AUTOINCREMENT — functionally equivalent for tests.\n\nI'll keep it unchanged, perhaps making minor robustness improvements that don't break anything. Actually, the instruction says \"If it identifies no defect, keep the implementation unchanged.\" The feedback doesn't identify a concrete defect. So keep unchanged.\n\nI'll return the same code.",
+          "usage": {
+            "prompt_tokens": 1464,
+            "completion_tokens": 1263,
+            "total_tokens": 2727,
+            "cost": 0.00078192,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00078192,
+              "upstream_inference_prompt_cost": 0.00017568,
+              "upstream_inference_completions_cost": 0.00060624
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 591,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          },
+          "duration_ms": 5547.33,
+          "http_attempts": 1
+        },
+        "code": "import sqlite3\n\n\nclass MovieTicketDB:\n    \"\"\"\n    This is a class for movie database operations, which allows for inserting movie information, searching for movie information by name, and deleting movie information by name.\n    \"\"\"\n\n    def __init__(self, db_name):\n        \"\"\"\n        Initializes the MovieTicketDB object with the specified database name.\n        :param db_name: str, the name of the SQLite database.\n        \"\"\"\n        self.connection = sqlite3.connect(db_name)\n        self.cursor = self.connection.cursor()\n        self.create_table()\n\n    def create_table(self):\n        \"\"\"\n        Creates a \"tickets\" table in the database if it does not exist already.Fields include ID of type int, movie name of type str, theater name of type str, seat number of type str, and customer name of type str\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            CREATE TABLE IF NOT EXISTS tickets (\n                id INTEGER PRIMARY KEY AUTOINCREMENT,\n                movie_name TEXT,\n                theater_name TEXT,\n                seat_number TEXT,\n                customer_name TEXT\n            )\n            \"\"\"\n        )\n        self.connection.commit()\n\n    def insert_ticket(self, movie_name, theater_name, seat_number, customer_name):\n        \"\"\"\n        Inserts a new ticket into the \"tickets\" table.\n        :param movie_name: str, the name of the movie.\n        :param theater_name: str, the name of the theater.\n        :param seat_number: str, the seat number.\n        :param customer_name: str, the name of the customer.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            INSERT INTO tickets (movie_name, theater_name, seat_number, customer_name)\n            VALUES (?, ?, ?, ?)\n            \"\"\",\n            (movie_name, theater_name, seat_number, customer_name),\n        )\n        self.connection.commit()\n\n    def search_tickets_by_customer(self, customer_name):\n        \"\"\"\n        Searches for tickets in the \"tickets\" table by customer name.\n        :param customer_name: str, the name of the customer to search for.\n        :return: list of tuples, the rows from the \"tickets\" table that match the search criteria.\n        >>> ticket_db = MovieTicketDB(\"ticket_database.db\")\n        >>> ticket_db.create_table()\n        >>> ticket_db.insert_ticket(\"Movie A\", \"Theater 1\", \"A1\", \"John Doe\")\n        >>> result = ticket_db.search_tickets_by_customer(\"John Doe\")\n        len(result) = 1\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            SELECT * FROM tickets\n            WHERE customer_name = ?\n            \"\"\",\n            (customer_name,),\n        )\n        return self.cursor.fetchall()\n\n    def delete_ticket(self, ticket_id):\n        \"\"\"\n        Deletes a ticket from the \"tickets\" table by ticket ID.\n        :param ticket_id: int, the ID of the ticket to delete.\n        :return: None\n        \"\"\"\n        self.cursor.execute(\n            \"\"\"\n            DELETE FROM tickets\n            WHERE id = ?\n            \"\"\",\n            (ticket_id,),\n        )\n        self.connection.commit()",
+        "grade": {
+          "passed": true,
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_ms": 297.37,
+          "phase": "unittest",
+          "tests_run": 16,
+          "errors": 0,
+          "failures": 0,
+          "details": {
+            "MovieTicketDBTestInsertTicket": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "MovieTicketDBTestSearchTicketsByCustomer": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "MovieTicketDBTestDeleteTicket": {
+              "testsRun": 5,
+              "errors": 0,
+              "failures": 0
+            },
+            "MovieTicketDBTest": {
+              "testsRun": 1,
+              "errors": 0,
+              "failures": 0
+            }
+          },
+          "error": null
+        },
+        "review": {
+          "model": "typesafe/jev-1.16-20261216",
+          "provider": "openrouter",
+          "duration_ms": 440.08,
+          "usage": {
+            "input_tokens": 2131,
+            "output_tokens": 79,
+            "total_tokens": 2210
+          },
+          "summary": {
+            "action": "escalate",
+            "composite": 0.7845,
+            "safe_to_apply": 0.84,
+            "reason_codes": [
+              "confidence_below_review"
+            ],
+            "limiting_rubrics": [
+              "spec_match"
+            ],
+            "scores": {
+              "correctness": {
+                "score": 1.95,
+                "confidence": 0.92
+              },
+              "spec_match": {
+                "score": 1.6,
+                "confidence": 0.4
+              },
+              "test_gap": {
+                "score": 1.9,
+                "confidence": 0.85
+              },
+              "blast_radius": {
+                "score": 0.04,
+                "confidence": 0.94
+              },
+              "safe_to_apply": 0.84
+            }
+          },
+          "payload": {
+            "tool": "secondjudge_review",
+            "model": "typesafe/jev-1.16-20261216",
+            "model_status": "verified",
+            "provider": "openrouter",
+            "truncated": false,
+            "safe_to_apply": 0.84,
+            "scores": {
+              "correctness": {
+                "score": 1.95,
+                "confidence": 0.92,
+                "probabilities": {
+                  "0": 0.01,
+                  "1": 0.03,
+                  "2": 0.96
+                }
+              },
+              "spec_match": {
+                "score": 1.6,
+                "confidence": 0.4,
+                "probabilities": {
+                  "0": 0.01,
+                  "1": 0.38,
+                  "2": 0.61
+                }
+              },
+              "test_gap": {
+                "score": 1.9,
+                "confidence": 0.85,
+                "probabilities": {
+                  "0": 0.03,
+                  "1": 0.04,
+                  "2": 0.93
+                }
+              },
+              "blast_radius": {
+                "score": 0.04,
+                "confidence": 0.94,
+                "probabilities": {
+                  "0": 0.96,
+                  "1": 0.04,
+                  "2": 0
+                }
+              }
+            },
+            "weights": {
+              "correctness": 0.4,
+              "spec_match": 0.3,
+              "test_gap": 0.15,
+              "blast_radius": 0.15
+            },
+            "thresholds": {
+              "auto_accept": 0.8,
+              "review_at": 0.5,
+              "composite_floor": 0.7
+            },
+            "action": "escalate",
+            "composite": 0.7845,
+            "reason_codes": [
+              "confidence_below_review"
+            ],
+            "limiting_rubrics": [
+              "spec_match"
+            ],
+            "usage": {
+              "input_tokens": 2131,
+              "output_tokens": 79
+            }
+          }
+        }
+      }
+    ],
+    "usage": {
+      "solver": {
+        "calls": 2,
+        "prompt_tokens": 2075,
+        "completion_tokens": 2056,
+        "total_tokens": 4131,
+        "cached_prompt_tokens": 0,
+        "reasoning_tokens": 711,
+        "cost_usd": 0.0010089,
+        "duration_ms": 9604.74
+      },
+      "judge": {
+        "calls": 2,
+        "input_tokens": 4262,
+        "output_tokens": 158,
+        "total_tokens": 4420,
+        "estimated_cost_usd": 0.0001,
+        "duration_ms": 851.44
+      },
+      "grading": {
+        "calls": 2,
+        "duration_ms": 627.45
+      },
+      "total_tokens": 8551,
+      "estimated_total_cost_usd": 0.0011089
+    },
+    "duration_ms": 11088.81
+  },
+  "budget_after_task": {
+    "tokens": 789339,
+    "usd": 0.1764
+  }
+}

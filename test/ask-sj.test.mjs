@@ -48,6 +48,12 @@ test("skill, README, and docs document Ask SJ routing for all thirteen tools", (
   const docs = read("docs/TOOLS.md");
 
   assert.match(skill, /"ask sj"/);
+  const skillFrontmatter = skill.split("---")[1] ?? "";
+  assert.doesNotMatch(
+    skillFrontmatter,
+    /^\s*mcpServers\s*:/m,
+    "skill frontmatter must not spawn a duplicate MCP server",
+  );
   assert.match(readme, /Shortcut: `ask sj`/);
   assert.ok((readme.match(/ask sj/g) ?? []).length >= 13, "README needs an example for every tool");
   for (const name of TOOL_NAMES) {
@@ -55,5 +61,23 @@ test("skill, README, and docs document Ask SJ routing for all thirteen tools", (
     assert.ok(reference.includes(name), `missing ${name} in reference/tools.md`);
     assert.ok(readme.includes(name), `missing ${name} in README.md`);
     assert.ok(docs.includes(name), `missing ${name} in docs/TOOLS.md`);
+  }
+});
+
+test("mid-task decision trigger stays synchronized across agent prompt surfaces", () => {
+  const surfaces = [
+    ["AGENTS.md", read("AGENTS.md"), /before committing to a consequential mid-task choice/i],
+    ["install rule", read("docs/install/README.md"), /Before committing to a consequential next step/i],
+    ["skill", read("skills/secondjudge/SKILL.md"), /consequential mid-task choice/i],
+    ["agent policy", read("skills/secondjudge/reference/agent-policy.md"), /consequential mid-task choice/i],
+    ["tool docs", read("docs/TOOLS.md"), /Use it mid-task/i],
+    ["server instructions", read("src/server.ts"), /Before committing to a consequential mid-task choice/i],
+    ["OpenCode reminder", read("examples/opencode-gate/secondjudge-gate.js"), /Before choosing a consequential next step/i],
+  ];
+
+  for (const [name, text, trigger] of surfaces) {
+    assert.match(text, trigger, `${name} is missing the mid-task decision trigger`);
+    assert.match(text, /secondjudge_decide|call `secondjudge_decide`/, `${name} must route the trigger to secondjudge_decide`);
+    assert.match(text, /deterministic/i, `${name} must preserve the deterministic exemption`);
   }
 });

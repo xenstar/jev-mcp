@@ -23,6 +23,9 @@ if (args[0]?.toLowerCase() === "trajectory-eval") {
 } else if (args[0]?.toLowerCase() === "trajectory-report") {
   const { runTrajectoryReportCli } = await import("./trajectory-hook.js");
   process.exitCode = await runTrajectoryReportCli(args.slice(1));
+} else if (args[0]?.toLowerCase() === "connect") {
+  const { runConnectCli } = await import("./connect.js");
+  process.exitCode = await runConnectCli(args.slice(1));
 } else {
 
 function packageVersion(): string {
@@ -42,13 +45,15 @@ Usage:
   secondjudge-mcp serve           Alias for http
   secondjudge-mcp --http          Legacy flag for http mode
   secondjudge-mcp evidence init|run|verify <directory> <task>   Opt-in Enhanced Verification
-  secondjudge-mcp evidence clean <private-root> [--older-than 7d] [--dry-run]   Remove expired private state
+  secondjudge-mcp evidence clean <private-root> [--older-than 7d] [--dry-run]   Remove expired private state for Done tasks from the reviewed repo root
   secondjudge-mcp trajectory-eval --input <runs.jsonl> [options]
                                   Offline guard report; see trajectory-eval --help
   secondjudge-mcp trajectory-hook [options]
                                   Opt-in post-run Stop hook + mini report; see trajectory-hook --help
   secondjudge-mcp trajectory-report --input <observations.jsonl> [options]
                                   Aggregate hook observations; see trajectory-report --help
+  secondjudge-mcp connect codex [--transport stdio|http] [--start]
+                                  Register one canonical Codex entry using package paths
   secondjudge-mcp --version       Print the package version
   secondjudge-mcp --help          Show this help
 

@@ -102,6 +102,18 @@ function expandHome(value: string, home: string): string {
   return value;
 }
 
+const WINDOWS_ABSOLUTE_RE = /^(?:[A-Za-z]:[\\/]|\\\\)/;
+
+function resolveCrossPlatformPath(base: string, value: string): string {
+  if (path.isAbsolute(value) || WINDOWS_ABSOLUTE_RE.test(value)) return value;
+  if (WINDOWS_ABSOLUTE_RE.test(base)) {
+    const sep = base.includes("\\") && !base.includes("/") ? "\\" : "/";
+    const parts = value.replace(/^[\\/]+/, "").split(/[\\/]+/).filter(Boolean);
+    return [base.replace(/[\\/]+$/, ""), ...parts].join(sep);
+  }
+  return path.resolve(base, value);
+}
+
 export function defaultTrajectoryHookLogPath(home = homedir()): string {
   return path.join(home, ".secondjudge", "trajectory-evaluations.jsonl");
 }
@@ -571,7 +583,7 @@ export async function resolveHookTrajectory(
     typeof payload.cwd === "string" && payload.cwd.trim()
       ? payload.cwd
       : (options.cwd ?? process.cwd());
-  const resolved = path.isAbsolute(expanded) ? expanded : path.resolve(base, expanded);
+  const resolved = resolveCrossPlatformPath(base, expanded);
   const raw = await readText(resolved);
   return parseHookTranscript(raw, transcriptPath, payload.last_assistant_message);
 }

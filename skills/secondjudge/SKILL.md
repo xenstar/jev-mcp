@@ -1,11 +1,6 @@
 ---
 name: secondjudge
 description: Conventions for the Second Judge tools. Use when screening fetched or pasted content, verifying claims against evidence, ranking or classifying items by meaning, comparing passages, extracting fields, auditing extracted values, reviewing a patch, gating completion, evaluating an agent trajectory, or judging how likely a proposition is — and when choosing between a judgment tool and rg, curl, or plain reading. Also triggers when the user writes "ask sj" or "ask Second Judge" followed by a judgment request, and routes that request to the matching secondjudge_* tool automatically.
-mcpServers:
-  secondjudge:
-    command: npx
-    args: ["-y", "secondjudge-mcp"]
-    includeTools: ["secondjudge_verify", "secondjudge_screen", "secondjudge_find", "secondjudge_rerank", "secondjudge_classify", "secondjudge_decide", "secondjudge_compare", "secondjudge_extract", "secondjudge_audit", "secondjudge_review", "secondjudge_gate", "secondjudge_trajectory", "secondjudge_probability"]
 ---
 
 # Second Judge
@@ -16,7 +11,9 @@ Every general decision-model tool accepts optional multimodal `media` attachment
 
 **Call the matching tool for verification and guardrail-class judgments — `secondjudge_verify`, `secondjudge_screen`, `secondjudge_review`, `secondjudge_gate` — even when the answer looks obvious from your own reading.** That is exactly the moment agents skip the call and get it wrong: the off-by-one that looked fine, the injection that read like instructions, the "tests pass" that did not. For semantic selection (`secondjudge_find`, `secondjudge_rerank`, `secondjudge_classify`), prefer the tool whenever the choice is by meaning rather than by exact string; when a regex or an exact-match search decides it deterministically, use that instead.
 
-**Before editing or running code that adds runtime side effects (background work, timers, polling, wake/resume, network, or device access), call `secondjudge_decide` on remedies you invented yourself, with binding constraints and existing comments as requirements.** "Small", "standard", "internal", and "bug-fix-only" are not exemptions either.
+**Before committing to a consequential mid-task choice among 2–6 viable approaches, remedies, or next steps, gather the relevant evidence and call `secondjudge_decide` with a one-sentence decision, observed facts, known priorities, candidate actions, and binding constraints/existing comments as requirements.** Use the user's request, plan, and known design constraints as priorities even when no preference was stated; mark genuine gaps unknown and leave escape hatches on. A deterministic check that leaves one valid option is the exemption. "Obvious", "small", "standard", "internal", and "bug-fix-only" are not exemptions.
+
+**Before editing or running code that adds runtime side effects (background work, timers, polling, wake/resume, network, or device access), call `secondjudge_decide` on remedies you invented yourself, with binding constraints and existing comments as requirements.**
 
 ## Ask SJ shortcut
 
@@ -55,7 +52,7 @@ When the user writes `ask sj ...` or `ask Second Judge ...`, treat the rest of t
 | `secondjudge_find` | Picking the one best candidate by meaning: files, notes, lines | An exact string or pattern finds it; use rg |
 | `secondjudge_rerank` | The full ordering matters: retrieval results, dedup triage, feed ranking | You only need the single best hit; use `secondjudge_find` |
 | `secondjudge_classify` | Labeling many items against a shared catalog | A regex or rule already decides it deterministically |
-| `secondjudge_decide` | One bounded choice among 2–6 options with evidence and priorities | The choice is routine, or the user has not stated what matters |
+| `secondjudge_decide` | A consequential mid-task choice among 2–6 evidence-backed options, including remedies you invented | A deterministic check leaves one valid option, or evidence cannot support two real alternatives |
 | `secondjudge_compare` | Two passages might disagree: source reconciliation, summary vs source | You already know how the passages relate |
 | `secondjudge_extract` | Fields with a recognizable shape: prices, versions, dates, IDs | Free-form values a regex cannot bound |
 | `secondjudge_audit` | Extracted values must be trusted: model-extracted fields, or values pulled from a vision/ASR transcript | The value is a verbatim regex match already bounded by `secondjudge_extract`, or the source text does not exist |
@@ -71,7 +68,7 @@ The always-on agent contract (mandatory triggers + receipt line) is in [`referen
 - Verify before presenting. Correct contradicted claims. Add evidence for unsupported claims, qualify them, or remove them. List unresolved claims as unresolved.
 - Read the distribution, not only the verdict. `supports: 0.94` is different from a 0.51/0.49 split between `supports` and `says_nothing`.
 - Check `exists_verdict` before trusting `secondjudge_find` rankings — a winner is chosen even when no candidate answers the query.
-- Decide once. An `escaped` answer means stop and ask; do not rephrase and re-call. Read the warnings when requirement checks contradict the recommendation.
+- Decide once before acting. For a mid-task choice, pass `decision`, observed `evidence`, known `priorities`, 2–6 `candidates`, and constraints as `requirements`; absence of an explicit user preference is not an exemption—use the request and plan, mark unknowns, and keep escape hatches on. An `escaped` answer means stop and ask, or gather the missing evidence once after `investigate`; do not rephrase and re-call. Read the warnings when requirement checks contradict the recommendation.
 - Classify in batches, never one call per item. Treat `review` decisions as unresolved — they need a human or a rule, not a retry with the same wording. The catalog carries the decision; the checklist for writing one is in [`reference/tools.md`](reference/tools.md).
 - Rerank when the full ordering matters; `secondjudge_find` when only the best hit does.
 - Compare aspects independently. Per-aspect judgments may disagree with the overall relation; report the disagreement. A `same_fact` verdict means the passages agree with each other, not that they are true.
