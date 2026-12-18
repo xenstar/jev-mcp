@@ -79,68 +79,143 @@ function isFollowUpPrompt(text) {
   return false;
 }
 
-function parsePayloadCandidate(value) {
-  if (Array.isArray(value)) {
-    for (const part of value) {
-      const found = parsePayloadCandidate(part && part.text !== undefined ? part.text : part);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (value && typeof value === "object") {
-    if (value.tool === "secondjudge_gate" || value.tool === "secondjudge_verify") return value;
-    if (value.structuredContent && typeof value.structuredContent === "object") return parsePayloadCandidate(value.structuredContent);
-    if (Array.isArray(value.content)) {
-      for (const part of value.content) {
-        const found = parsePayloadCandidate(part && part.text !== undefined ? part.text : part);
-        if (found) return found;
+const MAX_PAYLOAD_TEXT = 500000;
+const PAYLOAD_SKIP_KEYS = /^(args|input|inputs|code|script|command|prompt|messages|system|source|toolcalls)$/i;
+
+function isJudgePayload(value) {
+  return !!value && typeof value === "object" && (value.tool === "secondjudge_gate" || value.tool === "secondjudge_verify");
+}
+
+function parseEmbeddedJson(text, scan) {
+  if (!text || !text.includes("secondjudge_")) return null;
+  let checked = 0;
+  for (const open of ["{", "["]) {
+    let pos = text.indexOf(open);
+    while (pos !== -1 && checked < 64) {
+      const stack = [open === "{" ? "}" : "]"];
+      let inString = false, escaped = false, end = -1;
+      for (let i = pos + 1; i < text.length; i += 1) {
+        const ch = text[i];
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (ch === "\\") escaped = true;
+          else if (ch === '"') inString = false;
+          continue;
+        }
+        if (ch === '"') { inString = true; continue; }
+        if (ch === "{" || ch === "[") stack.push(ch === "{" ? "}" : "]");
+        else if (ch === "}" || ch === "]") {
+          if (stack.pop() !== ch) break;
+          if (stack.length === 0) { end = i + 1; break; }
+        }
+      }
+      if (end > pos) {
+        const fragment = text.slice(pos, end);
+        if (fragment.includes("secondjudge_")) {
+          checked += 1;
+          try {
+            const found = parsePayloadCandidate(JSON.parse(fragment), scan, 0);
+            if (found) return found;
+          } catch { scan.malformed = true; }
+        }
+        pos = text.indexOf(open, end);
+      } else {
+        if (text.slice(pos).includes("secondjudge_")) scan.malformed = true;
+        break;
       }
     }
-    return null;
-  }
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim().replace(/^\u0060\u0060\u0060(?:json)?\s*/i, "").replace(/\s*\u0060\u0060\u0060$/, "");
-  const candidates = [trimmed];
-  // Code Mode output can wrap MCP JSON in logs or prose; inspect embedded objects.
-  const re = /\{\s*"tool"\s*:\s*"secondjudge_(?:gate|verify)"/g;
-  let m;
-  while ((m = re.exec(value))) {
-    let depth = 0, inString = false, escaped = false, end = -1;
-    for (let i = m.index; i < value.length; i += 1) {
-      const ch = value[i];
-      if (inString) {
-        if (escaped) escaped = false;
-        else if (ch === "\\") escaped = true;
-        else if (ch === '"') inString = false;
-      } else if (ch === '"') inString = true;
-      else if (ch === "{") depth += 1;
-      else if (ch === "}") { depth -= 1; if (depth === 0) { end = i + 1; break; } }
-    }
-    if (end > m.index) candidates.push(value.slice(m.index, end));
-  }
-  for (const text of candidates) {
-    try {
-      const parsed = JSON.parse(text);
-      const found = parsePayloadCandidate(parsed);
-      if (found) return found;
-    } catch {}
   }
   return null;
 }
 
-function extractJudgePayload(output) {
-  if (!output || typeof output !== "object") return null;
-  for (const key of ["output", "result", "structuredContent", "text", "content"]) {
-    const found = parsePayloadCandidate(output[key]);
-    if (found) return found;
-  }
-  if (output.result && typeof output.result === "object") {
-    for (const key of ["output", "structuredContent", "content", "text", "value"]) {
-      const found = parsePayloadCandidate(output.result[key]);
+/**
+ * Bounded extraction from tool output only (never args/code). Handles direct
+ * JSON, MCP content blocks, structuredContent, Code Mode "Logs:" wrappers and
+ * JSON arrays that mix payloads with log text. Returns the first complete
+ * gate/verify payload, or null without guessing.
+ */
+function parsePayloadCandidate(value, scan, depth = 0) {
+  if (value == null || depth > 8) return null;
+  scan.nodes += 1;
+  if (scan.nodes > 2000) { scan.malformed = true; return null; }
+  if (Array.isArray(value)) {
+    for (const part of value.slice(0, 128)) {
+      const found = parsePayloadCandidate(part && typeof part === "object" && typeof part.text === "string" && part.type === "text" ? part.text : part, scan, depth + 1);
       if (found) return found;
     }
+    return null;
   }
-  return null;
+  if (typeof value === "object") {
+    if (isJudgePayload(value)) return value;
+    if (scan.seen.has(value)) return null;
+    scan.seen.add(value);
+    for (const key of Object.keys(value)) {
+      if (PAYLOAD_SKIP_KEYS.test(key)) continue;
+      const child = value[key];
+      if (typeof child !== "string" && !Array.isArray(child) && (!child || typeof child !== "object")) continue;
+      const found = parsePayloadCandidate(child, scan, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof value !== "string") return null;
+  scan.sawText = true;
+  let text = value;
+  if (text.length > MAX_PAYLOAD_TEXT) { text = text.slice(0, MAX_PAYLOAD_TEXT); scan.truncated = true; }
+  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  if (!trimmed) return null;
+  const jsonLike = /^[\[{"]/.test(trimmed);
+  try {
+    const parsed = JSON.parse(trimmed);
+    const found = parsePayloadCandidate(parsed, scan, depth + 1);
+    if (found) return found;
+  } catch {
+    if (jsonLike) scan.malformed = true;
+  }
+  if (trimmed.includes("\n") && trimmed.length < 200000) {
+    for (const line of trimmed.split(/\r?\n/).slice(0, 400)) {
+      const t = line.trim();
+      if (!/^[\[{]/.test(t)) continue;
+      try {
+        const found = parsePayloadCandidate(JSON.parse(t), scan, depth + 1);
+        if (found) return found;
+      } catch { scan.malformed = true; }
+    }
+  }
+  return parseEmbeddedJson(text, scan);
+}
+
+function inspectJudgeResult(output) {
+  const scan = { nodes: 0, sawText: false, malformed: false, truncated: false, seen: new WeakSet() };
+  let sawOutput = false;
+  const roots = [];
+  if (typeof output === "string") { sawOutput = !!output.trim(); roots.push(output); }
+  else if (Array.isArray(output)) { sawOutput = output.length > 0; roots.push(output); }
+  else if (output && typeof output === "object") {
+    // The adapter wraps the OpenCode tool result as { args, output, result }.
+    // Only result/output/content carry returned data; args is intentionally ignored.
+    roots.push(output.result, output.output, output.structuredContent, output.text, output.content, output.value);
+    sawOutput = roots.some((v) => v != null && v !== "");
+  }
+  let payload = null;
+  for (const root of roots) {
+    if (root == null) continue;
+    payload = parsePayloadCandidate(root, scan, 0);
+    if (payload) break;
+  }
+  let diagnostic = null;
+  if (!payload) {
+    if (!sawOutput) diagnostic = "missing_result_output";
+    else if (scan.truncated) diagnostic = "truncated_result_output";
+    else if (scan.malformed) diagnostic = "malformed_result_payload";
+    else if (!scan.sawText) diagnostic = "unrecognized_result_shape";
+    else diagnostic = "no_embedded_judge_payload";
+  }
+  return { payload, diagnostic, sawOutput, sawText: scan.sawText, truncated: scan.truncated };
+}
+
+function extractJudgePayload(output) {
+  return inspectJudgeResult(output).payload;
 }
 
 /**
@@ -149,8 +224,9 @@ function extractJudgePayload(output) {
  * malformed/missing output, review/escalate, or unsupported claim never does.
  */
 function judgeAcceptance(kind, output) {
-  const payload = extractJudgePayload(output);
-  if (!payload) return { accepted: false, reason: "missing_or_malformed_result" };
+  const inspected = inspectJudgeResult(output);
+  const payload = inspected.payload;
+  if (!payload) return { accepted: false, reason: "missing_or_malformed_result", diagnostic: inspected.diagnostic };
   if (kind === "gate") {
     if (payload.tool !== "secondjudge_gate") return { accepted: false, reason: "wrong_tool_result" };
     if (payload.error) return { accepted: false, reason: "error_result" };
@@ -491,7 +567,7 @@ async function SecondJudgeGatePlugin(ctx) {
           audit({ type: "decision_call", sessionID: sid, tool });
         } else if (judgeKind === "gate" || judgeKind === "verify") {
           const acceptance = judgeAcceptance(judgeKind, output);
-          audit({ type: "judge_result", sessionID: sid, tool, kind: judgeKind, accepted: acceptance.accepted, reason: acceptance.reason });
+          audit({ type: "judge_result", sessionID: sid, tool, kind: judgeKind, accepted: acceptance.accepted, reason: acceptance.reason, ...(acceptance.diagnostic ? { diagnostic: acceptance.diagnostic } : {}) });
           // Only an applicable accepted completion check clears the reminder.
           if (acceptance.accepted) st.judgedSinceDirty = true;
         }
@@ -621,6 +697,7 @@ SecondJudgeGatePlugin._internals = {
   VERIFY_TOOL_RE,
   detectJudgeKind,
   extractJudgePayload,
+  inspectJudgeResult,
   judgeAcceptance,
   extractUserPrompt,
   taskGuardEnabled,
