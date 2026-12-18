@@ -9,6 +9,10 @@ const MAX_TEXT = 500;
 const MAX_STEP_TEXT = 180;
 const MAX_OBJECTIVE = 800;
 const DEFAULT_MAX_STEPS = 24;
+const RECOVERY_WINDOW_STEPS = 6;
+const MAX_OPEN_WARNINGS = 8;
+const MAX_WARNING_HISTORY = 16;
+const MAX_WARNING_OUTBOX = 32;
 
 function clip(value, max = MAX_TEXT) {
   const text = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
@@ -93,6 +97,12 @@ function createTaskGuard(options = {}) {
     lastFailureKey: null,
     totalSteps: 0,
     decisions: 0,
+    warningSeq: 0,
+    warnings: [],
+    warningHistory: [],
+    warningOutbox: [],
+    lastDetectedId: null,
+    lastDelivered: null,
   };
   for (const c of (options.constraints || []).slice(0, 12)) {
     const text = cleanText(c, 200);
@@ -132,6 +142,10 @@ function resetTask(state, options = {}) {
 }
 
 function resetProgress(state) {
+  closeOpenWarnings(state, "objective_changed");
+  state.warningHistory = [];
+  state.lastDelivered = null;
+  state.lastDetectedId = null;
   state.steps = [];
   state.seen = [];
   state.advisories = [];
@@ -140,12 +154,178 @@ function resetProgress(state) {
   state.epoch += 1;
 }
 
+function actionBase(tool, args) {
+  const name = cleanText(tool || "tool", 40).toLowerCase();
+  return cleanText(name + "|" + argumentSignature(args), 320);
+}
+
 function observationKey(obs) {
   const tool = cleanText(obs.tool || "tool", 40).toLowerCase();
   const args = argumentSignature(obs.args);
   const ok = obs.ok !== false;
   const err = ok ? "" : errorExcerpt(obs.output);
   return cleanText([tool, args, ok ? "ok" : "error", err].join("|"), 320);
+}
+
+function warningSignature(type, baseKeys) {
+  return cleanText(type + "|" + baseKeys.slice().sort().join(","), 400);
+}
+
+function pushWarningOutbox(state, event) {
+  state.warningOutbox.push({ ...event, step: state.totalSteps });
+  if (state.warningOutbox.length > MAX_WARNING_OUTBOX) {
+    state.warningOutbox.splice(0, state.warningOutbox.length - MAX_WARNING_OUTBOX);
+  }
+}
+
+function findPriorWarning(state, signature) {
+  for (let i = state.warnings.length - 1; i >= 0; i -= 1) {
+    if (state.warnings[i].signature === signature) return { warning: state.warnings[i], active: true };
+  }
+  for (let i = state.warningHistory.length - 1; i >= 0; i -= 1) {
+    if (state.warningHistory[i].signature === signature) return { warning: state.warningHistory[i], active: false };
+  }
+  return null;
+}
+
+function closeWarning(state, warning, status, reason = null) {
+  const index = state.warnings.indexOf(warning);
+  if (index === -1) return null;
+  state.warnings.splice(index, 1);
+  warning.status = status;
+  warning.reason = reason;
+  warning.closedStep = state.totalSteps;
+  state.warningHistory.push({
+    id: warning.id,
+    signature: warning.signature,
+    type: warning.type,
+    source: warning.source,
+    status,
+    reason,
+    detectedStep: warning.detectedStep,
+    deliveredStep: warning.deliveredStep,
+    closedStep: state.totalSteps,
+    recurrentOf: warning.recurrentOf || null,
+  });
+  if (state.warningHistory.length > MAX_WARNING_HISTORY) {
+    state.warningHistory.splice(0, state.warningHistory.length - MAX_WARNING_HISTORY);
+  }
+  pushWarningOutbox(state, {
+    kind: "outcome",
+    id: warning.id,
+    status,
+    reason,
+    warningType: warning.type,
+    source: warning.source,
+    windowSteps: warning.windowSteps,
+    changedApproach: !!warning.changedApproach,
+  });
+  return warning;
+}
+
+/** Record a detected anomaly. No raw command or prompt text is stored in the event. */
+function recordDetection(state, info = {}) {
+  const type = cleanText(info.type || "warning", 80);
+  const baseKeys = Array.from(new Set((info.baseKeys || []).map((x) => cleanText(x, 320)).filter(Boolean))).slice(0, 6);
+  const signature = warningSignature(type, baseKeys);
+  const prior = findPriorWarning(state, signature);
+  let recurrentOf = null;
+  if (prior) {
+    recurrentOf = prior.warning.id;
+    if (prior.active) {
+      const wasDelivered = !!prior.warning.deliveredStep;
+      closeWarning(state, prior.warning, wasDelivered ? "recurrence" : "inconclusive", wasDelivered ? "same_anomaly_warned_again" : "superseded_before_delivery");
+    }
+  }
+  if (state.warnings.length >= MAX_OPEN_WARNINGS) closeWarning(state, state.warnings[0], "inconclusive", "too_many_open_warnings");
+  const warning = {
+    id: "w" + (state.warningSeq += 1),
+    type,
+    source: cleanText(info.source || "local", 20),
+    tool: info.tool ? cleanText(info.tool, 40).toLowerCase() : null,
+    baseKeys,
+    signature,
+    detectedStep: state.totalSteps,
+    deliveredStep: null,
+    remaining: 0,
+    windowSteps: RECOVERY_WINDOW_STEPS,
+    changedApproach: false,
+    repeatAnomaly: 0,
+    status: "detected",
+    recurrentOf,
+  };
+  state.warnings.push(warning);
+  state.lastDetectedId = warning.id;
+  return warning;
+}
+
+function lastDetection(state) {
+  return state.warnings.find((w) => w.id === state.lastDetectedId) || null;
+}
+
+/** Mark a warning as actually injected into model context. */
+function markWarningDelivered(state, id) {
+  const warning = state.warnings.find((w) => w.id === id && w.status === "detected");
+  if (!warning) return null;
+  warning.status = "delivered";
+  warning.deliveredStep = state.totalSteps;
+  warning.remaining = RECOVERY_WINDOW_STEPS;
+  state.lastDelivered = { id: warning.id, warningType: warning.type, source: warning.source, step: state.totalSteps };
+  pushWarningOutbox(state, {
+    kind: "delivered",
+    id: warning.id,
+    warningType: warning.type,
+    source: warning.source,
+  });
+  return warning;
+}
+
+function lastDeliveredWarning(state) {
+  return state.lastDelivered || null;
+}
+
+function evaluateDeliveredWarnings(state, obs) {
+  for (const warning of [...state.warnings]) {
+    if (warning.status !== "delivered") continue;
+    const relevantBase = warning.baseKeys.includes(obs.base);
+    if (!relevantBase) warning.changedApproach = true;
+    if (warning.changedApproach && obs.ok && relevantBase) {
+      closeWarning(state, warning, "recovered", "changed_approach_then_relevant_success");
+      continue;
+    }
+    if (!warning.changedApproach && relevantBase && (warning.type === "cycle" || !obs.ok)) {
+      warning.repeatAnomaly += 1;
+      if (warning.repeatAnomaly >= 2) {
+        closeWarning(state, warning, "continued_loop", "repeated_anomaly_after_warning");
+        continue;
+      }
+    }
+    warning.remaining -= 1;
+    if (warning.remaining <= 0) closeWarning(state, warning, "inconclusive", "window_expired");
+  }
+}
+
+function closeOpenWarnings(state, reason = "session_idle") {
+  for (const warning of [...state.warnings]) closeWarning(state, warning, "inconclusive", reason);
+}
+
+function drainWarningEvents(state) {
+  return state.warningOutbox.splice(0, state.warningOutbox.length);
+}
+
+function warningSummary(state) {
+  const counts = { detected: 0, delivered: 0, recovered: 0, continued_loop: 0, recurrence: 0, inconclusive: 0 };
+  for (const h of state.warningHistory) {
+    if (h.status === "recovered") counts.recovered += 1;
+    else if (h.status === "continued_loop") counts.continued_loop += 1;
+    else if (h.status === "recurrence") counts.recurrence += 1;
+    else counts.inconclusive += 1;
+    if (h.deliveredStep) counts.delivered += 1;
+  }
+  counts.open = state.warnings.length;
+  counts.detected = state.warningHistory.length + state.warnings.length;
+  counts.recurrent = state.warningHistory.filter((h) => h.recurrentOf).length + state.warnings.filter((w) => w.recurrentOf).length;
+  return counts;
 }
 
 function isCycle(keys) {
@@ -170,13 +350,14 @@ function isCycle(keys) {
  */
 function observeToolResult(state, obs = {}) {
   const tool = cleanText(obs.tool || "tool", 40).toLowerCase();
+  const base = actionBase(tool, obs.args);
   const key = observationKey(obs);
   const ok = obs.ok !== false;
   const explicitProgress = obs.progress === true;
   const previousKeys = state.steps.filter((s) => s.key === key).length;
   const progressed = explicitProgress || (ok && previousKeys === 0);
   state.totalSteps += 1;
-  state.steps.push({ key, tool, ok, at: state.totalSteps });
+  state.steps.push({ key, base, tool, ok, at: state.totalSteps });
   if (state.steps.length > 24) state.steps.splice(0, state.steps.length - 24);
   state.seen.push(key);
   if (state.seen.length > 12) state.seen.splice(0, state.seen.length - 12);
@@ -189,8 +370,12 @@ function observeToolResult(state, obs = {}) {
     state.seen = [key];
   }
 
+  // Evaluate already-delivered warnings against this post-delivery observation.
+  evaluateDeliveredWarnings(state, { key, base, tool, ok });
+
   let type = null;
   let detail = "";
+  let cycleUnit = 0;
   if (!ok) {
     if (key === state.lastFailureKey) state.failureStreak += 1;
     else { state.failureStreak = 1; state.lastFailureKey = key; }
@@ -201,6 +386,7 @@ function observeToolResult(state, obs = {}) {
       const unit = isCycle(state.seen);
       if (unit) {
         type = "cycle";
+        cycleUnit = unit;
         detail = `A repeating ${unit}-step cycle has produced no progress. Stop alternating approaches and gather new evidence or reconsider the plan.`;
       }
     }
@@ -208,14 +394,20 @@ function observeToolResult(state, obs = {}) {
     const unit = isCycle(state.seen);
     if (unit && state.totalSteps >= unit * 2) {
       type = "cycle";
+      cycleUnit = unit;
       detail = `The same ${unit}-step action cycle repeated without new state. Confirm each attempt is changing something before continuing.`;
     }
   }
   if (!type) return null;
-  const advisoryKey = `${state.epoch}:${type}:${key}`;
+  const unit = cycleUnit || 1;
+  const baseKeys = type === "cycle"
+    ? state.steps.slice(Math.max(0, state.steps.length - unit)).map((s) => s.base)
+    : [base];
+  const advisoryKey = `${state.epoch}:${type}:${baseKeys.slice().sort().join(",")}`;
   if (state.advisories.includes(advisoryKey)) return null;
   state.advisories.push(advisoryKey);
   if (state.advisories.length > 20) state.advisories.splice(0, state.advisories.length - 20);
+  recordDetection(state, { type, source: obs.source || "local", tool, baseKeys });
   const objective = state.objective ? ` Objective: ${cleanText(state.objective, 200)}` : "";
   return `[Second Judge Task Guard] ${detail}${objective} This is advisory; continue based on evidence, not repeated warnings.`;
 }
@@ -269,5 +461,14 @@ module.exports = {
   noteDecisionCheck,
   parseTaskDefinition,
   observationKey,
+  actionBase,
   isCycle,
+  RECOVERY_WINDOW_STEPS,
+  recordDetection,
+  lastDetection,
+  markWarningDelivered,
+  lastDeliveredWarning,
+  closeOpenWarnings,
+  drainWarningEvents,
+  warningSummary,
 };
