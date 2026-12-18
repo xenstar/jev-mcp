@@ -312,6 +312,42 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   assert.equal(aborted, true);
 });
 
+test("2.x setup(ctx) treats non-zero shell exits as failures for Task Guard advisories", async () => {
+  const root = makeProject("v2guard");
+  fs.mkdirSync(path.join(root, ".secondjudge"), { recursive: true });
+  fs.writeFileSync(path.join(root, ".secondjudge", "task.json"), JSON.stringify({ objective: "Test guard" }), "utf8");
+  const previous = process.env.SECONDJUDGE_TASK_GUARD;
+  process.env.SECONDJUDGE_TASK_GUARD = "1";
+  try {
+    const toolHooks = new Map();
+    const ctx = {
+      directory: root,
+      tool: { hook: async (name, cb) => { toolHooks.set(name, cb); } },
+    };
+    await plugin.setup(ctx);
+    const afterHook = toolHooks.get("execute.after");
+    const failure = {
+      tool: "shell",
+      sessionID: "s-v2-guard",
+      status: "completed",
+      input: { command: "Get-Content .\\missing.txt" },
+      result: {
+        output: { exitCode: 1, wallTimeSeconds: 0.1, output: "missing" },
+        content: [{ type: "text", text: "missing" }, { type: "text", text: "Exit code: 1" }],
+        metadata: { status: "completed", truncated: false, exit: 1 },
+      },
+    };
+    for (let i = 0; i < 3; i += 1) await afterHook(failure);
+    const advisories = readAudit().filter((r) => r.type === "task_guard_advisory" && r.sessionID === "s-v2-guard");
+    assert.equal(advisories.length, 1);
+    assert.equal(advisories[0].source, "local");
+    assert.match(advisories[0].text, /3 identical failing attempts/);
+  } finally {
+    if (previous === undefined) delete process.env.SECONDJUDGE_TASK_GUARD;
+    else process.env.SECONDJUDGE_TASK_GUARD = previous;
+  }
+});
+
 test("2.x setup(ctx) injects DoD after backlog init and is a no-op for a non-2.x ctx", async () => {
   let result;
   assert.equal(await plugin.setup({}), undefined);
