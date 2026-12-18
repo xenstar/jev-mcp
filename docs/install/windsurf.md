@@ -21,7 +21,7 @@ Before installing, check `node --version`. If Node.js is missing or older than 2
 
 Confirm whether the config path above exists and whether it should be user-scope or project-scope; if it is ambiguous or missing, ask me before creating a new file.
 
-Default to Jev 1.16 on OpenRouter: `mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+Default to Jev 1.16 on OpenRouter: `mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp@latest"]`,
 and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-1.16.0`, and
 `OPENROUTER_API_KEY=${env:OPENROUTER_API_KEY}`.
 
@@ -46,7 +46,7 @@ Set `OPENROUTER_API_KEY` in the environment Windsurf launches from, then merge t
   "mcpServers": {
     "secondjudge": {
       "command": "npx",
-      "args": ["-y", "secondjudge-mcp"],
+      "args": ["-y", "secondjudge-mcp@latest"],
       "env": {
         "OPENROUTER_API_KEY": "${env:OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",

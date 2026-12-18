@@ -20,7 +20,7 @@ Install the package globally once, then let the package register its own stable
 paths with Codex:
 
 ```powershell
-npm install -g secondjudge-mcp
+npm install -g secondjudge-mcp@latest
 secondjudge-mcp connect codex
 ```
 
@@ -32,9 +32,14 @@ provider/model on an existing canonical entry, and is safe to run again. Use
 alias is present, `connect` removes only an entry proven to belong to Second
 Judge; it refuses to overwrite an unrecognized entry named `secondjudge`.
 
-Run it from a global install (`npm install -g secondjudge-mcp`), not from an
+Run it from a global install (`npm install -g secondjudge-mcp@latest`), not from an
 ephemeral `npx` cache. The global package path stays stable across Codex
-restarts and package upgrades.
+restarts and package upgrades. To update the global install later, run
+`secondjudge-mcp update --check` and `secondjudge-mcp update`; `update`
+restarts a running default Windows HTTP task (`SecondJudge-HttpMCP`) and
+refreshes existing copied skill folders. For a custom HTTP task name or port,
+rerun `secondjudge-mcp connect codex --transport http --start` or the packaged
+installer after updating.
 
 ## Windows shared HTTP option
 
@@ -42,7 +47,7 @@ Use this option when several Codex windows or other local clients should share
 one long-running server:
 
 ```powershell
-npm install -g secondjudge-mcp
+npm install -g secondjudge-mcp@latest
 secondjudge-mcp connect codex --transport http --start
 ```
 
@@ -57,7 +62,7 @@ restart the managed task after changing it; the secret is not written to the
 task, script, or logs.
 
 HTTP setup is Windows-only. On macOS/Linux, use stdio or run
-`npx -y secondjudge-mcp --http` under your own process manager.
+`npx -y secondjudge-mcp@latest --http` under your own process manager.
 
 ## Completion gate plugin (optional)
 
@@ -97,7 +102,7 @@ First check `node --version`. If Node.js is missing or older than 22, install No
 
 Check `codex mcp list` first. Do not overwrite an unrecognized entry named `secondjudge`. Then run:
 
-`npm install -g secondjudge-mcp`
+`npm install -g secondjudge-mcp@latest`
 
 `secondjudge-mcp connect codex`
 
@@ -118,7 +123,7 @@ and `env_vars` entry. To register manually, add this to `~/.codex/config.toml`:
 ```toml
 [mcp_servers.secondjudge]
 command = "npx"
-args = ["-y", "secondjudge-mcp"]
+args = ["-y", "secondjudge-mcp@latest"]
 env_vars = ["OPENROUTER_API_KEY"]
 
 [mcp_servers.secondjudge.env]
@@ -131,7 +136,7 @@ Set `OPENROUTER_API_KEY` in your user environment before starting Codex. If you 
 The direct CLI equivalent for the entry is:
 
 ```bash
-codex mcp add secondjudge --env SECONDJUDGE_PROVIDER=openrouter --env SECONDJUDGE_MCP_MODEL=jev-1.16.0 -- npx -y secondjudge-mcp
+codex mcp add secondjudge --env SECONDJUDGE_PROVIDER=openrouter --env SECONDJUDGE_MCP_MODEL=jev-1.16.0 -- npx -y secondjudge-mcp@latest
 ```
 
 After using the raw CLI, add `env_vars = ["OPENROUTER_API_KEY"]` to the generated entry; `connect` performs this small update for you.

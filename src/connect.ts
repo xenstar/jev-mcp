@@ -237,7 +237,7 @@ export async function runConnectCodex(options: ConnectCodexOptions = {}): Promis
   const packageRoot = options.packageRoot ?? fileURLToPath(new URL("..", import.meta.url));
   const entryPath = options.entryPath ?? fileURLToPath(new URL("./index.js", import.meta.url));
   if (transportKind === "stdio" && /(^|[\\/])_npx([\\/]|$)/i.test(entryPath)) {
-    err("This command is running from an ephemeral npx cache. Run `npm install -g secondjudge-mcp`, then run `secondjudge-mcp connect codex`.\n");
+    err("This command is running from an ephemeral npx cache. Run `npm install -g secondjudge-mcp@latest`, then run `secondjudge-mcp connect codex`.\n");
     return 1;
   }
 

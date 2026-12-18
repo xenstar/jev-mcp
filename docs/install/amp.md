@@ -18,7 +18,7 @@ Before installing, check `node --version`. If Node.js is missing or older than 2
 
 Confirm whether the config path above exists and whether it should be user-scope or project-scope; if it is ambiguous or missing, ask me before creating a new file.
 
-Default to Jev 1.16 on OpenRouter: `amp.mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp"]`,
+Default to Jev 1.16 on OpenRouter: `amp.mcpServers.secondjudge` with command `npx`, args `["-y", "secondjudge-mcp@latest"]`,
 and env `SECONDJUDGE_PROVIDER=openrouter`, `SECONDJUDGE_MCP_MODEL=jev-1.16.0`, and
 `OPENROUTER_API_KEY=${OPENROUTER_API_KEY}`.
 
@@ -43,7 +43,7 @@ Set `OPENROUTER_API_KEY` in the environment Amp launches from, then merge this i
   "amp.mcpServers": {
     "secondjudge": {
       "command": "npx",
-      "args": ["-y", "secondjudge-mcp"],
+      "args": ["-y", "secondjudge-mcp@latest"],
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
@@ -54,7 +54,7 @@ Set `OPENROUTER_API_KEY` in the environment Amp launches from, then merge this i
 }
 ```
 
-`amp mcp add secondjudge -- npx -y secondjudge-mcp` creates the basic entry, but you still need the environment variables above in the settings file or inherited environment.
+`amp mcp add secondjudge -- npx -y secondjudge-mcp@latest` creates the basic entry, but you still need the environment variables above in the settings file or inherited environment.
 
 ## Verify
 

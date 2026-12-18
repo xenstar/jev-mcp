@@ -110,7 +110,7 @@ Add a `Stop` hook to `.claude/settings.json` (project) or
         "hooks": [
           {
             "type": "command",
-            "command": "npx -y secondjudge-mcp trajectory-hook",
+            "command": "npx -y secondjudge-mcp@latest trajectory-hook",
             "timeout": 140
           }
         ]
@@ -137,7 +137,7 @@ Codex uses the same `Stop` hook wire format. Add the hook to
         "hooks": [
           {
             "type": "command",
-            "command": "npx -y secondjudge-mcp trajectory-hook",
+            "command": "npx -y secondjudge-mcp@latest trajectory-hook",
             "timeout": 140
           }
         ]

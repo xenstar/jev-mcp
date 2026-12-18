@@ -18,7 +18,7 @@
 
 The default setup uses **Jev 1.16 on OpenRouter**:
 
-- MCP command: `npx -y secondjudge-mcp`
+- MCP command: `npx -y secondjudge-mcp@latest`
 - Provider: `openrouter`
 - Model: `jev-1.16.0` (OpenRouter slug `typesafe/jev-1.16`)
 - Credential: `OPENROUTER_API_KEY` — create one at https://openrouter.ai/settings/keys
@@ -53,7 +53,7 @@ Use this flow whether the user installs now or asks to reconfigure later.
    - Prefer storing the key once as a user environment variable and referencing it from the harness config when that harness supports environment references. Otherwise write it only to a user-scoped config with user-only file permissions; never write keys to a project file that can be committed.
    - Clear the clipboard after saving when convenient.
    - If clipboard reading is unavailable or denied, ask the user to set `OPENROUTER_API_KEY` themselves through their OS or harness secret UI, then tell you when it is set. Never fall back to asking for the key in chat.
-4. **Write the MCP entry.** Register server name `secondjudge`, command `npx`, args `["-y", "secondjudge-mcp"]`, and the environment below. Merge into the existing config; do not replace unrelated MCP servers. Validate JSON/TOML before finishing.
+4. **Write the MCP entry.** Register server name `secondjudge`, command `npx`, args `["-y", "secondjudge-mcp@latest"]`, and the environment below. Merge into the existing config; do not replace unrelated MCP servers. Validate JSON/TOML before finishing.
 5. **Restart or reload the harness.** New environment variables and MCP entries usually require a new session or full harness restart.
 6. **Verify with a live call.** Confirm the server exposes the 13 `secondjudge_*` tools (12 general tools plus the optional `secondjudge_trajectory`), then ask the agent to call `secondjudge_probability` or `secondjudge_verify` once. Report the returned `model`, `model_status`, `provider`, and `usage`. If the tools are missing or auth fails, check the config scope/path, environment propagation, and that the user restarted the harness.
 7. **Install the calling rule and skill.** Append the agent rule block from [Default agent rule](#default-agent-rule-make-second-judge-get-called) to the harness's existing default agent instruction file without overwriting existing instructions, wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If the markers already exist, update the rule between them in place instead of adding a duplicate. Copy the whole `skills/secondjudge` folder (`SKILL.md`, `reference/tools.md`, `reference/agent-policy.md`) into the harness's skills directory when supported (for example `~/.agents/skills/secondjudge`), replacing any older copy rather than duplicating it. Confirm the agent has the `ask sj` shortcut available and that the rule includes the truthful receipt contract (approved only when the matching tool actually ran and accepted; `Not checked` otherwise; deterministic checks are evidence, not an approval). If the harness has no writable instruction file or skills directory, report that and show the user the exact rule and skill path to add manually.
@@ -146,6 +146,18 @@ If the user chooses something other than Jev 1.16 on OpenRouter, walk through th
 
 See [docs/CONFIGURATION.md](../CONFIGURATION.md) for full provider details, model statuses, and timeout/retry settings.
 
+## Updating Second Judge
+
+- **npx configs:** use `npx -y secondjudge-mcp@latest`. Each fresh stdio launch resolves the latest release; restart or reload the harness after a release. Change older unpinned `npx -y secondjudge-mcp` entries to include `@latest` so restarts do not reuse an old npx cache entry.
+- **Global installs:** upgrade the package with `npm install -g secondjudge-mcp@latest`, or use the package's updater:
+
+```bash
+secondjudge-mcp update --check   # read-only version check; add --json for scripts
+secondjudge-mcp update           # upgrade a global install and refresh managed copies
+```
+
+`update --check` reads the npm registry with a bounded timeout and prints installed/latest versions without changing files or installing. `update` refuses to modify ephemeral npx caches or local checkouts (update the config or git checkout instead), runs `npm install -g secondjudge-mcp@latest`, verifies the installed version, refreshes existing copied `secondjudge` skill folders under `~/.agents/skills`, `~/.codex/skills`, `~/.claude/skills`, `~/.cursor/skills`, `~/.opencode/skills`, and `~/.config/opencode/skills`, and stops/restarts a running default Windows HTTP task (`SecondJudge-HttpMCP`) so it loads the new package. A stopped task loads the new version on next start; custom task names or ports should be refreshed with `secondjudge-mcp connect codex --transport http --start` or the packaged installer. There is no background updater, polling, or telemetry.
+
 ## Changing provider, model, or key later
 
 Users can ask their agent to “change Second Judge to `<provider/model>`” at any time:
@@ -162,7 +174,7 @@ For one shared process across multiple harnesses, start the server with the same
 ```bash
 # Set OPENROUTER_API_KEY, SECONDJUDGE_PROVIDER=openrouter, and
 # SECONDJUDGE_MCP_MODEL=jev-1.16.0 in the environment first.
-npx -y secondjudge-mcp --http
+npx -y secondjudge-mcp@latest --http
 ```
 
 It serves MCP at `http://127.0.0.1:8080/mcp` with `PORT` defaulting to `8080` and exposes `/health`. To bind beyond localhost, set `HOST` explicitly and set `SECONDJUDGE_MCP_AUTH_TOKEN`; see [docs/CONFIGURATION.md](../CONFIGURATION.md) for transport details. Then configure the harness to use the remote URL instead of the stdio command.
@@ -173,7 +185,7 @@ From an ordinary global install, set the provider key in your user environment
 (for example `OPENROUTER_API_KEY`), then run the package's own connect flow:
 
 ```powershell
-npm install -g secondjudge-mcp
+npm install -g secondjudge-mcp@latest
 secondjudge-mcp connect codex --transport http --start
 ```
 

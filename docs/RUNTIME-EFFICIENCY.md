@@ -96,7 +96,7 @@ stdio process per user when clients permit it.
 ## Single documented install path
 
 ```bash
-npm install -g secondjudge-mcp
+npm install -g secondjudge-mcp@latest
 secondjudge-mcp --help
 ```
 
