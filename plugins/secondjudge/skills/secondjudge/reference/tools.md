@@ -2,6 +2,8 @@
 
 One block per tool: arguments that matter, output shape, defaults, limits, failure modes. Argument names are exact - unknown or misspelled arguments are rejected, not dropped. The live MCP tool schema in your client is the complete, current call shape; this reference is the working map.
 
+**Invocation path:** where your harness exposes MCP tools directly, use the bare names in this reference (for example `secondjudge_gate`). In a Code Mode runtime such as OpenCode's `execute`, call the namespaced path `tools.secondjudge.<tool>` (for example `tools.secondjudge.secondjudge_gate`); bare names fail with `Unknown tool` there.
+
 ## Ask SJ shortcut
 
 The user can prefix any judgment request with `ask sj` or `ask Second Judge`. Route the natural-language request to the matching tool below, derive arguments from the message and available context, and call it without asking the user to name a tool. If a required input is missing or the desired output is genuinely ambiguous, ask one concise clarifying question. This is a shortcut over the same thirteen tools, not a separate tool of its own.
