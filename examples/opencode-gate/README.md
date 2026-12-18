@@ -15,6 +15,7 @@ Optional OpenCode plugin + commands that surface Second Judge earlier at decisio
 - `verify.md` — `/verify`: collect the diff, real test output, and claims; call `secondjudge_gate` or `secondjudge_verify`; report unresolved items and print the receipt.
 - `finish-task.md` — `/finish-task <ID>`: gate a Backlog task, and only on auto-accept append the receipt, check proven AC/DoD items, add `--final-summary`, then mark Done.
 - `secondjudge-audit.ps1` — summarize `secondjudge-audit.jsonl`: session ends, judge calls, blocked transitions, unjudged rate.
+- `task-guard-report.js` — offline aggregate outcome summary and manual false-positive review by warning ID. Reads the same local audit log; no per-project config, no model calls.
 
 ## Task Guard (on by default, prompt-driven)
 
@@ -28,6 +29,28 @@ Task Guard watches every OpenCode session once the plugin files are installed; n
 - Local advisories fire once per anomaly epoch: three identical failing observations (including non-zero shell exits on OpenCode 2.x), or a repeating 2/3-step action cycle. A new successful action or changed objective counts as progress and allows future advice. State is bounded (24 observations, 12 seen keys, truncated/redacted strings) and lives in plugin memory, so context compaction does not erase it; `session.deleted` does.
 - Drift requests contain only the compact redacted objective plus the last six observation signatures, never the full transcript. Every request, retry, failed attempt and token count is charged to the same per-session budget; outages fail closed with no fabricated advice. Results are advisory text only and never execute corrections or trigger correction loops.
 - After a warning is actually injected into context, Task Guard follows the next **6 observed tool results** in the same objective (no extra model calls). `task_guard_warning_delivered` records delivery separately from `task_guard_advisory` detection; `task_guard_warning_outcome` records `recovered` only after a changed approach followed by a successful relevant retry (same tool and action signature as the warned anomaly). Two repeated anomaly observations without a changed approach record `continued_loop`; ending the window, redirecting the objective or `session.idle` records `inconclusive`. An unrelated success never proves recovery. A later warning for the same anomaly records `recurrentOf`. Later gate/verify results are correlated separately as `task_guard_verification` and do not themselves count as recovery. Warning state is bounded per session (8 open, 16 history, 32 queued events); audit events record IDs, type, source and bounded counts, not commands or raw prompt text.
+
+### Local outcome summary (no extra setup or model calls)
+
+`task-guard-report.js` reads `~/.config/opencode/secondjudge-audit.jsonl` by default and prints counts only — never prompt text, command text, advisory text, secrets or review notes:
+
+```powershell
+node .\task-guard-report.js                         # text summary
+node .\task-guard-report.js --json                  # full aggregate JSON
+node .\task-guard-report.js --since-days 7
+```
+
+It reports detected/delivered/recovered/repeated/ignored/unknown warnings with denominators, separate completion verdict counts (accepted/rejected judge results, diagnostics, blocked Done transitions, unjudged session ends), and guard overhead (audit bytes, drift attempts vs judgments, guard drift tokens). Mixed legacy records without warning IDs are counted as detected but unidentified; malformed lines are skipped and counted. An empty/missing log yields zero counts with null rates.
+
+Manual false-positive review is by warning ID from `task_guard_advisory`:
+
+```powershell
+node .\task-guard-report.js review "<sessionID>:w1" --label false_positive --note "legitimate retry"
+node .\task-guard-report.js review "<sessionID>:w2" --label legitimate_warning
+node .\task-guard-report.js review "<sessionID>:w3" --label unclear
+```
+
+Reviews are stored in `~/.config/opencode/task-guard-reviews.jsonl` (last label per ID wins; override with `--reviews FILE`). The report keeps reviewed and unlabeled counts separate. `confirmedFalsePositives` is only a confirmed count; `falsePositiveRate` stays `null` unless every detected warning is reviewed and none is unclear (`status: unknown_no_reviews | partial_unlabeled | unresolved_labels | complete | no_warnings`). An unresolved or unlabeled warning therefore never implies zero false positives.
 
 Hook limitations: the plugin needs the OpenCode session context hook to expose `messages` with the user's text (verified on OpenCode 2.4.5). If a harness version omits user text, the guard runs without an objective and only reports the generic repetition/cycle advice. Plugin hooks cover tool calls routed through OpenCode, not direct shell edits or external terminals. Plan, hidden-test suite and the offline-only dry-run metering harness live in `bench/task-guard/PLAN.md` and `bench/task-guard.mjs`; live spend requires explicit owner approval.
 
