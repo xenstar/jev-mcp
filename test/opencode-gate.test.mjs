@@ -23,6 +23,9 @@ const {
   COMPLETION_REMINDER,
 } = plugin.server._internals;
 const AUDIT_FILE = path.join(tmpHome, ".config", "opencode", "secondjudge-audit.jsonl");
+const ACCEPTED_GATE = JSON.stringify({ tool: "secondjudge_gate", action: "auto", review: { status: "ok" }, verification: { summary: { invalid_response: 0 } } });
+const ACCEPTED_VERIFY = JSON.stringify({ tool: "secondjudge_verify", results: [{ claim: "x", verdict: "verified", action: "auto" }] });
+const REVIEW_GATE = JSON.stringify({ tool: "secondjudge_gate", action: "review", review: { status: "ok" }, verification: { summary: { invalid_response: 0 } } });
 
 function readAudit() {
   if (!fs.existsSync(AUDIT_FILE)) return [];
@@ -122,8 +125,10 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
   assert.match(COMPLETION_REMINDER, /OpenCode Code Mode.*tools\.secondjudge\.secondjudge_gate/);
   assert.match(COMPLETION_REMINDER, /tools\.secondjudge\.secondjudge_verify/);
 
-  await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "s-legacy" }, { args: {} });
-  assert.equal(readAudit().at(-1).type, "judge_call");
+  await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "s-legacy" }, { args: {}, output: ACCEPTED_GATE });
+  assert.equal(readAudit().at(-2).type, "judge_call");
+  assert.equal(readAudit().at(-1).type, "judge_result");
+  assert.equal(readAudit().at(-1).accepted, true);
   out = { system: [] };
   await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
   assert.equal(out.system.length, 0);
@@ -140,8 +145,8 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
   assert.equal(idle.decisionReminded, true);
 
   // A new turn starts undecided. Verify is not Decide, so it cannot suppress the checkpoint.
-  await hooks["tool.execute.after"]({ tool: "secondjudge_verify", sessionID: "s-legacy" }, { args: {} });
-  assert.equal(readAudit().at(-1).type, "judge_call");
+  await hooks["tool.execute.after"]({ tool: "secondjudge_verify", sessionID: "s-legacy" }, { args: {}, output: ACCEPTED_VERIFY });
+  assert.equal(readAudit().at(-1).type, "judge_result");
   out = { system: [] };
   await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
   assert.deepEqual(out.system, [PRE_DECISION_REMINDER]);
@@ -150,6 +155,7 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
   assert.equal(out.system.length, 0);
 
   await hooks["tool.execute.after"]({ tool: "secondjudge_secondjudge_decide", sessionID: "s-legacy" }, { args: {} });
+  assert.equal(readAudit().at(-2).type, "judge_call");
   assert.equal(readAudit().at(-1).type, "decision_call");
   assert.equal(readAudit().at(-1).sessionID, "s-legacy");
   out = { system: [] };
@@ -252,8 +258,9 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   await context(ev);
   assert.deepEqual(ev.system.map((p) => p.text), [COMPLETION_REMINDER]);
 
-  await afterHook({ tool: "secondjudge_gate", sessionID: "s-v2", status: "completed", input: {}, result: { content: [] } });
-  assert.equal(readAudit().at(-1).type, "judge_call");
+  await afterHook({ tool: "secondjudge_gate", sessionID: "s-v2", status: "completed", input: {}, result: { content: [{ type: "text", text: ACCEPTED_GATE }] } });
+  assert.equal(readAudit().at(-2).type, "judge_call");
+  assert.equal(readAudit().at(-1).type, "judge_result");
   ev = { sessionID: "s-v2", system: [] };
   await context(ev);
   assert.equal(ev.system.length, 0);
@@ -279,7 +286,8 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   assert.equal(readAudit().at(-1).type, "decision_call");
   ev = { sessionID: "s-v2", system: [] };
   await context(ev);
-  assert.equal(ev.system.length, 0);
+  // A decision call does not satisfy the separate completion-verification reminder.
+  assert.deepEqual(ev.system.map((p) => p.text), [COMPLETION_REMINDER]);
 
   queued.push({ type: "session.idle", data: { sessionID: "s-v2" }, location: { directory: root } });
   if (wake) wake();
@@ -296,7 +304,7 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   assert.equal(secondIdle.decisionReminded, true);
   ev = { sessionID: "s-v2", system: [] };
   await context(ev);
-  assert.deepEqual(ev.system.map((p) => p.text), [PRE_DECISION_REMINDER]);
+  assert.deepEqual(ev.system.map((p) => p.text), [PRE_DECISION_REMINDER, COMPLETION_REMINDER]);
 
   queued.push({ type: "session.deleted", data: { sessionID: "s-v2" }, location: { directory: root } });
   if (wake) wake();
