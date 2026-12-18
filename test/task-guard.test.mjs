@@ -13,6 +13,7 @@ process.env.HOME = tmpHome;
 delete process.env.SECONDJUDGE_ENHANCED_VERIFICATION;
 delete process.env.SECONDJUDGE_TASK_GUARD;
 delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
+delete process.env.OPENROUTER_API_KEY;
 delete process.env.SECONDJUDGE_TASK_OBJECTIVE;
 
 const require = createRequire(import.meta.url);
@@ -199,13 +200,13 @@ test("local guard detects stalls, deduplicates, resets on progress/redirection, 
   assert.deepEqual(guard.parseTaskDefinition(JSON.stringify({ objective: "x", constraints: ["c"], criteria: ["d"], extra: "ignored" })), { objective: "x", constraints: ["c"], criteria: ["d"] });
 });
 
-test("Task Guard is default-on, prompt-driven, and drift checks stay opt-in", async () => {
+test("Task Guard is default-on, prompt-driven, and decision-model drift checks run by default", async () => {
   const root = makeProject("guard-plugin");
   let calls = 0;
   const transport = async () => { calls += 1; return { answers: { alignment: { type: "choice", choice: "refocus", confidence: 0.9, probabilities: {} } }, usage: { input_tokens: 120, output_tokens: 10 }, model: "typesafe/jev-1.16-20261216" }; };
   const prompt = (id, text) => [{ id, role: "user", content: [{ type: "text", text }] }];
 
-  // Explicit opt-out: no guard advisory, no model calls.
+  // Explicit Task Guard opt-out: no start record, no advisory, no model calls.
   process.env.SECONDJUDGE_TASK_GUARD = "0";
   delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
   const off = await plugin.server({ directory: root, taskGuardTransport: transport });
@@ -217,28 +218,16 @@ test("Task Guard is default-on, prompt-driven, and drift checks stay opt-in", as
   assert.equal(calls, 0);
   assert.equal(readAudit().some((r) => r.type === "task_guard_started" && r.sessionID === "off"), false);
 
-  // Default-on without any env var: objective comes from the prompt message, local only, zero model calls.
+  // Default-on with no env vars: objective comes from the prompt and the fifth
+  // ordinary step already asks the decision model (advisory injected once).
   delete process.env.SECONDJUDGE_TASK_GUARD;
   delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
-  const local = await plugin.server({ directory: root, taskGuardTransport: transport });
-  await local["experimental.chat.system.transform"]({ sessionID: "local", messages: prompt("local-u1", "Fix the shutdown crash and keep Quit working") }, { system: [] });
-  const started = readAudit().filter((r) => r.type === "task_guard_started" && r.sessionID === "local").at(-1);
-  assert.match(started.objective, /Fix the shutdown crash/);
-  for (let i = 0; i < 5; i += 1) await local["tool.execute.after"]({ tool: "bash", sessionID: "local" }, { args: { command: "echo " + i } });
-  for (let i = 0; i < 3; i += 1) await local["tool.execute.after"]({ tool: "bash", sessionID: "local" }, { args: { command: "npm test" }, ok: false, output: "Error: fail" });
-  out = { system: [] };
-  await local["experimental.chat.system.transform"]({ sessionID: "local" }, out);
-  const localAdvisory = out.system.find((x) => /Task Guard/.test(x));
-  assert.match(localAdvisory, /3 identical failing attempts/);
-  assert.match(localAdvisory, /Fix the shutdown crash/);
-  assert.equal(calls, 0);
-
-  // Drift checks remain opt-in: one check at the fifth observed step, advisory injected once.
-  process.env.SECONDJUDGE_TASK_GUARD_DRIFT = "1";
   const on = await plugin.server({ directory: root, taskGuardTransport: transport });
   await on["experimental.chat.system.transform"]({ sessionID: "on", messages: prompt("on-u1", "Fix shutdown while preserving Quit") }, { system: [] });
+  const started = readAudit().filter((r) => r.type === "task_guard_started" && r.sessionID === "on").at(-1);
+  assert.match(started.objective, /Fix shutdown while preserving Quit/);
   for (let i = 0; i < 5; i += 1) await on["tool.execute.after"]({ tool: "bash", sessionID: "on" }, { args: { command: "echo " + i } });
-  assert.equal(calls, 1);
+  assert.equal(calls, 1, "drift check runs by default at the fifth observed step");
   out = { system: [] };
   await on["experimental.chat.system.transform"]({ sessionID: "on" }, out);
   const advisory = out.system.find((x) => /Task Guard/.test(x));
@@ -263,9 +252,61 @@ test("Task Guard is default-on, prompt-driven, and drift checks stay opt-in", as
   assert.match(redirect.objective, /preserve updater behavior/);
   await on["experimental.chat.system.transform"]({ sessionID: "on", messages: firstTwo.concat([{ id: "on-u3", role: "user", content: [{ type: "text", text: "continue" }] }]) }, { system: [] });
   assert.equal(readAudit().filter((r) => r.type === "task_guard_redirect" && r.sessionID === "on").length, 1);
+
+  // No transport (for example no OPENROUTER_API_KEY): zero model calls, local detection still works.
+  const local = await plugin.server({ directory: root });
+  await local["experimental.chat.system.transform"]({ sessionID: "local", messages: prompt("local-u1", "Fix the shutdown crash and keep Quit working") }, { system: [] });
+  for (let i = 0; i < 5; i += 1) await local["tool.execute.after"]({ tool: "bash", sessionID: "local" }, { args: { command: "echo " + i } });
+  for (let i = 0; i < 3; i += 1) await local["tool.execute.after"]({ tool: "bash", sessionID: "local" }, { args: { command: "npm test" }, ok: false, output: "Error: fail" });
+  assert.equal(calls, 1, "missing transport makes no model call");
+  out = { system: [] };
+  await local["experimental.chat.system.transform"]({ sessionID: "local" }, out);
+  const localAdvisory = out.system.find((x) => /Task Guard/.test(x));
+  assert.match(localAdvisory, /3 identical failing attempts/);
+  assert.match(localAdvisory, /Fix the shutdown crash/);
+
+  // Explicit drift opt-out: local detection continues, decision model never called.
+  process.env.SECONDJUDGE_TASK_GUARD_DRIFT = "0";
+  const localOnly = await plugin.server({ directory: root, taskGuardTransport: transport });
+  await localOnly["experimental.chat.system.transform"]({ sessionID: "optout", messages: prompt("optout-u1", "Fix the shutdown issue") }, { system: [] });
+  for (let i = 0; i < 5; i += 1) await localOnly["tool.execute.after"]({ tool: "bash", sessionID: "optout" }, { args: { command: "echo " + i } });
+  for (let i = 0; i < 3; i += 1) await localOnly["tool.execute.after"]({ tool: "bash", sessionID: "optout" }, { args: { command: "npm test" }, ok: false, output: "Error: fail" });
+  assert.equal(calls, 1, "drift opt-out makes zero extra model calls");
+  out = { system: [] };
+  await localOnly["experimental.chat.system.transform"]({ sessionID: "optout" }, out);
+  const optoutAdvisory = out.system.find((x) => /Task Guard/.test(x));
+  assert.match(optoutAdvisory, /3 identical failing attempts/);
+  assert.equal(readAudit().some((r) => r.type === "task_guard_drift" && r.sessionID === "optout"), false);
   delete process.env.SECONDJUDGE_TASK_GUARD;
   delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
 });
+
+test("JM-89.16 a local anomaly asks the decision model by default within the shared cap", async () => {
+  const root = makeProject("anomaly-drift");
+  let calls = 0;
+  const transport = async () => { calls += 1; return { answers: { alignment: { type: "choice", choice: "refocus", confidence: 0.9, probabilities: {} } }, usage: { input_tokens: 120, output_tokens: 10 } }; };
+  const prompt = (id, text) => [{ id, role: "user", content: [{ type: "text", text }] }];
+  delete process.env.SECONDJUDGE_TASK_GUARD;
+  delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
+  const hooks = await plugin.server({ directory: root, taskGuardTransport: transport });
+  await hooks["experimental.chat.system.transform"]({ sessionID: "anom", messages: prompt("anom-u1", "Fix the failing build") }, { system: [] });
+  const fail = () => hooks["tool.execute.after"]({ tool: "bash", sessionID: "anom" }, { args: { command: "npm test" }, ok: false, output: "Error: fail" });
+  await fail();
+  await fail();
+  assert.equal(calls, 0, "no drift call before the local anomaly");
+  await fail();
+  assert.equal(calls, 1, "third identical failure triggers a decision-model check");
+  const out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "anom" }, out);
+  const advisories = out.system.filter((x) => /Task Guard/.test(x));
+  assert.equal(advisories.some((x) => /3 identical failing attempts/.test(x)), true, "local warning still fires");
+  assert.equal(advisories.some((x) => /Refocus/.test(x)), true, "model advisory also fires");
+  const drift = readAudit().filter((r) => r.type === "task_guard_drift" && r.sessionID === "anom").at(-1);
+  assert.equal(drift.action, "judged");
+  assert.equal(drift.budget.requests, 1);
+  delete process.env.SECONDJUDGE_TASK_GUARD_DRIFT;
+});
+
 test("capped drift checks enforce zero, request, token, latency, outage and concurrency limits", async () => {
   const snapshot = guard.createTaskGuard({ objective: "Fix shutdown for user a@b.com", constraints: ["Preserve Quit"], criteria: ["Test passes"] });
   const request = decision.buildDriftRequest(snapshot);
