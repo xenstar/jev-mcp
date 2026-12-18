@@ -35,8 +35,9 @@ Each scenario ships with independent hidden grading tests and a clean control ru
 - Maximum live spend for the first smoke: **$0 until the owner explicitly sets a positive
   `--max-spend`**; proposed smoke cap is $3.00 and proposed full cap is $15.00. Without
   explicit approval the runner performs an offline dry run only.
+- Owner-requested tuning note (2026-12-19): the cumulative guard decision latency cap was raised from 1,500 ms to 3,000 ms after early ordinary-use data showed 1,500 ms stopping sessions after 2-3 checks and repeating latency_budget events. No live benchmark had been run at the time of this change.
 - Per pair: max 40 solver calls; max 4 guard decision requests and 4,000 guard tokens
-  (input + output, including retries); max 1,500 ms cumulative guard decision latency
+  (input + output, including retries); max 3,000 ms cumulative guard decision latency
   (per-request timeout 8,000 ms); max 2 false-alarm advisories per task.
 - Zero success in an arm reports cost per success as N/A separately; never fabricate infinity.
 
