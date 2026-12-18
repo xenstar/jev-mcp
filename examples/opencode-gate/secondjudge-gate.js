@@ -27,7 +27,7 @@ const AUDIT_FILE = path.join(os.homedir(), ".config", "opencode", "secondjudge-a
 const PRE_DECISION_REMINDER =
   "[Second Judge] Before committing to a consequential mid-task choice among 2-6 viable approaches, remedies, or next steps, call secondjudge_decide with observed evidence, candidates, priorities, and binding constraints. Routine or deterministic work that leaves one valid option needs no call. Once secondjudge_decide has been consulted, act without repeating this reminder.";
 const COMPLETION_REMINDER =
-  "[Second Judge] Files or commands changed since the last secondjudge_* call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)";
+  "[Second Judge] Files or commands changed since the last secondjudge_* call. Before choosing a consequential next step among 2-6 evidence-backed options, run secondjudge_decide with observed evidence, known priorities, candidate actions, and binding constraints; a deterministic check that leaves one valid option needs no call. Before your final answer run secondjudge_gate (patch) or secondjudge_verify (claims), and end with a short plain-language receipt, e.g.: 🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; 4/4 statements confirmed)";
 const DECIDE_TOOL_RE = /secondjudge_decide$/i;
 
 function audit(record) {

@@ -116,9 +116,12 @@ test("server registers only the 13 neutral secondjudge_* tools", async () => {
   });
 });
 
-test("server instructions advertise self-invented remedy and runtime side-effect triggers", async () => {
+test("server instructions advertise mid-task decision, self-invented remedy, and runtime side-effect triggers", async () => {
   await withMock(() => ({}), async (client) => {
     const instructions = client.getInstructions() ?? "";
+    assert.match(instructions, /Before committing to a consequential mid-task choice among 2-6 viable approaches/);
+    assert.match(instructions, /use secondjudge_decide after gathering the relevant evidence/);
+    assert.match(instructions, /A deterministic check that leaves one valid option needs no call/);
     assert.match(instructions, /Before editing or running code that adds runtime side effects/);
     assert.match(instructions, /use secondjudge_decide on self-invented remedies/);
     assert.match(instructions, /binding constraints and existing comments as requirements/);

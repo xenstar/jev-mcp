@@ -63,3 +63,21 @@ test("skill, README, and docs document Ask SJ routing for all thirteen tools", (
     assert.ok(docs.includes(name), `missing ${name} in docs/TOOLS.md`);
   }
 });
+
+test("mid-task decision trigger stays synchronized across agent prompt surfaces", () => {
+  const surfaces = [
+    ["AGENTS.md", read("AGENTS.md"), /before committing to a consequential mid-task choice/i],
+    ["install rule", read("docs/install/README.md"), /Before committing to a consequential next step/i],
+    ["skill", read("skills/secondjudge/SKILL.md"), /consequential mid-task choice/i],
+    ["agent policy", read("skills/secondjudge/reference/agent-policy.md"), /consequential mid-task choice/i],
+    ["tool docs", read("docs/TOOLS.md"), /Use it mid-task/i],
+    ["server instructions", read("src/server.ts"), /Before committing to a consequential mid-task choice/i],
+    ["OpenCode reminder", read("examples/opencode-gate/secondjudge-gate.js"), /Before choosing a consequential next step/i],
+  ];
+
+  for (const [name, text, trigger] of surfaces) {
+    assert.match(text, trigger, `${name} is missing the mid-task decision trigger`);
+    assert.match(text, /secondjudge_decide|call `secondjudge_decide`/, `${name} must route the trigger to secondjudge_decide`);
+    assert.match(text, /deterministic/i, `${name} must preserve the deterministic exemption`);
+  }
+});
