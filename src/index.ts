@@ -23,6 +23,9 @@ if (args[0]?.toLowerCase() === "trajectory-eval") {
 } else if (args[0]?.toLowerCase() === "trajectory-report") {
   const { runTrajectoryReportCli } = await import("./trajectory-hook.js");
   process.exitCode = await runTrajectoryReportCli(args.slice(1));
+} else if (args[0]?.toLowerCase() === "connect") {
+  const { runConnectCli } = await import("./connect.js");
+  process.exitCode = await runConnectCli(args.slice(1));
 } else {
 
 function packageVersion(): string {
@@ -49,6 +52,8 @@ Usage:
                                   Opt-in post-run Stop hook + mini report; see trajectory-hook --help
   secondjudge-mcp trajectory-report --input <observations.jsonl> [options]
                                   Aggregate hook observations; see trajectory-report --help
+  secondjudge-mcp connect codex [--transport stdio|http] [--start]
+                                  Register one canonical Codex entry using package paths
   secondjudge-mcp --version       Print the package version
   secondjudge-mcp --help          Show this help
 

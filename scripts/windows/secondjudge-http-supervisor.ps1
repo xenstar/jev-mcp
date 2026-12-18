@@ -21,6 +21,12 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+$helpersPath = Join-Path $PSScriptRoot 'secondjudge-windows-helpers.ps1'
+if (-not (Test-Path -LiteralPath $helpersPath)) {
+  [Console]::Error.WriteLine("FATAL helpers missing: $helpersPath")
+  exit 1
+}
+. $helpersPath
 
 if (-not $LogDir) {
   $LogDir = Join-Path $env:LOCALAPPDATA 'secondjudge-mcp\http\logs'
@@ -35,12 +41,6 @@ function Write-Log([string]$Message) {
 
 if ((Test-Path -LiteralPath $LogFile) -and ((Get-Item -LiteralPath $LogFile).Length -gt $MaxLogBytes)) {
   Move-Item -LiteralPath $LogFile -Destination ($LogFile + '.1') -Force -ErrorAction SilentlyContinue
-}
-
-$existingListener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-if ($existingListener) {
-  Write-Log "port $Port already served by another instance; supervisor exiting"
-  exit 0
 }
 
 if (-not (Test-Path -LiteralPath $NodePath)) {
@@ -59,22 +59,38 @@ if ($EntryPath -match '"') {
   Write-Log 'FATAL entry path contains a double quote'
   exit 1
 }
+$nodeVersion = (& $NodePath --version 2>$null)
+if ($LASTEXITCODE -ne 0 -or -not $nodeVersion) {
+  Write-Log "FATAL could not run node at $NodePath"
+  exit 1
+}
 
 $env:SECONDJUDGE_PROVIDER = $Provider
 $env:SECONDJUDGE_MCP_MODEL = $Model
 $env:SECONDJUDGE_MCP_TRANSPORT = 'http'
 $env:HOST = $BindHost
 $env:PORT = [string]$Port
-if ($env:NODE_OPTIONS -notmatch '(^|\s)--use-system-ca(\s|$)') {
+if ((Test-SecondJudgeUseSystemCa -NodeVersion ([string]$nodeVersion)) -and $env:NODE_OPTIONS -notmatch '(^|\s)--use-system-ca(\s|$)') {
   $env:NODE_OPTIONS = ((@($env:NODE_OPTIONS, '--use-system-ca') | Where-Object { $_ }) -join ' ').Trim()
+} elseif (-not (Test-SecondJudgeUseSystemCa -NodeVersion ([string]$nodeVersion))) {
+  Write-Log "Node $nodeVersion does not support --use-system-ca; starting without that option"
 }
 
 $quotedEntry = '"' + $EntryPath + '"'
 $restartDelay = [Math]::Max(1, $RestartDelaySeconds)
+$busyDelay = $restartDelay
 
-Write-Log "supervisor started (host=$BindHost port=$Port provider=$Provider model=$Model restart=${restartDelay}s)"
+Write-Log "supervisor started (host=$BindHost port=$Port provider=$Provider model=$Model node=$nodeVersion restart=${restartDelay}s)"
 
 while ($true) {
+  $existingListener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+  if ($existingListener) {
+    Write-Log "port $Port is busy; waiting ${busyDelay}s before checking again"
+    Start-Sleep -Seconds $busyDelay
+    $busyDelay = Get-SecondJudgeBusyPortDelay -CurrentSeconds $busyDelay -MaxSeconds 60
+    continue
+  }
+  $busyDelay = $restartDelay
   $startedAt = Get-Date
   Write-Log "starting secondjudge-mcp http on ${BindHost}:${Port}"
   New-Item -ItemType Directory -Force -Path $LogDir | Out-Null

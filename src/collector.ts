@@ -42,7 +42,7 @@ function samePath(a: string, b: string) {
   return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 export function repoHead(repo: string) {
-  requireProof(samePath(realpathSync(git(repo, "rev-parse", "--show-toplevel").trimEnd()), repo), "Use the Git repository root.");
+  requireProof(samePath(realpathSync.native(git(repo, "rev-parse", "--show-toplevel").trimEnd()), realpathSync.native(repo)), "Use the Git repository root.");
   return git(repo, "rev-parse", "--verify", "HEAD").trim();
 }
 export function inside(root: string, file: string) {

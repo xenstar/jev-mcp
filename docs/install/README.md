@@ -169,22 +169,38 @@ It serves MCP at `http://127.0.0.1:8080/mcp` with `PORT` defaulting to `8080` an
 
 ### Keep the shared HTTP server running after a reboot (Windows)
 
-Run the installer from an installed `secondjudge-mcp` package (`node_modules\secondjudge-mcp\scripts\windows`) or this repository after setting the provider key in your user environment (for example `OPENROUTER_API_KEY`):
+From an ordinary global install, set the provider key in your user environment
+(for example `OPENROUTER_API_KEY`), then run the package's own connect flow:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\windows\install-http-autostart.ps1 -Provider openrouter -Model jev-1.16.0
+npm install -g secondjudge-mcp
+secondjudge-mcp connect codex --transport http --start
 ```
 
-It copies `secondjudge-http-supervisor.ps1` to `%LOCALAPPDATA%\secondjudge-mcp\http\`, registers the logon Scheduled Task `SecondJudge-HttpMCP` for the current user with a 120-second delay (`-DelaySeconds`), and starts it at the next logon. The supervisor runs `secondjudge-mcp --http` on `127.0.0.1:8080`, restarts it after crashes, refuses to double-bind the port, and rotates `logs\supervisor.log` at 5 MB. Credentials are read from the user environment at runtime and never written to the task or logs.
+The explicit HTTP flow runs the packaged Windows installer from its installed
+location and registers the loopback URL through the official Codex CLI. It
+copies the supervisor and its helper to `%LOCALAPPDATA%\secondjudge-mcp\http\`,
+registers one logon task with a 120-second delay, and starts it now when
+`--start` is given. The supervisor runs the current package's `dist/index.js --http`, waits and retries with bounded backoff while the port is occupied,
+restarts after crashes, and rotates `logs\supervisor.log` at 5 MB. The
+installer verifies that `/health` reports `secondjudge-mcp` at the selected
+package's version before claiming readiness.
+
+Credentials are read from the launch environment and never written to the task,
+scripts, or logs. After changing a credential or provider/model, rerun
+`secondjudge-mcp connect codex --transport http --start` (which restarts only its
+own managed task) or restart the task and Codex.
 
 Useful options:
 
-- `-StartNow` registers the task and starts it immediately, then waits for `/health` to return 200.
-- `-Port`, `-BindHost`, `-TaskName`, `-InstallDir`, `-DelaySeconds`, `-NodePath`, and `-EntryPath` override the defaults.
-- `-Uninstall` removes the scheduled task (installed files and logs remain in `%LOCALAPPDATA%\secondjudge-mcp\http\`).
-- Re-running the installer updates the task and supervisor in place without duplicating them.
+- `secondjudge-mcp connect codex --transport http` registers/updates the task for the next logon without starting it now.
+- The packaged `scripts\windows\install-http-autostart.ps1` remains available for advanced overrides (`-Port`, `-BindHost`, `-TaskName`, `-InstallDir`, `-DelaySeconds`, `-NodePath`, `-EntryPath`, and `-Uninstall`). Locate it under `npm root -g`, not a repository-relative path.
+- Re-running the installer updates its task and supervisor in place without duplicating them. With `-StartNow`, it restarts a listener proven to belong to the managed task; it refuses to kill an unrelated or stale external listener.
 
-The installer requires Node.js 22+ and a persisted credential variable for the chosen provider (for example `OPENROUTER_API_KEY` in your user or machine environment). After a reboot, allow the configured delay before calling the server; verify with `Invoke-WebRequest http://127.0.0.1:8080/health`.
+The installer requires Node.js 22+ and a persisted credential variable for the
+chosen provider (for example `OPENROUTER_API_KEY` in your user or machine
+environment). `/health` is an identity/readiness check, not a paid model smoke
+test; use `secondjudge_probability` after restarting Codex to verify credentials.
 
 **Community and support:** join the [Second Judge Telegram group](https://t.me/secondjudge) or see [SUPPORT.md](../../SUPPORT.md) for optional Ko-fi support. Second Judge is free MIT with no paid tier.
 

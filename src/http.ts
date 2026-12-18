@@ -5,11 +5,14 @@
 // requests, so any number of replicas can sit behind a plain load balancer.
 import { createServer as createNodeServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
+import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
+const { version: packageVersion } = createRequire(import.meta.url)("../package.json") as { version: string };
+const HEALTH_BODY = JSON.stringify({ status: "ok", service: "secondjudge-mcp", version: packageVersion });
 
 // Fixed-string rejection: never echo the rejected Host/Origin back (reflection
 // of attacker-controlled values), unlike the SDK's guards.
@@ -94,7 +97,7 @@ export async function serveHttp(factory: () => McpServer, env: NodeJS.ProcessEnv
     const path = (req.url ?? "/").split("?")[0];
     const fromPath = pathToken && path.startsWith("/mcp/") ? path.slice("/mcp/".length) : undefined;
     if (path === "/health") {
-      res.writeHead(200, { "content-type": "text/plain" }).end("ok");
+      res.writeHead(200, { "content-type": "application/json" }).end(HEALTH_BODY);
     } else if (path !== "/mcp" && fromPath === undefined) {
       res.writeHead(404).end();
     } else if (onLoopback && (!isLoopbackHost(req.headers.host) || !isLoopbackOrigin(req.headers.origin))) {
