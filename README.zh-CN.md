@@ -99,7 +99,7 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 <summary><strong>复制给 agent 的安装提示词</strong></summary>
 
 ```text
-帮我在这个环境中安装 Second Judge MCP 服务器。npm 包名是 `secondjudge-mcp`，服务器命令是 `npx -y secondjudge-mcp`；请按照 https://github.com/xenstar/second-judge/tree/main/docs/install 中针对我的 harness 的步骤，将它注册为 MCP 服务器。
+帮我在这个环境中安装 Second Judge MCP 服务器。npm 包名是 `secondjudge-mcp`，服务器命令是 `npx -y secondjudge-mcp@latest`；请按照 https://github.com/xenstar/second-judge/tree/main/docs/install 中针对我的 harness 的步骤，将它注册为 MCP 服务器。
 
 安装前先检查 `node --version`。如果 Node.js 缺失或低于 22，请安装 Node.js 22+（例如 Windows 上的 `winget install OpenJS.NodeJS.LTS`、macOS 上的 `brew install node@22`，或 nvm/fnm），或者告诉我确切的命令，然后先确认版本再继续。不要声称 Node.js 是自动安装的。
 
@@ -117,8 +117,13 @@ Second Judge 为你的 agent 提供来自独立决策模型的第二意见；该
 ### 2. 或者直接运行
 
 ```bash
-npx -y secondjudge-mcp
+npx -y secondjudge-mcp@latest
 ```
+
+### 更新现有安装
+
+- **npx 配置：** 使用 `npx -y secondjudge-mcp@latest`，让每次启动服务器都解析最新版本，然后重启或重新加载 harness。请更新旧的未固定版本 `npx -y secondjudge-mcp` 条目，避免重启继续使用旧缓存。
+- **全局安装：** 先运行 `secondjudge-mcp update --check` 只读检查已安装版本与 npm 最新版本，再运行 `secondjudge-mcp update` 升级。更新程序还会刷新已复制的 `secondjudge` skill 文件夹，并重启正在运行的默认 Windows HTTP 任务（`SecondJudge-HttpMCP`）。它不会修改 npx 缓存或本地 checkout，也没有后台更新器或遥测。
 
 ### 3. 用自然语言试一次判断
 
@@ -203,7 +208,7 @@ npx -y secondjudge-mcp
   "mcpServers": {
     "secondjudge": {
       "command": "npx",
-      "args": ["-y", "secondjudge-mcp"],
+      "args": ["-y", "secondjudge-mcp@latest"],
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
@@ -221,7 +226,7 @@ npx -y secondjudge-mcp
 ```bash
 # 先在环境中设置 OPENROUTER_API_KEY、SECONDJUDGE_PROVIDER=openrouter 和
 # SECONDJUDGE_MCP_MODEL=jev-1.16.0。
-npx -y secondjudge-mcp --http
+npx -y secondjudge-mcp@latest --http
 ```
 
 它监听 `PORT`（默认 `8080`），在 `/mcp` 提供 MCP（默认 `http://127.0.0.1:8080/mcp`），并暴露 `/health`。如果要绑定到本机以外的地址，请显式设置 `HOST=0.0.0.0`。非回环主机需要 `SECONDJUDGE_MCP_AUTH_TOKEN`。关于 bearer token、URL path token 和传输细节，参见 [docs/CONFIGURATION.md](docs/CONFIGURATION.md)。
@@ -342,7 +347,7 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseli
 
 每个 JSONL 行（或 JSON 数组项）为 `{"id": "optional", "label": "optional", "trajectory": ...}`。请求结构与完整字段见 [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory)。
 
-**轮次结束后轨迹钩子（可选）：** 该钩子默认关闭。设置 `OPENROUTER_API_KEY` 和 `SECONDJUDGE_TRAJECTORY_HOOK=1`（或传入 `--enable`），再把 `npx -y secondjudge-mcp trajectory-hook` 接入你的 harness；未设置时命令会静默退出并返回 0，不会调用模型。它不限于 Claude Code：Claude Code 和 Codex 的 `Stop` 钩子可直接使用（自动识别各自的 transcript），OpenCode V2 插件可监听 `session.idle`，通用适配器/包装器/CI 任务可发送内联 raven-1 轨迹或 transcript 文件。每轮请求结束时，它会用 guard 预设评估已完成的轨迹，向用户显示紧凑的迷你报告（动作、失败模式、分数、修复建议和证据），并将完整观察结果追加到 `~/.secondjudge/trajectory-evaluations.jsonl`（可用 `SECONDJUDGE_TRAJECTORY_LOG` 或 `--log` 覆盖，或用 `--no-log` 关闭）。完整轨迹会发送给 OpenRouter/raven-1，但不会写入日志。要确认它正在记录，可检查该文件，或聚合为报告（加 `--baseline prior.json` 可比较差异）：
+**轮次结束后轨迹钩子（可选）：** 该钩子默认关闭。设置 `OPENROUTER_API_KEY` 和 `SECONDJUDGE_TRAJECTORY_HOOK=1`（或传入 `--enable`），再把 `npx -y secondjudge-mcp@latest trajectory-hook` 接入你的 harness；未设置时命令会静默退出并返回 0，不会调用模型。它不限于 Claude Code：Claude Code 和 Codex 的 `Stop` 钩子可直接使用（自动识别各自的 transcript），OpenCode V2 插件可监听 `session.idle`，通用适配器/包装器/CI 任务可发送内联 raven-1 轨迹或 transcript 文件。每轮请求结束时，它会用 guard 预设评估已完成的轨迹，向用户显示紧凑的迷你报告（动作、失败模式、分数、修复建议和证据），并将完整观察结果追加到 `~/.secondjudge/trajectory-evaluations.jsonl`（可用 `SECONDJUDGE_TRAJECTORY_LOG` 或 `--log` 覆盖，或用 `--no-log` 关闭）。完整轨迹会发送给 OpenRouter/raven-1，但不会写入日志。要确认它正在记录，可检查该文件，或聚合为报告（加 `--baseline prior.json` 可比较差异）：
 
 ```sh
 secondjudge-mcp trajectory-report --input ~/.secondjudge/trajectory-evaluations.jsonl --output report.json

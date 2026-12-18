@@ -26,6 +26,9 @@ if (args[0]?.toLowerCase() === "trajectory-eval") {
 } else if (args[0]?.toLowerCase() === "connect") {
   const { runConnectCli } = await import("./connect.js");
   process.exitCode = await runConnectCli(args.slice(1));
+} else if (args[0]?.toLowerCase() === "update") {
+  const { runUpdateCli } = await import("./update.js");
+  process.exitCode = await runUpdateCli(args.slice(1));
 } else {
 
 function packageVersion(): string {
@@ -54,11 +57,14 @@ Usage:
                                   Aggregate hook observations; see trajectory-report --help
   secondjudge-mcp connect codex [--transport stdio|http] [--start]
                                   Register one canonical Codex entry using package paths
+  secondjudge-mcp update [--check] [--json]
+                                  Upgrade a global npm install (--check is read-only)
   secondjudge-mcp --version       Print the package version
   secondjudge-mcp --help          Show this help
 
 Install once, launch either way:
-  npm install -g secondjudge-mcp
+  npm install -g secondjudge-mcp@latest
+  npx -y secondjudge-mcp@latest
 
 Modes:
   stdio (default)  Speaks MCP over stdin/stdout. Best for one desktop/agent

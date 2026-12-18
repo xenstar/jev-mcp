@@ -93,7 +93,7 @@ if (-not $EntryPath) {
   $EntryPath = Select-SecondJudgeEntryPath -Candidates $candidates
 }
 if (-not $EntryPath -or -not (Test-Path -LiteralPath $EntryPath)) {
-  throw 'secondjudge-mcp entry point was not found. Install secondjudge-mcp (for example npm install -g secondjudge-mcp) or pass -EntryPath.'
+  throw 'secondjudge-mcp entry point was not found. Install secondjudge-mcp (for example npm install -g secondjudge-mcp@latest) or pass -EntryPath.'
 }
 $entryPackageRoot = Split-Path -Parent (Split-Path -Parent $EntryPath)
 $entryPackageJson = Join-Path $entryPackageRoot 'package.json'

@@ -103,7 +103,7 @@ Paste this prompt into your coding agent. It checks for Node.js 22+, detects you
 <summary><strong>Copy the install prompt for your agent</strong></summary>
 
 ```text
-Install the Second Judge MCP server for me. The package is `secondjudge-mcp` on npm and the server command is `npx -y secondjudge-mcp`; register it as an MCP server with my client using the steps for my harness at https://github.com/xenstar/second-judge/tree/main/docs/install.
+Install the Second Judge MCP server for me. The package is `secondjudge-mcp` on npm and the server command is `npx -y secondjudge-mcp@latest`; register it as an MCP server with my client using the steps for my harness at https://github.com/xenstar/second-judge/tree/main/docs/install.
 
 Before installing, check `node --version`. If Node.js is missing or older than 22, install Node.js 22+ (for example `winget install OpenJS.NodeJS.LTS` on Windows, `brew install node@22` on macOS, or nvm/fnm) or show me the exact command, then verify the version before continuing. Do not say Node.js was installed automatically.
 
@@ -121,8 +121,13 @@ Also wire the calling rule and skill into my harness. Append (without overwritin
 ### 2. Or run it directly
 
 ```bash
-npx -y secondjudge-mcp
+npx -y secondjudge-mcp@latest
 ```
+
+### Updating an existing install
+
+- **npx configs:** use `npx -y secondjudge-mcp@latest` so each new server launch resolves the latest release, then restart or reload your harness. Replace older unpinned `npx -y secondjudge-mcp` entries so restarts do not reuse an old cache.
+- **Global installs:** run `secondjudge-mcp update --check` to compare your installed version with npm (read-only), then `secondjudge-mcp update` to upgrade. The updater also refreshes existing copied `secondjudge` skill folders and restarts a running default Windows HTTP task (`SecondJudge-HttpMCP`). It never modifies npx caches or local checkouts, and there is no background updater or telemetry.
 
 ### 3. Try one judgment in plain language
 
@@ -207,7 +212,7 @@ For manual setups, copy the [`skills/secondjudge/`](skills/secondjudge/) folder 
   "mcpServers": {
     "secondjudge": {
       "command": "npx",
-      "args": ["-y", "secondjudge-mcp"],
+      "args": ["-y", "secondjudge-mcp@latest"],
       "env": {
         "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
         "SECONDJUDGE_PROVIDER": "openrouter",
@@ -225,7 +230,7 @@ Some MCP clients filter the environment or use their own environment-reference s
 ```bash
 # Set OPENROUTER_API_KEY, SECONDJUDGE_PROVIDER=openrouter, and
 # SECONDJUDGE_MCP_MODEL=jev-1.16.0 in the environment first.
-npx -y secondjudge-mcp --http
+npx -y secondjudge-mcp@latest --http
 ```
 
 It listens on `PORT` (default `8080`), serves MCP at `/mcp` (default `http://127.0.0.1:8080/mcp`), and exposes `/health`. Bind `HOST=0.0.0.0` explicitly to serve beyond localhost. `SECONDJUDGE_MCP_AUTH_TOKEN` is required for non-loopback hosts. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for bearer tokens, URL path tokens, and transport details.
@@ -348,7 +353,7 @@ secondjudge-mcp trajectory-eval --input runs.jsonl --output report.json --baseli
 
 Each JSONL line (or JSON-array entry) is `{"id": "optional", "label": "optional", "trajectory": ...}`. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md#trajectory-evaluation-raven-1) and [docs/TOOLS.md#secondjudge_trajectory](docs/TOOLS.md#secondjudge_trajectory).
 
-**Post-run trajectory hook (opt-in):** The hook is off by default. Set `OPENROUTER_API_KEY` and `SECONDJUDGE_TRAJECTORY_HOOK=1` (or pass `--enable`), then wire `npx -y secondjudge-mcp trajectory-hook` into your harness. With the flag unset, the command exits 0 silently and calls no model. It is harness-neutral: Claude Code and Codex `Stop` hooks work directly (auto-detecting their transcripts), an OpenCode V2 plugin can listen to `session.idle`, and generic adapters, wrappers, or CI jobs can send an inline raven-1 trajectory or a transcript file.
+**Post-run trajectory hook (opt-in):** The hook is off by default. Set `OPENROUTER_API_KEY` and `SECONDJUDGE_TRAJECTORY_HOOK=1` (or pass `--enable`), then wire `npx -y secondjudge-mcp@latest trajectory-hook` into your harness. With the flag unset, the command exits 0 silently and calls no model. It is harness-neutral: Claude Code and Codex `Stop` hooks work directly (auto-detecting their transcripts), an OpenCode V2 plugin can listen to `session.idle`, and generic adapters, wrappers, or CI jobs can send an inline raven-1 trajectory or a transcript file.
 
 Each enabled run evaluates the completed trajectory with the guard preset, shows a compact mini report (action, failure mode, scores, what to fix, evidence), and appends one observation to `~/.secondjudge/trajectory-evaluations.jsonl` (override with `SECONDJUDGE_TRAJECTORY_LOG` or `--log`; disable with `--no-log`). The full trajectory is sent to OpenRouter/raven-1 but is not written to the log. To confirm observations are being recorded, check that file or aggregate it into a report (add `--baseline prior.json` for deltas):
 
