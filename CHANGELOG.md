@@ -1,16 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
 
 ### Added
+
+- Added `secondjudge-mcp connect codex` for a canonical Codex MCP registration with stdio or HTTP transport, credential forwarding by environment-variable name, and cleanup of only proven legacy Second Judge aliases. Hardened Windows install and autostart scripts and added the shared Windows helper (JM-67).
 
 - Enhanced Verification now checks signed receipts before OpenCode marks a Backlog task Done. Evidence cleanup preserves open or uncertain tasks and checks completion age (JM-76).
 
 - Added the paired outcome benchmark `npm run bench:outcome` (JM-81) on the pinned MIT-licensed `openai/human-eval` dataset: shared first solver response, baseline generic self-review versus mandatory compiled-MCP `secondjudge_review` feedback, independent hidden-test grading, raw traces, token/dollar stop controls, Wilson and paired bootstrap intervals, exact McNemar testing, and a reproducible report. The clean 164-task run on DeepSeek V4.1 Flash 1214 passed 161/164 baseline versus 162/164 treatment (one prevented self-review regression; exact McNemar p = 1.0), so it is documented as a small directional result rather than a multiplier claim. The key-free `npm run bench` remains internal regression evidence.
 - Added the optional Codex completion gate plugin under `plugins/secondjudge/` and a root Codex marketplace manifest (`.agents/plugins/marketplace.json`). It ships a portable Agent Plugins manifest plus a synchronized `.codex-plugin` compatibility overlay, and ports the OpenCode gate to Codex `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, and `Stop` hooks: blocks Backlog.md Done transitions without an accepted `secondjudge_gate` receipt, injects the Definition of Done gate item after `backlog init`, tracks unjudged edits per session, writes `~/.codex/secondjudge-audit.jsonl`, and stays advisory at Stop unless `SECONDJUDGE_GATE_STRICT=1` is set (respecting `stop_hook_active`). Only adjudicative `secondjudge_gate`, `secondjudge_verify`, and `secondjudge_review` calls clear the unjudged flag; other `secondjudge_*` utility calls still increment `judgeCalls` but do not mark edited work as judged. Tool-name matching handles plain names, `functions.` prefixes, standard `mcp__secondjudge__<tool>` names, and Codex's concatenated `mcp__secondjudgesecondjudge_<tool>` event names. The root manifest declares its hook file under `extensions.com.openai.hooks` so Codex registers the hooks when the OpenAI extension object is present, while the compatibility overlay remains for older clients. The plugin bundles the Second Judge skill and hooks only, with no MCP server, and offline tests cover manifests, helpers, hooks, audit records, and CLI fail-open behavior.
+- Clarified mid-task `secondjudge_decide` triggers across the skill, agent instructions, server guidance, docs, and hook reminders so consequential evidence-backed choices get a decision check without flagging deterministic work (JM-81).
 - Added an earlier advisory OpenCode decision checkpoint to `examples/opencode-gate/secondjudge-gate.js`. The legacy system-transform and OpenCode 2.x session-context hooks inject one `secondjudge_decide` reminder before the first tool call of each user turn even when no files are dirty, exempt routine/deterministic work, suppress the reminder for the rest of that turn after a completed decide call (other Second Judge calls do not count), and reset on `session.idle`. The existing dirty-change completion reminder and Backlog.md Done gate remain separate and intact. Audit JSONL now records `pre_decision_reminder`, `decision_call`, and per-turn decision state in `session_idle`.
 
 ### Fixed
+
+- Raised `secondjudge_decide`'s requirements limit from 3 to 8 and clarified validation/error-shape guidance across the general tools so malformed calls recover cleanly (JM-84).
 
 - Fixed Enhanced Verification Git-root detection on Windows to compare canonical paths case-insensitively while preserving exact case-sensitive checks on POSIX.
 
