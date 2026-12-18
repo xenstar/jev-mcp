@@ -1,6 +1,6 @@
 # Task Guard live measurement
 
-`bench/task-guard-live.mjs` runs real headless OpenCode sessions on the starter tasks in this folder and compares Task Guard on vs off. It is the live adapter for the pilot; the synthetic dry-run in `bench/task-guard.mjs` only validates the math and never counts as evidence.
+`bench/task-guard-live.mjs` runs real headless OpenCode sessions on the starter tasks in this folder and compares Task Guard on vs off. It is the live adapter for the pilot; the synthetic dry-run in `bench/task-guard.mjs` only validates the math and never counts as evidence. See `VALIDATION.md` for the offline end-to-end replay/mock results, overhead, three-adapter-vs-five-pilot arm differences, and observational-vs-causal limits.
 
 ## What it measures
 
