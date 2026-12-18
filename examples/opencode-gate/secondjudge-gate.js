@@ -2,7 +2,7 @@
  * Second Judge completion gate for OpenCode 2.x (with legacy 1.x server hooks).
  *
  * 1. tool.execute.before: blocks "backlog task edit <ID> -s Done" unless the task
- *    file contains an accepted secondjudge_gate receipt line.
+ *    file contains an accepted gate note. Enhanced mode also verifies the signed receipt.
  * 2. tool.execute.after: after "backlog init", adds the default DoD gate item to
  *    the new project's backlog config; tracks edits vs secondjudge_* calls.
  * 3. experimental.chat.system.transform (and the V2 session "context" hook):
@@ -101,6 +101,38 @@ function parseStatusChange(command) {
   return { status, ids };
 }
 
+// Enhanced mode accepts a single literal completion so the verified task and
+// directory cannot differ from the ones used by a subsequent shell command.
+function enhancedTask(command) {
+  const flag = (process.env.SECONDJUDGE_ENHANCED_VERIFICATION || "").trim().toLowerCase();
+  if (["", "false", "0"].includes(flag)) return null;
+  if (!/(?:^|\s)(?:-s(?:=|\s*)|--status(?:=|\s+))["']?\s*done\b/i.test(command)) return null;
+  if (!["true", "1"].includes(flag)) throw new Error("Invalid SECONDJUDGE_ENHANCED_VERIFICATION setting.");
+  const match = command.trim().match(/^backlog(?:\.ps1|\.cmd|\.exe)?\s+task\s+edit\s+(["']?)([A-Z][A-Z0-9]*-\d+(?:\.\d+)*)\1\s+(?:-s|--status)(?:=|\s+)(["']?)done\3;?$/i);
+  if (!match) throw new Error("Second Judge: run backlog task edit <ID> -s Done as a separate command from the board root.");
+  return match[2].toUpperCase();
+}
+
+async function verifyApproval(cwd, id) {
+  const env = process.env;
+  const root = env.SECONDJUDGE_EVIDENCE_ROOT;
+  const cli = env.SECONDJUDGE_EVIDENCE_CLI;
+  const repo = env.SECONDJUDGE_EVIDENCE_REPO ?? cwd;
+  const board = env.SECONDJUDGE_BACKLOG_ROOT ?? repo;
+  if (![root, cli, repo, board].every(p => p && path.isAbsolute(p)) ||
+      fs.realpathSync(board) !== fs.realpathSync(cwd) || !fs.lstatSync(root).isDirectory()) {
+    throw new Error("Check absolute evidence paths and the Backlog working directory.");
+  }
+  const args = [cli, "evidence", "verify", path.join(root, id), id, "--completion"];
+  const result = await require("node:util").promisify(require("node:child_process").execFile)(
+    "node", args, { cwd: repo, shell: false, windowsHide: true, timeout: 30000, maxBuffer: 16384 });
+  // A successful unrelated CLI invocation must not count as an approval.
+  const approval = JSON.parse(result.stdout.trim().split("\n").at(-1));
+  if (approval.approved !== true || approval.task !== id) {
+    throw new Error("Expected an approved receipt.");
+  }
+}
+
 function injectDod(cwd) {
   for (const file of findBacklogConfigFiles(cwd)) {
     try {
@@ -157,12 +189,13 @@ async function SecondJudgeGatePlugin(ctx) {
       if (!command) return;
       const cwd = workedCwd(args, input && input.sessionID);
       if (!/\bbacklog(?:\.ps1|\.cmd|\.exe)?\s+task\s+edit\b/i.test(command)) return;
-      const change = parseStatusChange(command);
+      const signedId = enhancedTask(command);
+      const change = signedId ? { ids: [signedId] } : parseStatusChange(command);
       if (!change || !change.ids.length) return;
       for (const id of change.ids) {
         const task = findTaskFile(cwd, id);
-        if (!task) continue;
-        if (!RECEIPT_RE.test(task.content)) {
+        if (!task && !signedId) continue;
+        if (!task || !RECEIPT_RE.test(task.content)) {
           audit({ type: "blocked", sessionID: input && input.sessionID, task: id, cwd });
           throw new Error(
             "Second Judge gate blocked marking " + id + " Done. The task has no accepted secondjudge_gate receipt. " +
@@ -170,6 +203,16 @@ async function SecondJudgeGatePlugin(ctx) {
             "Only if it auto-accepts, run: backlog task edit " + id + " --append-notes \"🧑‍⚖️ Second Judge: ✅ Checked and approved — no action needed. (secondjudge_gate; <x/y> statements confirmed)\" and then mark Done. " +
             "If it does not auto-accept, leave the task In Progress and report the unresolved items."
           );
+        }
+        if (signedId) {
+          try {
+            await verifyApproval(cwd, id);
+          } catch {
+            audit({ type: "blocked", reason: "signed_receipt", sessionID: input && input.sessionID, task: id, cwd });
+            throw new Error("Second Judge gate blocked marking " + id + " Done. A current signed approval is required. " +
+              "Check SECONDJUDGE_EVIDENCE_ROOT and SECONDJUDGE_EVIDENCE_CLI, then run evidence verify for this task. " +
+              "If evidence changed or expired, run evidence run again. Checks alone cannot approve claims.");
+          }
         }
       }
     },

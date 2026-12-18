@@ -34,9 +34,22 @@ On the first model turn, `~/.config/opencode/secondjudge-audit.jsonl` should gai
 
 If OpenCode 2.x logs `PluginModule.LoadError: Plugin must export a default definition with an id and an effect or setup function` with `Missing key at ["default"]["effect"]`, you have the old plugin copy. Replace it with this version: it exports `id`, non-enumerable `setup(ctx)`, and the legacy `server` hook together (see the export-shape comment at the bottom of `secondjudge-gate.js`).
 
+## Signed completion
+
+Set these in the environment of the OpenCode process that loads the plugin. Scope them to one project. Use a trusted Node executable on PATH and an installed CLI outside the checkout.
+
+- `SECONDJUDGE_ENHANCED_VERIFICATION=true` (or `1`) enables the extra check. Unset, `false` or `0` preserves the original notes check.
+- `SECONDJUDGE_EVIDENCE_CLI`: absolute path to the trusted Second Judge `dist/index.js` file.
+- `SECONDJUDGE_EVIDENCE_ROOT`: absolute path to a protected directory outside the repository. Each child is named after its uppercase task ID, e.g. `JM-76`.
+- For a separate board, set both `SECONDJUDGE_EVIDENCE_REPO` (absolute reviewed Git root) and `SECONDJUDGE_BACKLOG_ROOT` (absolute directory containing `backlog/`). Use the same settings for cleanup. Otherwise use the repository root for both operations.
+
+From the reviewed root, initialize the [private evidence policy](../../README.md#private-evidence-and-local-review) once for the uppercase ID. After updating the task notes, run `secondjudge-mcp evidence run /absolute/private/JM-76 JM-76`. Keep signing keys and policies outside the agent's write access. Use the same review settings for verification. Only an approved review (exit 0) qualifies.
+
+From the board root issue `backlog task edit JM-76 -s Done` as a standalone shell command. The plugin requires the accepted note and automatically runs `evidence verify <directory> <ID> --completion` in the reviewed repository. The CLI checks for a unique task file whose frontmatter ID matches the requested task. Missing setup, invalid receipts, changed evidence, expiry, checks-only results and timeouts block completion. Verification does not rerun tests or call a model. Rerun the review after changes. The hook covers literal Backlog CLI edits in OpenCode shell tools. Direct Markdown edits, scripts, external terminals and other clients are outside its scope.
+
 ## Notes
 
-- The plugin only gates Backlog.md `-s Done` transitions invoked through a shell tool (`bash`/`shell`). It does not run Second Judge itself; it requires the agent to call `secondjudge_gate` and record the accepted receipt.
+- With the default settings the agent calls `secondjudge_gate` and records the accepted receipt.
 - There is no silent bypass. If the task file has no accepted receipt, the Done edit fails with instructions to run the gate first.
 - The pre-decision checkpoint is **advisory**, not an edit blocker: it is delivered once per turn before the model acts, and the model remains responsible for skipping routine/deterministic work and calling `secondjudge_decide` for consequential choices. It does not inspect edit content, force a decision call, or delay the first tool call.
 - The Done gate only covers Backlog.md; the always-on rule block + `/verify` remain the completion path for other work.

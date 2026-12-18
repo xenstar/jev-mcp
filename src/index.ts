@@ -42,7 +42,7 @@ Usage:
   secondjudge-mcp serve           Alias for http
   secondjudge-mcp --http          Legacy flag for http mode
   secondjudge-mcp evidence init|run|verify <directory> <task>   Opt-in Enhanced Verification
-  secondjudge-mcp evidence clean <private-root> [--older-than 7d] [--dry-run]   Remove expired private state
+  secondjudge-mcp evidence clean <private-root> [--older-than 7d] [--dry-run]   Remove expired private state for Done tasks from the reviewed repo root
   secondjudge-mcp trajectory-eval --input <runs.jsonl> [options]
                                   Offline guard report; see trajectory-eval --help
   secondjudge-mcp trajectory-hook [options]

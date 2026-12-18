@@ -106,15 +106,13 @@ In local mode, the client sends no provider key, rejects redirects, and has no c
 
 Keep one protected directory per task and remove expired task directories explicitly.
 
-From outside the repository, preview cleanup with:
+From the reviewed Git root, preview cleanup with:
 
 ```sh
 secondjudge-mcp evidence clean /absolute/private --older-than 7d --dry-run
 ```
 
-The default age threshold is 7 days. Omit `--dry-run` to delete only recognized private task directories whose newest file is older than the threshold. Recent directories, directories marked `busy`, unknown files, and unrelated entries are kept.
-
-The receipt itself expires after **15 minutes**; cleanup is a separate maintenance action.
+The default is seven days after the latest recorded completion, task update, or evidence modification. Omit `--dry-run` to delete eligible private state. Cleanup requires one matching `Done` task in `backlog/tasks` or `.backlog/tasks` and a valid UTC timestamp. It preserves active, reopened, missing, ambiguous, busy, and unrelated state. For a separate board, set `SECONDJUDGE_BACKLOG_ROOT` to the absolute project directory containing `backlog/` and `SECONDJUDGE_EVIDENCE_REPO` to the absolute reviewed Git root. Receipt validity remains **15 minutes**; cleanup is a separate maintenance action. See [OpenCode signed completion](../examples/opencode-gate/README.md#signed-completion).
 
 ## Scope and limits
 
