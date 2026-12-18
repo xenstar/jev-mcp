@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
 
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "sj-opencode-gate-"));
@@ -393,4 +394,61 @@ test("2.x setup(ctx) injects DoD after backlog init and is a no-op for a non-2.x
   const dod = readAudit().filter((r) => r.type === "dod_injected").at(-1);
   assert.equal(dod.sessionID, "s-init");
   assert.equal(path.basename(dod.file), "config.yml");
+});
+
+test("hot reload evicts a stale CJS Task Guard and tolerates older optional APIs", async () => {
+  const sourceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "examples", "opencode-gate");
+  const dir = fs.mkdtempSync(path.join(tmpHome, "hot-reload-"));
+  const gatePath = path.join(dir, "secondjudge-gate.js");
+  const guardPath = path.join(dir, "task-guard.js");
+  const decisionPath = path.join(dir, "task-guard-decision.js");
+  fs.copyFileSync(path.join(sourceDir, "secondjudge-gate.js"), gatePath);
+  fs.copyFileSync(path.join(sourceDir, "task-guard-decision.js"), decisionPath);
+  fs.writeFileSync(
+    guardPath,
+    [
+      `const fresh = require(${JSON.stringify(path.join(sourceDir, "task-guard.js"))});`,
+      "const old = { ...fresh };",
+      'for (const name of ["drainWarningEvents", "lastDeliveredWarning", "lastDetection", "recordDetection", "markWarningDelivered", "closeOpenWarnings", "warningSummary"]) delete old[name];',
+      "module.exports = old;",
+    ].join("\n"),
+    "utf8"
+  );
+
+  try {
+    const root = makeProject("hot-reload");
+    const prompt = (id, text) => [{ id, role: "user", content: [{ type: "text", text }] }];
+    const failure = { tool: "bash", sessionID: "legacy-cache" };
+    const failureOut = { args: { command: "npm test" }, ok: false, output: "Error: fail" };
+
+    // The first load represents an older helper already cached in the live process.
+    const legacyPlugin = require(gatePath);
+    const legacyHooks = await legacyPlugin.server({ directory: root });
+    await legacyHooks["experimental.chat.system.transform"]({ sessionID: "legacy-cache", messages: prompt("legacy-u1", "Fix the shutdown test") }, { system: [] });
+    for (let i = 0; i < 3; i += 1) await legacyHooks["tool.execute.after"](failure, failureOut);
+    const legacyOut = { system: [] };
+    await legacyHooks["experimental.chat.system.transform"]({ sessionID: "legacy-cache" }, legacyOut);
+    assert.match(legacyOut.system.join("\n"), /Task Guard/);
+
+    // Overwrite the helper on disk and reload only the gate, leaving the stale
+    // CommonJS helper cached just as OpenCode did during the live failure.
+    fs.copyFileSync(path.join(sourceDir, "task-guard.js"), guardPath);
+    delete require.cache[require.resolve(gatePath)];
+    const reloadedPlugin = require(gatePath);
+    const reloadedHooks = await reloadedPlugin.server({ directory: root });
+    await reloadedHooks["experimental.chat.system.transform"]({ sessionID: "fresh-cache", messages: prompt("fresh-u1", "Fix the shutdown test") }, { system: [] });
+    for (let i = 0; i < 3; i += 1) await reloadedHooks["tool.execute.after"]({ ...failure, sessionID: "fresh-cache" }, failureOut);
+    const freshOut = { system: [] };
+    await reloadedHooks["experimental.chat.system.transform"]({ sessionID: "fresh-cache" }, freshOut);
+    assert.match(freshOut.system.join("\n"), /Task Guard/);
+    assert.equal(
+      readAudit().some((r) => r.type === "task_guard_warning_delivered" && r.sessionID === "fresh-cache"),
+      true
+    );
+  } finally {
+    for (const file of [gatePath, guardPath, decisionPath]) {
+      try { delete require.cache[require.resolve(file)]; } catch {}
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
