@@ -20,10 +20,20 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-let TaskGuard = null;
-try { TaskGuard = require("./task-guard.js"); } catch {}
-let TaskGuardDecision = null;
-try { TaskGuardDecision = require("./task-guard-decision.js"); } catch {}
+function loadFreshHelper(modulePath) {
+  try {
+    const resolved = require.resolve(modulePath);
+    if (require.cache) delete require.cache[resolved];
+    return require(resolved);
+  } catch {
+    return null;
+  }
+}
+
+// OpenCode can hot-reload this gate without restarting its CommonJS cache.
+// Evict the helper entries so a reload never pairs new callers with stale APIs.
+const TaskGuard = loadFreshHelper("./task-guard.js");
+const TaskGuardDecision = loadFreshHelper("./task-guard-decision.js");
 
 const DOD_ITEM = "secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes.";
 const RECEIPT_RE = /(?:\bSecond Judge:\s*✅\s*(?:Accepted|Checked and approved|Passed)\b[^\r\n]*\bsecondjudge_gate\b|\bSecondJudge:\s*secondjudge_gate\b[^\r\n]*\|\s*(?:✅\s*)?accepted\b)/i;
@@ -479,9 +489,10 @@ async function SecondJudgeGatePlugin(ctx) {
   };
 
   const warningIdFor = (sid, id) => `${sid || "default"}:${id}`;
+  const guardHas = (name) => !!(TaskGuard && typeof TaskGuard[name] === "function");
 
   const flushGuardWarningEvents = (st, sid) => {
-    if (!st || !st.guard || !TaskGuard) return;
+    if (!st || !st.guard || !guardHas("drainWarningEvents")) return;
     for (const ev of TaskGuard.drainWarningEvents(st.guard)) {
       const warningId = warningIdFor(sid, ev.id);
       if (ev.kind === "delivered") {
@@ -601,7 +612,7 @@ async function SecondJudgeGatePlugin(ctx) {
           const acceptance = judgeAcceptance(judgeKind, output);
           audit({ type: "judge_result", sessionID: sid, tool, kind: judgeKind, accepted: acceptance.accepted, reason: acceptance.reason, ...(acceptance.diagnostic ? { diagnostic: acceptance.diagnostic } : {}) });
           // Later verification is correlated separately and never counts as recovery by itself.
-          const delivered = st.guard ? TaskGuard.lastDeliveredWarning(st.guard) : null;
+          const delivered = st.guard && guardHas("lastDeliveredWarning") ? TaskGuard.lastDeliveredWarning(st.guard) : null;
           if (delivered) {
             audit({
               type: "task_guard_verification",
@@ -646,7 +657,7 @@ async function SecondJudgeGatePlugin(ctx) {
         const advisory = TaskGuard.observeToolResult(guard, observed);
         flushGuardWarningEvents(st, sid);
         if (advisory) {
-          const detected = TaskGuard.lastDetection(guard);
+          const detected = guardHas("lastDetection") ? TaskGuard.lastDetection(guard) : null;
           pushGuardAdvisory(st, sid, advisory, "local", detected && detected.id, detected && detected.type, detected && detected.recurrentOf);
         }
         // Only milestone steps request a model check; never per-tool.
@@ -662,9 +673,11 @@ async function SecondJudgeGatePlugin(ctx) {
             });
             TaskGuard.noteDecisionCheck(guard);
             if (result.advisory) {
-              const detected = TaskGuard.recordDetection(guard, { type: "drift_" + String(result.choice || "warning"), source: "drift", baseKeys: [] });
+              const detected = guardHas("recordDetection")
+                ? TaskGuard.recordDetection(guard, { type: "drift_" + String(result.choice || "warning"), source: "drift", baseKeys: [] })
+                : null;
               flushGuardWarningEvents(st, sid);
-              pushGuardAdvisory(st, sid, result.advisory, "drift", detected.id, detected.type, detected.recurrentOf);
+              pushGuardAdvisory(st, sid, result.advisory, "drift", detected && detected.id, detected && detected.type, detected && detected.recurrentOf);
             }
             audit({ type: "task_guard_drift", sessionID: sid, action: result.action, choice: result.choice, confidence: result.confidence, error: result.error, budget: TaskGuardDecision.budgetSnapshot(st.guardBudget) });
           } catch (error) {
@@ -701,7 +714,7 @@ async function SecondJudgeGatePlugin(ctx) {
       for (const advisory of advisories) {
         const text = typeof advisory === "string" ? advisory : advisory && advisory.text;
         if (text) output.system.push(text);
-        if (active && active.guard && TaskGuard && advisory && advisory.eventId) {
+        if (active && active.guard && guardHas("markWarningDelivered") && advisory && advisory.eventId) {
           TaskGuard.markWarningDelivered(active.guard, advisory.eventId);
         }
       }
@@ -717,7 +730,7 @@ async function SecondJudgeGatePlugin(ctx) {
       if (event.type === "session.idle") {
         const st = sid ? sessions.get(sid) : null;
         if (st) {
-          if (st.guard && TaskGuard) {
+          if (st.guard && guardHas("closeOpenWarnings")) {
             TaskGuard.closeOpenWarnings(st.guard, "session_idle");
             flushGuardWarningEvents(st, sid);
           }
@@ -732,7 +745,11 @@ async function SecondJudgeGatePlugin(ctx) {
             decisionCalls: st.decisionCalls,
             decisionConsulted: st.decisionConsulted,
             decisionReminded: st.decisionReminded,
-            ...(st.guard ? { guardSteps: st.guard.totalSteps, guardAdviceEpoch: st.guard.epoch, guardWarnings: TaskGuard.warningSummary(st.guard) } : {}),
+            ...(st.guard ? {
+              guardSteps: st.guard.totalSteps,
+              guardAdviceEpoch: st.guard.epoch,
+              ...(guardHas("warningSummary") ? { guardWarnings: TaskGuard.warningSummary(st.guard) } : {}),
+            } : {}),
             ...(st.guardBudget && TaskGuardDecision ? { guardBudget: TaskGuardDecision.budgetSnapshot(st.guardBudget) } : {}),
           });
           st.decisionConsulted = false;
