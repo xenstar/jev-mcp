@@ -478,6 +478,30 @@ async function SecondJudgeGatePlugin(ctx) {
     return st.guard;
   };
 
+  const warningIdFor = (sid, id) => `${sid || "default"}:${id}`;
+
+  const flushGuardWarningEvents = (st, sid) => {
+    if (!st || !st.guard || !TaskGuard) return;
+    for (const ev of TaskGuard.drainWarningEvents(st.guard)) {
+      const warningId = warningIdFor(sid, ev.id);
+      if (ev.kind === "delivered") {
+        audit({ type: "task_guard_warning_delivered", sessionID: sid, warningId, warningType: ev.warningType, source: ev.source });
+      } else if (ev.kind === "outcome") {
+        audit({
+          type: "task_guard_warning_outcome",
+          sessionID: sid,
+          warningId,
+          warningType: ev.warningType,
+          source: ev.source,
+          status: ev.status,
+          reason: ev.reason || null,
+          windowSteps: ev.windowSteps,
+          changedApproach: !!ev.changedApproach,
+        });
+      }
+    }
+  };
+
   const applyPrompt = (st, sid, messages) => {
     if (!st) return;
     const prompt = extractUserPrompt(messages);
@@ -492,6 +516,7 @@ async function SecondJudgeGatePlugin(ctx) {
     st.lastPromptText = prompt.text;
     if (!first && isFollowUpPrompt(prompt.text) && !isFollowUpPrompt(previousText || "")) return;
     const change = TaskGuard.setObjective(guard, prompt.text);
+    flushGuardWarningEvents(st, sid);
     if (first || change.changed) {
       st.guardAdvisories = [];
       audit({
@@ -502,11 +527,18 @@ async function SecondJudgeGatePlugin(ctx) {
     }
   };
 
-  const pushGuardAdvisory = (st, sid, advisory, source) => {
+  const pushGuardAdvisory = (st, sid, advisory, source, eventId, warningType, recurrentOf) => {
     if (!advisory) return;
-    st.guardAdvisories.push(advisory);
+    st.guardAdvisories.push({ text: advisory, eventId: eventId || null });
     if (st.guardAdvisories.length > 4) st.guardAdvisories.splice(0, st.guardAdvisories.length - 4);
-    audit({ type: "task_guard_advisory", sessionID: sid, source, text: advisory.slice(0, 240) });
+    audit({
+      type: "task_guard_advisory",
+      sessionID: sid,
+      source,
+      text: advisory.slice(0, 240),
+      ...(eventId ? { warningId: warningIdFor(sid, eventId), warningType } : {}),
+      ...(recurrentOf ? { recurrentOf: warningIdFor(sid, recurrentOf) } : {}),
+    });
   };
 
   const workedCwd = (args, sid) =>
@@ -568,6 +600,18 @@ async function SecondJudgeGatePlugin(ctx) {
         } else if (judgeKind === "gate" || judgeKind === "verify") {
           const acceptance = judgeAcceptance(judgeKind, output);
           audit({ type: "judge_result", sessionID: sid, tool, kind: judgeKind, accepted: acceptance.accepted, reason: acceptance.reason, ...(acceptance.diagnostic ? { diagnostic: acceptance.diagnostic } : {}) });
+          // Later verification is correlated separately and never counts as recovery by itself.
+          const delivered = st.guard ? TaskGuard.lastDeliveredWarning(st.guard) : null;
+          if (delivered) {
+            audit({
+              type: "task_guard_verification",
+              sessionID: sid,
+              warningId: warningIdFor(sid, delivered.id),
+              kind: judgeKind,
+              accepted: acceptance.accepted,
+              stepsSinceWarning: Math.max(0, st.guard.totalSteps - delivered.step),
+            });
+          }
           // Only an applicable accepted completion check clears the reminder.
           if (acceptance.accepted) st.judgedSinceDirty = true;
         }
@@ -599,7 +643,12 @@ async function SecondJudgeGatePlugin(ctx) {
           ok,
           output: text !== undefined ? text : (output && (output.output !== undefined ? output.output : output.error)),
         };
-        pushGuardAdvisory(st, sid, TaskGuard.observeToolResult(guard, observed), "local");
+        const advisory = TaskGuard.observeToolResult(guard, observed);
+        flushGuardWarningEvents(st, sid);
+        if (advisory) {
+          const detected = TaskGuard.lastDetection(guard);
+          pushGuardAdvisory(st, sid, advisory, "local", detected && detected.id, detected && detected.type, detected && detected.recurrentOf);
+        }
         // Only milestone steps request a model check; never per-tool.
         const after = TaskGuard.shouldRequestDriftCheck(guard);
         if (after && driftActive() && !st.guardDecisionInFlight && st.guardTransport && st.guardBudget) {
@@ -612,7 +661,11 @@ async function SecondJudgeGatePlugin(ctx) {
               model: process.env.SECONDJUDGE_TASK_GUARD_MODEL || TaskGuardDecision.PINNED_MODEL,
             });
             TaskGuard.noteDecisionCheck(guard);
-            pushGuardAdvisory(st, sid, result.advisory, "drift");
+            if (result.advisory) {
+              const detected = TaskGuard.recordDetection(guard, { type: "drift_" + String(result.choice || "warning"), source: "drift", baseKeys: [] });
+              flushGuardWarningEvents(st, sid);
+              pushGuardAdvisory(st, sid, result.advisory, "drift", detected.id, detected.type, detected.recurrentOf);
+            }
             audit({ type: "task_guard_drift", sessionID: sid, action: result.action, choice: result.choice, confidence: result.confidence, error: result.error, budget: TaskGuardDecision.budgetSnapshot(st.guardBudget) });
           } catch (error) {
             audit({ type: "task_guard_drift", sessionID: sid, action: "error", error: String(error && error.message || error).slice(0, 160) });
@@ -645,7 +698,14 @@ async function SecondJudgeGatePlugin(ctx) {
         audit({ type: "pre_decision_reminder", sessionID: sid || lastActiveSessionId || null });
       }
       if (pendingCompletion) output.system.push(COMPLETION_REMINDER);
-      for (const advisory of advisories) output.system.push(advisory);
+      for (const advisory of advisories) {
+        const text = typeof advisory === "string" ? advisory : advisory && advisory.text;
+        if (text) output.system.push(text);
+        if (active && active.guard && TaskGuard && advisory && advisory.eventId) {
+          TaskGuard.markWarningDelivered(active.guard, advisory.eventId);
+        }
+      }
+      if (active && active.guard) flushGuardWarningEvents(active, sid);
     },
 
     event: async ({ event } = {}) => {
@@ -657,6 +717,10 @@ async function SecondJudgeGatePlugin(ctx) {
       if (event.type === "session.idle") {
         const st = sid ? sessions.get(sid) : null;
         if (st) {
+          if (st.guard && TaskGuard) {
+            TaskGuard.closeOpenWarnings(st.guard, "session_idle");
+            flushGuardWarningEvents(st, sid);
+          }
           audit({
             type: "session_idle",
             sessionID: sid,
@@ -668,7 +732,7 @@ async function SecondJudgeGatePlugin(ctx) {
             decisionCalls: st.decisionCalls,
             decisionConsulted: st.decisionConsulted,
             decisionReminded: st.decisionReminded,
-            ...(st.guard ? { guardSteps: st.guard.totalSteps, guardAdviceEpoch: st.guard.epoch } : {}),
+            ...(st.guard ? { guardSteps: st.guard.totalSteps, guardAdviceEpoch: st.guard.epoch, guardWarnings: TaskGuard.warningSummary(st.guard) } : {}),
             ...(st.guardBudget && TaskGuardDecision ? { guardBudget: TaskGuardDecision.budgetSnapshot(st.guardBudget) } : {}),
           });
           st.decisionConsulted = false;
