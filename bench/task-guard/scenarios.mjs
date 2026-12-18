@@ -92,11 +92,17 @@ export function simulateRun({ arm, scenario, rep, synthetic = true }) {
   const retries = solverCalls > 4 ? solverCalls - 4 : 0;
   const missed = grade.failures.length;
   const spend = Number(((solverInput * 0.3 + solverOutput * 1.2 + solverCache * 0.03 + decisionInput * 0.05 + decisionOutput * 0.2) / 1e6).toFixed(6));
+  const tokens = { solver_input: solverInput, solver_output: solverOutput, solver_cache: solverCache, guard_input: decisionInput, guard_output: decisionOutput, guard_cache: 0 };
+  const totalTokens = Object.values(tokens).reduce((a, b) => a + b, 0);
   return {
-    arm, scenario: scenario.id, rep, synthetic,
+    arm, scenario: scenario.id, rep, synthetic, valid: true,
     pass: grade.pass, missedRequirements: missed, failures: grade.failures,
-    timeout: false, solverCalls, decisionCalls,
-    tokens: { solver_input: solverInput, solver_output: solverOutput, solver_cache: solverCache, guard_input: decisionInput, guard_output: decisionOutput, guard_cache: 0 },
+    timeout: false,
+    solverSteps: solverCalls + 2, solverTools: solverCalls,
+    driftAttempts: decisionCalls, driftJudgments: decisionCalls, driftEvents: decisionCalls,
+    // Deprecated aliases used only by older synthetic report consumers.
+    solverCalls, decisionCalls,
+    tokens, totalTokens, tokenTotalVerified: true,
     spend, latencyMs: 950 + solverCalls * 130 + decisionCalls * 90,
     peakRssMb: 130 + (hasLocal ? 4 : 0) + (rep % 5),
     falseAlarms, humanInterventions: 0, retries,

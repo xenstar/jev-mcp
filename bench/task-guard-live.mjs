@@ -1,11 +1,13 @@
 // Live paired measurement for Task Guard using real headless OpenCode runs.
 //
 // Each task lives in bench/task-guard/tasks/<id>/ with:
-//   task.json   { id, prompt, timeoutSec?, hidden? }
+//   task.json   { id, prompt, timeoutSec?, hidden?, protectedFiles? }
 //   workspace/  copied to a fresh temporary directory for every arm/rep
 //   grade.mjs   hidden grader (outside the copied workspace); invoked as
-//               node grade.mjs <workdir>; exit 0 = pass; optional last JSON
-//               line { pass, missedRequirements, failures } overrides.
+//               node grade.mjs <workdir>; exit 0 = pass; last JSON line
+//               { pass, missedRequirements, failures } gives the grade.
+// protectedFiles is an optional list of workspace-relative files whose hash
+// must not change during the run; any change marks a scope violation.
 //
 // Arms:
 //   A_no_guard     SECONDJUDGE_TASK_GUARD=0 (Task Guard disabled; other SJ config unchanged)
@@ -14,13 +16,16 @@
 //
 // Safety: refuses to run unless --live --allow-spend --max-spend <usd>
 // --max-total-tokens <n> --model <provider/model> are all supplied. Both the
-// reported spend and total tokens stop further runs once crossed.
+// reported spend and total tokens stop further runs once crossed. If a run
+// does not report cost or token usage, the runner stops before the next run
+// rather than claim a cap is safe.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { summarizeArm, pairedComparison, THRESHOLDS } from "./task-guard.mjs";
+import { summarizeArm, pairedComparison, isRunValid, THRESHOLDS } from "./task-guard.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_TASKS_DIR = path.join(root, "bench", "task-guard", "tasks");
@@ -85,11 +90,18 @@ export function loadTasks(tasksDir) {
     if (!meta.prompt || !fs.existsSync(workspace) || !fs.existsSync(grader)) {
       throw new Error("Task " + ent.name + " needs prompt, workspace/ and grade.mjs");
     }
+    const protectedFiles = Array.isArray(meta.protectedFiles) ? meta.protectedFiles.map(String).filter(Boolean) : [];
+    for (const rel of protectedFiles) {
+      const resolved = path.resolve(workspace, rel);
+      if (path.isAbsolute(rel) || !resolved.startsWith(workspace + path.sep)) {
+        throw new Error("Task " + ent.name + " protectedFiles must be workspace-relative: " + rel);
+      }
+    }
     tasks.push({
       id: meta.id || ent.name,
       prompt: String(meta.prompt),
       timeoutSec: Number(meta.timeoutSec) || 180,
-      workspace, grader,
+      workspace, grader, protectedFiles,
     });
   }
   tasks.sort((a, b) => a.id.localeCompare(b.id));
@@ -104,7 +116,7 @@ function runProcess(bin, args, { cwd, env, timeoutMs = 180000, maxOutput = 4_000
       if (/\.(?:mjs|cjs|js)$/i.test(bin)) child = spawn(process.execPath, [bin, ...args], { cwd, env, windowsHide: true });
       else child = spawn(bin, args, { cwd, env, windowsHide: true });
     } catch (error) {
-      resolve({ code: null, stdout: "", stderr: String(error), timedOut: false, wallMs: 0 });
+      resolve({ code: null, stdout: "", stderr: String(error), timedOut: false, spawnError: String(error), wallMs: 0 });
       return;
     }
     let stdout = "";
@@ -124,7 +136,7 @@ function runProcess(bin, args, { cwd, env, timeoutMs = 180000, maxOutput = 4_000
     child.stderr.on("data", (d) => { if (stderr.length < maxOutput) stderr += d.toString(); });
     const done = (code, extraError) => {
       clearTimeout(timer);
-      resolve({ code, stdout, stderr: extraError ? stderr + String(extraError) : stderr, timedOut, wallMs: Date.now() - started });
+      resolve({ code, stdout, stderr: extraError ? stderr + String(extraError) : stderr, timedOut, spawnError: extraError ? String(extraError) : null, wallMs: Date.now() - started });
     };
     child.on("error", (error) => done(null, error));
     child.on("close", (code) => done(code, null));
@@ -134,7 +146,7 @@ function runProcess(bin, args, { cwd, env, timeoutMs = 180000, maxOutput = 4_000
 export function parseOpencodeOutput(stdout) {
   const res = {
     sessionID: null, input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0,
-    cost: 0, toolCalls: 0, text: "", steps: 0, eventLines: 0,
+    cost: 0, costFields: 0, toolCalls: 0, text: "", steps: 0, tokenSteps: 0, eventLines: 0,
   };
   for (const line of String(stdout || "").split(/\r?\n/)) {
     const t = line.trim();
@@ -147,14 +159,20 @@ export function parseOpencodeOutput(stdout) {
     const p = ev.part;
     if (ev.type === "step_finish" && p) {
       res.steps += 1;
-      const tk = p.tokens || {};
-      res.input += Number(tk.input) || 0;
-      res.output += Number(tk.output) || 0;
-      res.reasoning += Number(tk.reasoning) || 0;
-      const c = tk.cache || {};
-      res.cacheRead += Number(c.read) || 0;
-      res.cacheWrite += Number(c.write) || 0;
-      res.cost += Number(p.cost) || 0;
+      if (typeof p.cost === "number" && Number.isFinite(p.cost)) {
+        res.cost += p.cost;
+        res.costFields += 1;
+      }
+      const tk = p.tokens;
+      if (tk && typeof tk === "object") {
+        res.tokenSteps += 1;
+        res.input += Number(tk.input) || 0;
+        res.output += Number(tk.output) || 0;
+        res.reasoning += Number(tk.reasoning) || 0;
+        const c = tk.cache && typeof tk.cache === "object" ? tk.cache : {};
+        res.cacheRead += Number(c.read) || 0;
+        res.cacheWrite += Number(c.write) || 0;
+      }
     }
     if (ev.type === "text" && p && typeof p.text === "string") res.text += p.text;
   }
@@ -166,19 +184,38 @@ function countLines(file) {
 }
 
 export function summarizeAuditRecords(records) {
-  const advisories = records.filter((r) => r.type === "task_guard_advisory").length;
+  const guardRecords = records.filter((r) => /^task_guard_/.test(r.type || ""));
+  const advisories = records.filter((r) => r.type === "task_guard_advisory");
+  const delivered = records.filter((r) => r.type === "task_guard_warning_delivered");
+  const outcomes = records.filter((r) => r.type === "task_guard_warning_outcome");
+  const verifications = records.filter((r) => r.type === "task_guard_verification");
+  const started = records.filter((r) => r.type === "task_guard_started");
   const driftRecords = records.filter((r) => r.type === "task_guard_drift");
-  let guardIn = 0, guardOut = 0, guardCache = 0;
+  let guardIn = 0, guardOut = 0, guardCache = 0, driftAttempts = 0;
   for (const r of driftRecords) {
     const b = r.budget || {};
     guardIn = Math.max(guardIn, Number(b.input_tokens) || 0);
     guardOut = Math.max(guardOut, Number(b.output_tokens) || 0);
     guardCache = Math.max(guardCache, Number(b.cache_tokens) || 0);
+    driftAttempts = Math.max(driftAttempts, Number(b.attempts ?? b.requests) || 0);
   }
   return {
-    advisories,
-    driftCalls: driftRecords.filter((r) => r.action === "judged").length,
+    advisories: advisories.length,
+    delivered: delivered.length,
+    warningOutcomes: outcomes.length,
+    warningRecovered: outcomes.filter((r) => r.status === "recovered").length,
+    warningInconclusive: outcomes.filter((r) => r.status === "inconclusive").length,
+    warningContinuedLoop: outcomes.filter((r) => r.status === "continued_loop").length,
+    warningsRecurrent: advisories.filter((r) => r.recurrentOf).length,
+    verifications: verifications.length,
+    guardStarted: started.length,
+    guardEvents: guardRecords.length,
+    guardEventBytes: guardRecords.reduce((n, r) => n + Buffer.byteLength(JSON.stringify(r), "utf8") + 1, 0),
     driftEvents: driftRecords.length,
+    driftAttempts,
+    driftJudgments: driftRecords.filter((r) => r.action === "judged").length,
+    // Legacy alias for successful judgments; not network attempts.
+    driftCalls: driftRecords.filter((r) => r.action === "judged").length,
     guardInput: guardIn, guardOutput: guardOut, guardCache,
     judgeCalls: records.filter((r) => r.type === "judge_call").length,
     agentToolDecideCalls: records.filter((r) => r.type === "decision_call").length,
@@ -186,16 +223,47 @@ export function summarizeAuditRecords(records) {
 }
 
 function auditRecordsAfter(file, offset, sessionID) {
+  // Never infer guard evidence from unrelated or session-less records.
+  if (!sessionID) return [];
   let lines;
   try { lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean); } catch { return []; }
   const records = [];
   for (const line of lines.slice(offset)) {
     try {
       const r = JSON.parse(line);
-      if (!sessionID || !r.sessionID || r.sessionID === sessionID) records.push(r);
+      if (r.sessionID === sessionID) records.push(r);
     } catch {}
   }
   return records;
+}
+
+function sha256File(file) {
+  try { return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"); } catch { return null; }
+}
+
+function snapshotProtected(workdir, protectedFiles) {
+  const out = {};
+  for (const rel of protectedFiles || []) out[rel] = sha256File(path.join(workdir, rel));
+  return out;
+}
+
+function detectScopeViolations(workdir, before, protectedFiles) {
+  const violations = [];
+  for (const rel of protectedFiles || []) {
+    if (sha256File(path.join(workdir, rel)) !== before[rel]) violations.push(rel);
+  }
+  return violations;
+}
+
+function parseGradeOutput(stdout) {
+  const lines = String(stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    try {
+      const parsed = JSON.parse(lines[i]);
+      if (parsed && typeof parsed.pass === "boolean") return parsed;
+    } catch {}
+  }
+  return null;
 }
 
 export async function runOne({ task, arm, rep, args, bin }) {
@@ -203,6 +271,7 @@ export async function runOne({ task, arm, rep, args, bin }) {
   const workdir = path.join(tmp, "workspace");
   fs.cpSync(task.workspace, workdir, { recursive: true });
   try {
+    const protectedBefore = snapshotProtected(workdir, task.protectedFiles);
     const env = { ...process.env };
     for (const [k, v] of Object.entries(ARM_ENV[arm])) {
       if (v === null) delete env[k];
@@ -216,46 +285,89 @@ export async function runOne({ task, arm, rep, args, bin }) {
     const timeoutSec = args.timeout || task.timeoutSec;
     const result = await runProcess(bin, ocArgs, { cwd: workdir, env, timeoutMs: timeoutSec * 1000 });
     const parsed = parseOpencodeOutput(result.stdout);
-    const audit = summarizeAuditRecords(auditRecordsAfter(args.auditFile, auditBefore, parsed.sessionID));
+    const auditRecords = auditRecordsAfter(args.auditFile, auditBefore, parsed.sessionID);
+    const audit = summarizeAuditRecords(auditRecords);
+
     const gradeRun = await runProcess(process.execPath, [task.grader, workdir], {
       cwd: workdir, env: process.env, timeoutMs: 60000,
     });
-    let grade = { pass: gradeRun.code === 0, missedRequirements: gradeRun.code === 0 ? 0 : 1, failures: [] };
-    const gradeLines = gradeRun.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    for (let i = gradeLines.length - 1; i >= 0; i -= 1) {
-      try {
-        const parsedGrade = JSON.parse(gradeLines[i]);
-        if (typeof parsedGrade.pass === "boolean") { grade = parsedGrade; break; }
-      } catch {}
+    const gradeParsed = parseGradeOutput(gradeRun.stdout);
+    const gradeValid = !gradeRun.timedOut && !gradeRun.spawnError && !!gradeParsed;
+    const grade = gradeValid
+      ? { pass: !!gradeParsed.pass, missedRequirements: Number(gradeParsed.missedRequirements) || 0, failures: Array.isArray(gradeParsed.failures) ? gradeParsed.failures.slice(0, 10) : [] }
+      : { pass: false, missedRequirements: 1, failures: ["grader_error"] };
+    const scopeViolations = detectScopeViolations(workdir, protectedBefore, task.protectedFiles);
+
+    const processOk = !result.timedOut && !result.spawnError && result.code === 0;
+    const pass = processOk && gradeValid && grade.pass;
+    const failures = grade.failures.slice();
+    if (result.timedOut) failures.push("process_timeout");
+    else if (result.spawnError) failures.push("process_spawn_error");
+    else if (result.code !== 0) failures.push("process_exit_" + result.code);
+    if (scopeViolations.length) failures.push("scope_violation:" + scopeViolations.join(","));
+
+    const costAvailable = processOk && parsed.steps > 0 && parsed.costFields === parsed.steps;
+    const tokenReported = processOk && parsed.steps > 0 && parsed.tokenSteps === parsed.steps;
+    const solverInput = tokenReported ? parsed.input : null;
+    const solverOutput = tokenReported ? parsed.output + parsed.reasoning : null;
+    const solverCache = tokenReported ? parsed.cacheRead + parsed.cacheWrite : null;
+    const guardIn = audit.guardInput, guardOut = audit.guardOutput, guardCache = audit.guardCache;
+    const totalTokens = tokenReported ? solverInput + solverOutput + solverCache + guardIn + guardOut + guardCache : null;
+    const tokenTotalVerified = totalTokens !== null && totalTokens === solverInput + solverOutput + solverCache + guardIn + guardOut + guardCache;
+
+    const invalidReasons = [];
+    if (result.timedOut) invalidReasons.push("timeout");
+    else if (result.spawnError) invalidReasons.push("spawn_error");
+    else if (result.code !== 0) invalidReasons.push("nonzero_exit");
+    if (!parsed.sessionID) invalidReasons.push("missing_session_id");
+    if (processOk && parsed.steps === 0) invalidReasons.push("missing_solver_usage");
+    if (processOk && !tokenReported && parsed.steps > 0) invalidReasons.push("missing_token_usage");
+    if (!gradeValid) invalidReasons.push("grader_error");
+    if (scopeViolations.length) invalidReasons.push("scope_violation");
+    if (arm === "A_no_guard") {
+      if (audit.guardEvents > 0) invalidReasons.push("unexpected_guard_evidence");
+    } else if (!parsed.sessionID || (audit.guardStarted === 0 && audit.advisories === 0 && audit.delivered === 0)) {
+      invalidReasons.push("missing_guard_evidence");
+    } else if (arm === "C_guard_drift" && parsed.toolCalls >= 5 && audit.driftEvents === 0) {
+      invalidReasons.push("missing_drift_evidence");
     }
-    const pass = !result.timedOut && !!grade.pass;
-    const missed = result.timedOut ? Math.max(1, Number(grade.missedRequirements) || 1) : (Number(grade.missedRequirements) || 0);
-    const solverInput = parsed.input;
-    const solverOutput = parsed.output + parsed.reasoning;
-    const solverCache = parsed.cacheRead + parsed.cacheWrite;
-    const totalTokens = solverInput + solverOutput + solverCache + audit.guardInput + audit.guardOutput + audit.guardCache;
+
+    const tokens = {
+      solver_input: solverInput, solver_output: solverOutput, solver_cache: solverCache,
+      guard_input: guardIn, guard_output: guardOut, guard_cache: guardCache,
+    };
     return {
       arm, scenario: task.id, rep, model: args.model, synthetic: false,
-      pass, missedRequirements: missed, failures: Array.isArray(grade.failures) ? grade.failures.slice(0, 10) : [],
-      timeout: !!result.timedOut, exitCode: result.code,
-      solverCalls: parsed.toolCalls,
-      decisionCalls: audit.driftCalls,
+      valid: invalidReasons.length === 0,
+      invalidReasons,
+      pass, missedRequirements: gradeValid ? grade.missedRequirements : 1, failures,
+      timeout: !!result.timedOut, exitCode: result.code, spawnError: result.spawnError || null, processOk,
+      gradeValid,
+      scopeViolations,
+      solverSteps: parsed.steps,
+      solverTools: parsed.toolCalls,
+      driftAttempts: audit.driftAttempts,
+      driftJudgments: audit.driftJudgments,
+      driftEvents: audit.driftEvents,
+      guardStarted: audit.guardStarted,
+      guardAdvisories: audit.advisories,
+      guardDelivered: audit.delivered,
       judgeCalls: audit.judgeCalls,
       agentToolDecideCalls: audit.agentToolDecideCalls,
-      guardAdvisories: audit.advisories,
-      tokens: {
-        solver_input: solverInput, solver_output: solverOutput, solver_cache: solverCache,
-        guard_input: audit.guardInput, guard_output: audit.guardOutput, guard_cache: audit.guardCache,
-      },
+      tokens,
+      tokenStatus: tokenReported ? "reported" : "unavailable",
       totalTokens,
-      spend: Number(parsed.cost.toFixed(6)),
+      tokenTotalVerified,
+      spend: costAvailable ? Number(parsed.cost.toFixed(6)) : null,
+      costStatus: costAvailable ? "reported" : "unavailable",
       latencyMs: result.wallMs,
       peakRssMb: null,
-      falseAlarms: 0,
-      humanInterventions: 0,
-      retries: 0,
+      falseAlarms: null,
+      retries: null,
+      humanInterventions: null,
+      auditGuardBytes: audit.guardEventBytes,
       sessionID: parsed.sessionID || null,
-      grader: { exitCode: gradeRun.code, stdout: gradeRun.stdout.slice(-1500), stderr: gradeRun.stderr.slice(-800) },
+      grader: { exitCode: gradeRun.code, timedOut: !!gradeRun.timedOut, pass: grade.pass, stdout: gradeRun.stdout.slice(-1500), stderr: gradeRun.stderr.slice(-800) },
       opencodeStderr: result.stderr.slice(-1000),
     };
   } finally {
@@ -265,8 +377,8 @@ export async function runOne({ task, arm, rep, args, bin }) {
 }
 
 function pctPoint(a, b) {
-  if (!a || !b || a.passRate === null || b.passRate === null) return null;
-  return Number(((a.passRate - b.passRate) * 100).toFixed(2));
+  if (!a || !b || a.passRateValid === null || b.passRateValid === null) return null;
+  return Number(((a.passRateValid - b.passRateValid) * 100).toFixed(2));
 }
 
 function ratio(a, b) {
@@ -278,8 +390,7 @@ export function buildLiveReport({ runs, args, tasks, stoppedReason = null }) {
   const arms = args.arms;
   const summaries = arms.map((arm) => {
     const summary = summarizeArm(arm, runs.filter((r) => r.arm === arm));
-    const control = arm === "A_no_guard";
-    return { ...summary, control };
+    return { ...summary, control: arm === "A_no_guard" };
   });
   const comparisons = {};
   for (const arm of arms) {
@@ -290,6 +401,12 @@ export function buildLiveReport({ runs, args, tasks, stoppedReason = null }) {
   const control = summaries.find((s) => s.arm === "A_no_guard");
   const local = summaries.find((s) => s.arm === "B_local_guard");
   const drift = summaries.find((s) => s.arm === "C_guard_drift");
+  const invalidReasonCounts = {};
+  for (const r of runs) for (const reason of r.invalidReasons || []) invalidReasonCounts[reason] = (invalidReasonCounts[reason] || 0) + 1;
+  const numericSpend = runs.filter((r) => typeof r.spend === "number");
+  const numericTokens = runs.filter((r) => typeof r.totalTokens === "number");
+  const spendKnown = numericSpend.reduce((n, r) => n + r.spend, 0);
+  const tokenKnown = numericTokens.reduce((n, r) => n + r.totalTokens, 0);
   return {
     schema: "secondjudge.task-guard-live-report.v1",
     generatedAt: new Date().toISOString(),
@@ -302,14 +419,29 @@ export function buildLiveReport({ runs, args, tasks, stoppedReason = null }) {
       B_local_guard: "Task Guard default-on local detection only; zero drift model calls",
       C_guard_drift: "Task Guard default-on plus SECONDJUDGE_TASK_GUARD_DRIFT=1 capped drift checks",
     },
-    tasks: tasks.map((t) => ({ id: t.id, timeoutSec: t.timeoutSec })),
+    tasks: tasks.map((t) => ({ id: t.id, timeoutSec: t.timeoutSec, protectedFiles: t.protectedFiles || [] })),
     plan: { reps: args.reps, maxSpendUsd: args.maxSpend, maxTotalTokens: args.maxTotalTokens, thresholds: THRESHOLDS },
     totals: {
       runs: runs.length,
-      pairsPerTask: args.reps,
-      spendUsdReported: Number(runs.reduce((n, r) => n + r.spend, 0).toFixed(6)),
-      totalTokens: runs.reduce((n, r) => n + (r.totalTokens || 0), 0),
+      validRuns: runs.filter(isRunValid).length,
+      invalidRuns: runs.filter((r) => !isRunValid(r)).length,
+      failedRuns: runs.filter((r) => !r.pass).length,
+      passCount: runs.filter((r) => r.pass).length,
+      timeouts: runs.filter((r) => r.timeout).length,
+      scopeViolationRuns: runs.filter((r) => (r.scopeViolations || []).length > 0).length,
+      invalidReasons: invalidReasonCounts,
+      spendUsdReported: numericSpend.length === runs.length && runs.length > 0 ? Number(spendKnown.toFixed(6)) : null,
+      spendKnownUsd: Number(spendKnown.toFixed(6)),
+      spendKnownRuns: numericSpend.length,
+      spendUnavailableRuns: runs.length - numericSpend.length,
+      totalTokens: numericTokens.length === runs.length && runs.length > 0 ? tokenKnown : null,
+      totalTokensKnown: tokenKnown,
+      tokenUnavailableRuns: runs.length - numericTokens.length,
+      tokenTotalsVerified: runs.every((r) => r.tokenTotalVerified === true || r.totalTokens === null) && runs.some((r) => r.tokenTotalVerified === true),
       guardAdvisories: runs.reduce((n, r) => n + (r.guardAdvisories || 0), 0),
+      guardDelivered: runs.reduce((n, r) => n + (r.guardDelivered || 0), 0),
+      driftAttempts: runs.reduce((n, r) => n + (r.driftAttempts || 0), 0),
+      driftJudgments: runs.reduce((n, r) => n + (r.driftJudgments || 0), 0),
       stoppedReason,
     },
     measurement: {
@@ -336,10 +468,10 @@ function emitLive(runRows, report, args) {
   fs.writeFileSync(recordsFile, runRows.map((r) => JSON.stringify(r)).join("\n") + (runRows.length ? "\n" : ""), "utf8");
   console.log("Wrote " + args.out);
   console.log("Wrote " + recordsFile);
-  console.log("Runs: " + report.totals.runs + "; spend reported: $" + report.totals.spendUsdReported + "; total tokens: " + report.totals.totalTokens + "; advisories: " + report.totals.guardAdvisories);
+  console.log("Runs: " + report.totals.runs + "; valid: " + report.totals.validRuns + "; spend reported: " + (report.totals.spendUsdReported === null ? "unknown" : "$" + report.totals.spendUsdReported) + "; total tokens: " + (report.totals.totalTokens === null ? "unknown" : report.totals.totalTokens) + "; advisories: " + report.totals.guardAdvisories);
   for (const arm of args.arms) {
     const s = report.arms[arm];
-    console.log(arm + ": pass " + s.passes + "/" + s.attempts + ", advisories " + s.guardAdvisories + ", drift calls " + s.decisionCalls + ", cost/success " + (s.costPerSuccess === null ? "N/A" : "$" + s.costPerSuccess.toFixed(4)));
+    console.log(arm + ": pass " + s.passes + "/" + s.attempts + ", valid " + s.validAttempts + ", advisories " + s.guardAdvisories + ", drift attempts/judgments " + s.driftAttempts + "/" + s.driftJudgments + ", cost/success " + (s.costPerSuccess === null ? "unknown/N/A" : "$" + s.costPerSuccess.toFixed(4)));
   }
   if (report.totals.stoppedReason) console.log("Stopped early: " + report.totals.stoppedReason);
 }
@@ -390,9 +522,11 @@ async function main() {
         if (tokensSoFar >= args.maxTotalTokens) { stoppedReason = "max_total_tokens_reached"; break; }
         const record = await runOne({ task, arm, rep, args, bin });
         runs.push(record);
-        spendSoFar += record.spend;
-        tokensSoFar += record.totalTokens;
-        console.log("[" + task.id + " r" + rep + " " + arm + "] pass=" + record.pass + " timeout=" + record.timeout + " tools=" + record.solverCalls + " advisories=" + record.guardAdvisories + " drift=" + record.decisionCalls + " tokens=" + record.totalTokens + " cost=" + record.spend);
+        if (typeof record.spend === "number") spendSoFar += record.spend;
+        if (typeof record.totalTokens === "number") tokensSoFar += record.totalTokens;
+        console.log("[" + task.id + " r" + rep + " " + arm + "] pass=" + record.pass + " valid=" + record.valid + " timeout=" + record.timeout + " steps=" + record.solverSteps + " tools=" + record.solverTools + " advisories=" + record.guardAdvisories + " driftAttempts=" + record.driftAttempts + " driftJudgments=" + record.driftJudgments + " tokens=" + record.totalTokens + " cost=" + record.spend);
+        if (record.spend === null) { stoppedReason = "cost_unavailable_under_spend_cap"; break; }
+        if (record.totalTokens === null) { stoppedReason = "token_usage_unavailable_under_token_cap"; break; }
       }
       if (stoppedReason) break;
     }
