@@ -107,6 +107,61 @@ test("judgeAcceptance fails closed on malformed or non-auto results", () => {
   assert.equal(judgeAcceptance("verify", { output: "{\"tool\":\"secondjudge_verify\",\"results\":[{\"verdict\":\"verified\",\"action\":\"auto\",\"status\":\"invalid_response\"}]}" }).accepted, false);
 });
 
+test("JM-89.9 parser replays sanitized MCP and Code Mode shapes and diagnoses failures", () => {
+  const { inspectJudgeResult } = plugin.server._internals;
+  const gate = { tool: "secondjudge_gate", action: "auto", review: { status: "ok" }, verification: { summary: { invalid_response: 0 } } };
+  const verify = { tool: "secondjudge_verify", results: [{ claim: "x", verdict: "verified", action: "auto" }] };
+
+  // Sanitized direct, MCP content, structured, Code Mode array, Logs wrapper and nested shapes.
+  assert.equal(judgeAcceptance("gate", { output: JSON.stringify(gate) }).accepted, true);
+  assert.equal(judgeAcceptance("gate", { content: [{ type: "text", text: JSON.stringify(gate) }] }).accepted, true);
+  assert.equal(judgeAcceptance("gate", { structuredContent: gate }).accepted, true);
+  assert.equal(judgeAcceptance("verify", { output: { content: [{ type: "text", text: JSON.stringify(verify) }] } }).accepted, true);
+  assert.equal(judgeAcceptance("gate", { result: { content: [{ type: "text", text: JSON.stringify([JSON.stringify(gate)]) }] } }).accepted, true);
+  assert.equal(judgeAcceptance("gate", { output: "Logs:\n" + JSON.stringify({ status: "fulfilled", value: gate }) + "\nfulfilled" }).accepted, true);
+  const fenced = "\u0060\u0060\u0060json\n" + JSON.stringify(gate) + "\n\u0060\u0060\u0060";
+  assert.equal(judgeAcceptance("gate", { output: fenced }).accepted, true);
+  assert.equal(judgeAcceptance("gate", { result: { output: { text: JSON.stringify(gate) } } }).accepted, true);
+
+  // Missing output, malformed/truncated JSON, prose, wrong shape and args-only payloads fail closed with diagnostics.
+  assert.deepEqual(judgeAcceptance("gate", {}), { accepted: false, reason: "missing_or_malformed_result", diagnostic: "missing_result_output" });
+  assert.equal(inspectJudgeResult({ output: "{\"tool\":\"secondjudge_gate\",\"action\":\"auto\"" }).diagnostic, "malformed_result_payload");
+  assert.equal(inspectJudgeResult({ output: "Error: connection closed" }).diagnostic, "no_embedded_judge_payload");
+  assert.equal(inspectJudgeResult({ output: { code: 1 } }).diagnostic, "unrecognized_result_shape");
+  // A script may mention secondjudge_gate in args but must not have its own source scanned as a result.
+  const argsOnly = { args: { code: "return " + JSON.stringify(gate) }, output: "plain shell output" };
+  assert.equal(judgeAcceptance("gate", argsOnly).accepted, false);
+  assert.equal(inspectJudgeResult(argsOnly).diagnostic, "no_embedded_judge_payload");
+  // Wrong tool payload for the detected call and mixed/errored checks never clear the reminder.
+  assert.equal(judgeAcceptance("gate", { output: JSON.stringify(verify) }).reason, "wrong_tool_result");
+  assert.equal(judgeAcceptance("verify", { output: JSON.stringify({ tool: "secondjudge_verify", results: [{ verdict: "verified", action: "auto" }, { verdict: "unsupported", action: "review" }] }) }).reason, "unresolved_claim_results");
+  assert.equal(judgeAcceptance("gate", { output: JSON.stringify({ tool: "secondjudge_gate", action: "auto", error: "failed" }) }).reason, "error_result");
+});
+
+test("JM-89.9 audit records diagnostic and stale accepted verdicts reopen after edits", async () => {
+  const root = makeProject("stale");
+  const hooks = await plugin.server({ directory: root });
+  await hooks["tool.execute.after"]({ tool: "edit", sessionID: "stale" }, { args: { filePath: "a.js" } });
+  await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "stale" }, { args: {}, output: "{\"tool\":\"secondjudge_gate\",\"action\":\"auto\"}" });
+  let out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "stale" }, out);
+  assert.equal(out.system.includes(COMPLETION_REMINDER), false);
+  await hooks["tool.execute.after"]({ tool: "edit", sessionID: "stale" }, { args: { filePath: "b.js" } });
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "stale" }, out);
+  assert.ok(out.system.includes(COMPLETION_REMINDER), "an older accepted check is stale after a newer edit");
+  await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "stale" }, { args: {}, output: "{\"tool\":\"secondjudge_gate\",\"action\":\"auto\"" });
+  const rec = readAudit().filter((r) => r.type === "judge_result" && r.sessionID === "stale").at(-1);
+  assert.equal(rec.accepted, false);
+  assert.equal(rec.reason, "missing_or_malformed_result");
+  assert.equal(rec.diagnostic, "malformed_result_payload");
+  // Unrelated calls do not clear and another session's acceptance does not apply.
+  await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "other" }, { args: {}, output: JSON.stringify({ tool: "secondjudge_gate", action: "auto" }) });
+  out = { system: [] };
+  await hooks["experimental.chat.system.transform"]({ sessionID: "stale" }, out);
+  assert.ok(out.system.includes(COMPLETION_REMINDER));
+});
+
 test("local guard detects stalls, deduplicates, resets on progress/redirection, and stays bounded", () => {
   const state = guard.createTaskGuard({ objective: "Fix shutdown", constraints: ["Preserve Quit"], criteria: ["Runtime test passes"], maxSteps: 8 });
   const fail = { tool: "bash", args: { command: "npm test" }, ok: false, output: "Error: exit code 1" };
