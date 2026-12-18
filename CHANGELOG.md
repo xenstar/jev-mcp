@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.19.0
+
+### Added
+
+- Added the `secondjudge-mcp update` command with read-only `--check` and `--json` status modes, a global npm upgrade, restart of an existing managed Windows HTTP task, and refresh of existing copied skills. Updated install docs and config examples to use `npx -y secondjudge-mcp@latest` so fresh launches resolve the latest release (JM-86).
+
+### Fixed
+
+- Clarified OpenCode Code Mode tool invocation as `tools.secondjudge.<name>` across plugin reminders, denial text, skill/reference guidance, and OpenCode install docs while preserving bare names for harnesses that expose the tools directly (JM-87).
+- Updated `secondjudge_decide` to accept and advertise `priorities` as either a string or a non-empty string array, normalizing arrays to newline-joined text and rejecting empty, blank, non-string, or over-limit values before any model request (JM-88).
+- Made Windows update-simulation tests portable on Linux CI by expecting `npm.cmd` and `powershell.exe` for tests that pass `platform: "win32"`.
+
 ## 0.18.0
 
 ### Added
