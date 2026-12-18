@@ -5,6 +5,7 @@ status: In Progress
 assignee:
   - '@opencode'
 created_date: '2026-12-18T08:44:56Z'
+updated_date: '2026-12-18T09:10:26Z'
 labels: []
 dependencies: []
 priority: high
@@ -26,3 +27,9 @@ Users on 0.17/0.18 are not pulled forward because docs use unpinned npx and ther
 - [ ] #4 update refreshes an existing managed Windows HTTP task and copied skill directories when present; no background work, timers, polling, or telemetry.
 - [ ] #5 Tests cover version comparison, check/online failure, global upgrade, npx/local refusal, service/skill refresh; build, typecheck, and npm test pass.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+PR #15 opened against main (branch task-JM-86): https://github.com/xenstar/second-judge/pull/15. Left open to merge together with the future release. Automated patch review flagged src/update.ts for human review; task remains In Progress.
+<!-- SECTION:NOTES:END -->
