@@ -16,7 +16,7 @@ export const THRESHOLDS = Object.freeze({
   maxFalseAlarmsPerTask: 2,
   maxGuardRequestsPerTask: 4,
   maxGuardTokensPerTask: 4000,
-  maxGuardLatencyMsPerTask: 1500,
+  maxGuardLatencyMsPerTask: 3000,
   maxSolverCallsPerTask: 40,
   proposedSmokeSpendUsd: 3,
   proposedFullSpendUsd: 15,

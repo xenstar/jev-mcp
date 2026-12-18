@@ -362,6 +362,25 @@ test("capped drift checks enforce zero, request, token, latency, outage and conc
   assert.deepEqual(results.map((r) => r.action).sort(), ["budget_exhausted", "judged"]);
   assert.match(results.find((r) => r.action === "judged").advisory, /Verify/);
 
+  // JM-89.17 default cumulative latency cap is 3,000 ms: a third call after 1,600 ms
+  // now runs (previously blocked at 1,500 ms), and the cumulative cap still stops later calls.
+  assert.equal(decision.DEFAULTS.maxLatencyMs, 3000);
+  let latencyCalls = 0;
+  let clock = 0;
+  const latencyTransport = async () => { latencyCalls += 1; clock += 800; return { answers: { alignment: { type: "choice", choice: "on_track", confidence: 0.9 } }, usage: { input_tokens: 10, output_tokens: 5 } }; };
+  const latencyBudget = decision.createBudget({ maxRequests: 5, maxTokens: 40000, maxAttempts: 1 });
+  const now = () => clock;
+  const firstLatency = await decision.runDriftCheck({ snapshot, budget: latencyBudget, transport: latencyTransport, now });
+  const secondLatency = await decision.runDriftCheck({ snapshot, budget: latencyBudget, transport: latencyTransport, now });
+  const thirdLatency = await decision.runDriftCheck({ snapshot, budget: latencyBudget, transport: latencyTransport, now });
+  assert.equal([firstLatency, secondLatency, thirdLatency].every((r) => r.action === "judged"), true, "third call runs after 1,600 ms cumulative");
+  assert.equal(latencyBudget.latencyMs, 2400);
+  await decision.runDriftCheck({ snapshot, budget: latencyBudget, transport: latencyTransport, now });
+  const stoppedLatency = await decision.runDriftCheck({ snapshot, budget: latencyBudget, transport: latencyTransport, now });
+  assert.equal(latencyCalls, 4, "cumulative latency cap stops the next call");
+  assert.equal(stoppedLatency.action, "budget_exhausted");
+  assert.equal(stoppedLatency.error, "latency_budget");
+
   // Low confidence / review / reconsider / refocus are advisory, never automatic.
   assert.match(decision.advisoryFor("reconsider", 0.9, snapshot), /Reconsider/);
   assert.match(decision.advisoryFor("review", 0.9, snapshot), /Review/);

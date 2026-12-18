@@ -11,7 +11,7 @@ const PINNED_MODEL = "typesafe/jev-1.16-20261216";
 const DEFAULTS = Object.freeze({
   maxRequests: 4,
   maxTokens: 4000,
-  maxLatencyMs: 1500,
+  maxLatencyMs: 3000,
   perRequestTimeoutMs: 8000,
   maxAttempts: 2,
   reserveTokens: 900,
