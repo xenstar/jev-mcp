@@ -7,6 +7,8 @@ import { compareVersions, isUpdateAvailable, runCommand, runUpdateCli } from "..
 
 const NPM = process.platform === "win32" ? "npm.cmd" : "npm";
 const POWERSHELL = process.platform === "win32" ? "powershell.exe" : "pwsh";
+const WINDOWS_NPM = "npm.cmd";
+const WINDOWS_POWERSHELL = "powershell.exe";
 
 function capture() {
   const stdout = [];
@@ -230,15 +232,15 @@ test("update upgrades a global install, restarts a running Windows task, and ref
     const calls = [];
     const runner = (command, args) => {
       calls.push({ command, args });
-      if (command === NPM && args[0] === "root") return { status: 0, stdout: globalRoot + "\n", stderr: "" };
-      if (command === NPM && args[0] === "install") {
+      if (command === WINDOWS_NPM && args[0] === "root") return { status: 0, stdout: globalRoot + "\n", stderr: "" };
+      if (command === WINDOWS_NPM && args[0] === "install") {
         assert.deepEqual(args, ["install", "-g", "secondjudge-mcp@latest"]);
         writeJson(join(packageRoot, "package.json"), { version: "0.19.0" });
         writeFileSync(join(packageRoot, "skills", "secondjudge", "SKILL.md"), "new skill");
         writeFileSync(join(packageRoot, "skills", "secondjudge", "reference", "tools.md"), "new tools");
         return { status: 0, stdout: "added 1 package", stderr: "" };
       }
-      if (command === POWERSHELL) {
+      if (command === WINDOWS_POWERSHELL) {
         const script = args.at(-1);
         if (script.includes("Get-ScheduledTask")) return { status: 0, stdout: "running\n", stderr: "" };
         if (script.includes("Stop-ScheduledTask")) return { status: 0, stdout: "", stderr: "" };
@@ -282,11 +284,11 @@ test("update upgrades a global install, restarts a running Windows task, and ref
     assert.equal(existsSync(join(homeDir, ".claude", "skills", "secondjudge")), false);
     const commands = calls.map((call) => `${call.command} ${call.args[0]}`);
     assert.deepEqual(commands, [
-      `${NPM} root`,
-      `${POWERSHELL} -NoProfile`,
-      `${POWERSHELL} -NoProfile`,
-      `${NPM} install`,
-      `${POWERSHELL} -NoProfile`,
+      `${WINDOWS_NPM} root`,
+      `${WINDOWS_POWERSHELL} -NoProfile`,
+      `${WINDOWS_POWERSHELL} -NoProfile`,
+      `${WINDOWS_NPM} install`,
+      `${WINDOWS_POWERSHELL} -NoProfile`,
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -306,9 +308,9 @@ test("update restores a stopped Windows task after a failed npm install and leav
     const calls = [];
     const runner = (command, args) => {
       calls.push({ command, args });
-      if (command === NPM && args[0] === "root") return { status: 0, stdout: globalRoot + "\n", stderr: "" };
-      if (command === NPM && args[0] === "install") return { status: 1, stdout: "", stderr: "EACCES: permission denied" };
-      if (command === POWERSHELL) {
+      if (command === WINDOWS_NPM && args[0] === "root") return { status: 0, stdout: globalRoot + "\n", stderr: "" };
+      if (command === WINDOWS_NPM && args[0] === "install") return { status: 1, stdout: "", stderr: "EACCES: permission denied" };
+      if (command === WINDOWS_POWERSHELL) {
         const script = args.at(-1);
         if (script.includes("Get-ScheduledTask")) return { status: 0, stdout: "running\n", stderr: "" };
         if (script.includes("Stop-ScheduledTask")) return { status: 0, stdout: "", stderr: "" };
@@ -331,7 +333,7 @@ test("update restores a stopped Windows task after a failed npm install and leav
     assert.match(output.err(), /Restarted Windows scheduled task 'SecondJudge-HttpMCP' under the previous installation/);
     assert.equal(readFileSync(join(destination, "SKILL.md"), "utf8"), "old skill");
     assert.equal(JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8")).version, "0.18.0");
-    const actions = calls.filter((call) => call.command === POWERSHELL).map((call) => call.args.at(-1));
+    const actions = calls.filter((call) => call.command === WINDOWS_POWERSHELL).map((call) => call.args.at(-1));
     assert.match(actions[1], /Stop-ScheduledTask/);
     assert.match(actions[2], /Start-ScheduledTask/);
   } finally {
@@ -346,12 +348,12 @@ test("update skips service restart when the default Windows task is not installe
     const packageRoot = join(globalRoot, "secondjudge-mcp");
     writeJson(join(packageRoot, "package.json"), { version: "0.18.0" });
     const runner = (command, args) => {
-      if (command === NPM && args[0] === "root") return { status: 0, stdout: globalRoot + "\n", stderr: "" };
-      if (command === NPM && args[0] === "install") {
+      if (command === WINDOWS_NPM && args[0] === "root") return { status: 0, stdout: globalRoot + "\n", stderr: "" };
+      if (command === WINDOWS_NPM && args[0] === "install") {
         writeJson(join(packageRoot, "package.json"), { version: "0.19.0" });
         return { status: 0, stdout: "added 1 package", stderr: "" };
       }
-      if (command === POWERSHELL) return { status: 0, stdout: "absent\n", stderr: "" };
+      if (command === WINDOWS_POWERSHELL) return { status: 0, stdout: "absent\n", stderr: "" };
       return { status: 127, stdout: "", stderr: "unexpected command" };
     };
     const output = capture();
