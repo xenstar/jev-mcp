@@ -17,6 +17,8 @@
 
 - Raised `secondjudge_decide`'s requirements limit from 3 to 8 and clarified validation/error-shape guidance across the general tools so malformed calls recover cleanly (JM-84).
 
+- Fixed hook transcript path resolution for Windows-style absolute and `cwd` paths on POSIX hosts.
+
 - Fixed Enhanced Verification Git-root detection on Windows to compare canonical paths case-insensitively while preserving exact case-sensitive checks on POSIX.
 
 ### Changed: documentation clarity
