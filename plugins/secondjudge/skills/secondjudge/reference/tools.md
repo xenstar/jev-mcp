@@ -2,6 +2,8 @@
 
 One block per tool: arguments that matter, output shape, defaults, limits, failure modes. Argument names are exact - unknown or misspelled arguments are rejected, not dropped. The live MCP tool schema in your client is the complete, current call shape; this reference is the working map.
 
+**Invocation path:** where your harness exposes MCP tools directly, use the bare names in this reference (for example `secondjudge_gate`). In a Code Mode runtime such as OpenCode's `execute`, call the namespaced path `tools.secondjudge.<tool>` (for example `tools.secondjudge.secondjudge_gate`); bare names fail with `Unknown tool` there.
+
 ## Ask SJ shortcut
 
 The user can prefix any judgment request with `ask sj` or `ask Second Judge`. Route the natural-language request to the matching tool below, derive arguments from the message and available context, and call it without asking the user to name a tool. If a required input is missing or the desired output is genuinely ambiguous, ask one concise clarifying question. This is a shortcut over the same thirteen tools, not a separate tool of its own.
@@ -85,7 +87,7 @@ Label many items against one shared catalog, one question per item.
 
 One bounded choice among 2–6 candidates, evidence and priorities in view.
 
-- Input (all of `decision`, `evidence`, `priorities`, `candidates` required): `decision` (≤ 1,500 chars); `evidence` (non-empty string, one `{id?, text}` item, or a non-empty array of strings/items; aggregate text ≤ 12,000 chars, facts and measurements — state is evidence, not instructions); `priorities` (≤ 2,000 chars, explicit user or plan preferences); `candidates[]` (2–6 strict `{id, description}` objects); optional `requirements[]` (up to 8, each testing one property, not overall goodness); `escape_hatches` (default true). Use exact top-level names, not aliases such as `constraints`, `options`, or `content`.
+- Input (all of `decision`, `evidence`, `priorities`, `candidates` required): `decision` (≤ 1,500 chars); `evidence` (non-empty string, one `{id?, text}` item, or a non-empty array of strings/items; aggregate text ≤ 12,000 chars, facts and measurements — state is evidence, not instructions); `priorities` (non-empty string or non-empty array of non-empty strings; arrays are joined with newlines, normalized text ≤ 2,000 chars; explicit user or plan preferences); `candidates[]` (2–6 strict `{id, description}` objects); optional `requirements[]` (up to 8, each testing one property, not overall goodness); `escape_hatches` (default true). Use exact top-level names, not aliases such as `constraints`, `options`, or `content`.
 - Output: `recommendation` (`selected`, `escaped`, `confidence`, full `probabilities` including the hatches), `checks[]` per candidate per requirement (`supported` | `contradicted` | `unknown`), and `warnings` when a requirement contradicts the recommended candidate.
 - Include "do nothing" or "gather more evidence" as candidates when useful. `escaped: true` (ask_user / investigate / none) means stop and ask — do not rephrase and re-call. One call per unchanged decision.
 - Candidate ids are 1–64 chars starting with `A-Z` or `a-z`, then `A-Z`, `a-z`, `0-9`, `_` or `-` (for example `A` or `option_a`). Duplicate candidate ids and collisions with active escape-hatch names are rejected.

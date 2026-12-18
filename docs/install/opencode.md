@@ -31,7 +31,8 @@ https://github.com/xenstar/second-judge/blob/main/docs/install/README.md step by
 
 Tell me to reload OpenCode / open a new session, then verify the secondjudge_* tools load and run one
 smoke test with secondjudge_probability, showing model, model_status, provider, and usage.
-Also add the Second Judge agent rule block from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to ~/.config/opencode/AGENTS.md (or project AGENTS.md), wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers. If the markers already exist, update the rule between them instead of adding a duplicate. Copy the skills/secondjudge folder (SKILL.md, reference/tools.md, and reference/agent-policy.md) into the harness's skills directory if supported, replacing any older copy rather than duplicating it; if no writable instruction file or skills directory is available, show me the exact rule and path to add manually.
+Also add the Second Judge agent rule block from https://github.com/xenstar/second-judge/blob/main/docs/install/README.md#default-agent-rule-to-make-second-judge-get-called to ~/.config/opencode/AGENTS.md (or project AGENTS.md), wrapped in `<!-- secondjudge:rule:start -->` and `<!-- secondjudge:rule:end -->` markers.
+In the rule block, keep the Code Mode note: inside OpenCode's `execute` script, call Second Judge tools by the namespaced path `tools.secondjudge.<tool>` (for example `tools.secondjudge.secondjudge_gate`), not as bare names. If the markers already exist, update the rule between them instead of adding a duplicate. Copy the skills/secondjudge folder (SKILL.md, reference/tools.md, and reference/agent-policy.md) into the harness's skills directory if supported, replacing any older copy rather than duplicating it; if no writable instruction file or skills directory is available, show me the exact rule and path to add manually.
 ```
 
 ## Manual install

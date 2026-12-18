@@ -96,6 +96,7 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
   assert.deepEqual(out.system, [PRE_DECISION_REMINDER]);
   assert.match(PRE_DECISION_REMINDER, /secondjudge_decide/);
   assert.match(PRE_DECISION_REMINDER, /Routine or deterministic work/);
+  assert.match(PRE_DECISION_REMINDER, /OpenCode Code Mode.*tools\.secondjudge\.secondjudge_decide/);
   assert.equal(readAudit().at(-1).type, "pre_decision_reminder");
   assert.equal(readAudit().at(-1).sessionID, "s-legacy");
   out = { system: [] };
@@ -104,7 +105,7 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
 
   await assert.rejects(
     () => hooks["tool.execute.before"]({ tool: "bash", sessionID: "s-legacy" }, { args: { command: "backlog task edit JM-1 -s Done", workdir: root } }),
-    /Second Judge gate blocked marking JM-1 Done/
+    (err) => /Second Judge gate blocked marking JM-1 Done/.test(err.message) && /tools\.secondjudge\.secondjudge_gate/.test(err.message)
   );
   assert.equal(readAudit().at(-1).type, "blocked");
   assert.equal(readAudit().at(-1).sessionID, "s-legacy");
@@ -118,6 +119,8 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
   assert.deepEqual(out.system, [COMPLETION_REMINDER]);
   assert.match(out.system.join("\n"), /Before choosing a consequential next step among 2-6 evidence-backed options/);
   assert.match(out.system.join("\n"), /a deterministic check that leaves one valid option needs no call/i);
+  assert.match(COMPLETION_REMINDER, /OpenCode Code Mode.*tools\.secondjudge\.secondjudge_gate/);
+  assert.match(COMPLETION_REMINDER, /tools\.secondjudge\.secondjudge_verify/);
 
   await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "s-legacy" }, { args: {} });
   assert.equal(readAudit().at(-1).type, "judge_call");
@@ -230,7 +233,7 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
 
   await assert.rejects(
     () => before({ tool: "bash", sessionID: "s-v2", input: { command: "backlog task edit JM-3 -s Done" } }),
-    /Second Judge gate blocked marking JM-3 Done/
+    (err) => /Second Judge gate blocked marking JM-3 Done/.test(err.message) && /tools\.secondjudge\.secondjudge_gate/.test(err.message)
   );
   assert.equal(readAudit().at(-1).type, "blocked");
   assert.equal(readAudit().at(-1).sessionID, "s-v2");

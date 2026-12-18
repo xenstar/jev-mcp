@@ -5,7 +5,7 @@ Optional OpenCode plugin + commands that surface Second Judge earlier at decisio
 ## What it does
 
 - `secondjudge-gate.js` (plugin, copy to `~/.config/opencode/plugins/`):
-  - Injects one concise, **advisory pre-decision reminder** through the system/context hook before the first tool call of each user turn, even when nothing is dirty yet. It points consequential mid-task choices to `secondjudge_decide` and explicitly exempts routine or deterministic work. That prompt runs through `experimental.chat.system.transform` on 1.x and `ctx.session.hook("context")` on 2.x.
+  - Injects one concise, **advisory pre-decision reminder** through the system/context hook before the first tool call of each user turn, even when nothing is dirty yet. It points consequential mid-task choices to `secondjudge_decide` (and notes the OpenCode Code Mode path `tools.secondjudge.secondjudge_decide`) and explicitly exempts routine or deterministic work. That prompt runs through `experimental.chat.system.transform` on 1.x and `ctx.session.hook("context")` on 2.x.
   - Suppresses the early reminder for the rest of the turn after OpenCode completes a tool whose name ends in `secondjudge_decide`. Other `secondjudge_*` calls do not satisfy the decision checkpoint. A `session.idle` event resets the turn state so the next user turn is prompted again; deleting the session discards it.
   - After `backlog init`, injects the default DoD gate item into the new project's `backlog/config.yml` (`definition_of_done`):
     `secondjudge_gate returned auto accept on the final diff, test output, and claims; receipt recorded in notes.`

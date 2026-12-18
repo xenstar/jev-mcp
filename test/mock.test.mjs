@@ -1690,6 +1690,27 @@ test("secondjudge_decide accepts uppercase candidate IDs and mixed evidence arra
   );
 });
 
+test("secondjudge_decide accepts string array priorities and advertises both shapes", async () => {
+  const priorities = ["Keep it local.", "Prefer the smallest reversible change."];
+  await withMock(
+    (request) => ({
+      recommendation: pick("option_0", Object.keys(request.questions.recommendation.criteria)),
+    }),
+    async (client, requests) => {
+      const decide = (await client.listTools()).tools.find((tool) => tool.name === "secondjudge_decide");
+      assert.ok(decide);
+      assert.match(JSON.stringify(decide.inputSchema.properties.priorities), /array/);
+      const result = await client.callTool({
+        name: "secondjudge_decide",
+        arguments: { ...DECIDE_ARGS, priorities },
+      });
+      const body = payload(result);
+      assert.equal(body.recommendation.selected, "postgres");
+      assert.equal(requests[0].body.state.priorities, priorities.join("\n"));
+    },
+  );
+});
+
 test("secondjudge_decide rejects invalid shapes with actionable guidance before any request", async () => {
   await withMock(
     () => ({}),
@@ -1740,6 +1761,30 @@ test("secondjudge_decide rejects invalid shapes with actionable guidance before 
         ],
       });
       assert.match(invalidId, /candidate id must be 1-64 characters/);
+
+      const emptyPriorities = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        priorities: [],
+      });
+      assert.match(emptyPriorities, /at least one item|priorities/);
+
+      const blankPriorityItem = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        priorities: ["Keep it local", "   "],
+      });
+      assert.match(blankPriorityItem, /non-whitespace text|priorities/);
+
+      const nonStringPriorityItem = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        priorities: ["Keep it local", 3],
+      });
+      assert.match(nonStringPriorityItem, /priorities/);
+
+      const oversizedPriorityArray = await callToolErrorText(client, "secondjudge_decide", {
+        ...DECIDE_ARGS,
+        priorities: ["x".repeat(1500), "y".repeat(600)],
+      });
+      assert.match(oversizedPriorityArray, /at most 2,000 characters/);
       assert.equal(requests.length, 0);
     },
   );
