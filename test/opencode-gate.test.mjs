@@ -5,12 +5,14 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
 
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "sj-opencode-gate-"));
 process.env.USERPROFILE = tmpHome;
 process.env.HOME = tmpHome;
 delete process.env.SECONDJUDGE_ENHANCED_VERIFICATION; // default-mode fixtures
+delete process.env.OPENROUTER_API_KEY; // keep Task Guard drift offline in tests
 
 const require = createRequire(import.meta.url);
 const plugin = require("../examples/opencode-gate/secondjudge-gate.js");
@@ -23,6 +25,9 @@ const {
   COMPLETION_REMINDER,
 } = plugin.server._internals;
 const AUDIT_FILE = path.join(tmpHome, ".config", "opencode", "secondjudge-audit.jsonl");
+const ACCEPTED_GATE = JSON.stringify({ tool: "secondjudge_gate", action: "auto", review: { status: "ok" }, verification: { summary: { invalid_response: 0 } } });
+const ACCEPTED_VERIFY = JSON.stringify({ tool: "secondjudge_verify", results: [{ claim: "x", verdict: "verified", action: "auto" }] });
+const REVIEW_GATE = JSON.stringify({ tool: "secondjudge_gate", action: "review", review: { status: "ok" }, verification: { summary: { invalid_response: 0 } } });
 
 function readAudit() {
   if (!fs.existsSync(AUDIT_FILE)) return [];
@@ -122,8 +127,10 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
   assert.match(COMPLETION_REMINDER, /OpenCode Code Mode.*tools\.secondjudge\.secondjudge_gate/);
   assert.match(COMPLETION_REMINDER, /tools\.secondjudge\.secondjudge_verify/);
 
-  await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "s-legacy" }, { args: {} });
-  assert.equal(readAudit().at(-1).type, "judge_call");
+  await hooks["tool.execute.after"]({ tool: "secondjudge_gate", sessionID: "s-legacy" }, { args: {}, output: ACCEPTED_GATE });
+  assert.equal(readAudit().at(-2).type, "judge_call");
+  assert.equal(readAudit().at(-1).type, "judge_result");
+  assert.equal(readAudit().at(-1).accepted, true);
   out = { system: [] };
   await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
   assert.equal(out.system.length, 0);
@@ -140,8 +147,8 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
   assert.equal(idle.decisionReminded, true);
 
   // A new turn starts undecided. Verify is not Decide, so it cannot suppress the checkpoint.
-  await hooks["tool.execute.after"]({ tool: "secondjudge_verify", sessionID: "s-legacy" }, { args: {} });
-  assert.equal(readAudit().at(-1).type, "judge_call");
+  await hooks["tool.execute.after"]({ tool: "secondjudge_verify", sessionID: "s-legacy" }, { args: {}, output: ACCEPTED_VERIFY });
+  assert.equal(readAudit().at(-1).type, "judge_result");
   out = { system: [] };
   await hooks["experimental.chat.system.transform"]({ sessionID: "s-legacy" }, out);
   assert.deepEqual(out.system, [PRE_DECISION_REMINDER]);
@@ -150,6 +157,7 @@ test("1.x hooks remind before edits, suppress after decide, reset on new turns, 
   assert.equal(out.system.length, 0);
 
   await hooks["tool.execute.after"]({ tool: "secondjudge_secondjudge_decide", sessionID: "s-legacy" }, { args: {} });
+  assert.equal(readAudit().at(-2).type, "judge_call");
   assert.equal(readAudit().at(-1).type, "decision_call");
   assert.equal(readAudit().at(-1).sessionID, "s-legacy");
   out = { system: [] };
@@ -252,8 +260,9 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   await context(ev);
   assert.deepEqual(ev.system.map((p) => p.text), [COMPLETION_REMINDER]);
 
-  await afterHook({ tool: "secondjudge_gate", sessionID: "s-v2", status: "completed", input: {}, result: { content: [] } });
-  assert.equal(readAudit().at(-1).type, "judge_call");
+  await afterHook({ tool: "secondjudge_gate", sessionID: "s-v2", status: "completed", input: {}, result: { content: [{ type: "text", text: ACCEPTED_GATE }] } });
+  assert.equal(readAudit().at(-2).type, "judge_call");
+  assert.equal(readAudit().at(-1).type, "judge_result");
   ev = { sessionID: "s-v2", system: [] };
   await context(ev);
   assert.equal(ev.system.length, 0);
@@ -279,7 +288,8 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   assert.equal(readAudit().at(-1).type, "decision_call");
   ev = { sessionID: "s-v2", system: [] };
   await context(ev);
-  assert.equal(ev.system.length, 0);
+  // A decision call does not satisfy the separate completion-verification reminder.
+  assert.deepEqual(ev.system.map((p) => p.text), [COMPLETION_REMINDER]);
 
   queued.push({ type: "session.idle", data: { sessionID: "s-v2" }, location: { directory: root } });
   if (wake) wake();
@@ -296,12 +306,76 @@ test("2.x setup(ctx) registers tool, session, and event hooks and blocks/allows 
   assert.equal(secondIdle.decisionReminded, true);
   ev = { sessionID: "s-v2", system: [] };
   await context(ev);
-  assert.deepEqual(ev.system.map((p) => p.text), [PRE_DECISION_REMINDER]);
+  assert.deepEqual(ev.system.map((p) => p.text), [PRE_DECISION_REMINDER, COMPLETION_REMINDER]);
 
   queued.push({ type: "session.deleted", data: { sessionID: "s-v2" }, location: { directory: root } });
   if (wake) wake();
   cleanup();
   assert.equal(aborted, true);
+});
+
+test("2.x setup(ctx) derives the Task Guard objective from user messages and treats non-zero shell exits as failures", async () => {
+  const root = makeProject("v2guard");
+  const previous = process.env.SECONDJUDGE_TASK_GUARD;
+  delete process.env.SECONDJUDGE_TASK_GUARD; // default-on, no env var required
+  try {
+    const toolHooks = new Map();
+    const sessionHooks = new Map();
+    const ctx = {
+      directory: root,
+      tool: { hook: async (name, cb) => { toolHooks.set(name, cb); } },
+      session: { hook: async (name, cb) => { sessionHooks.set(name, cb); } },
+    };
+    await plugin.setup(ctx);
+    const context = sessionHooks.get("context");
+    const afterHook = toolHooks.get("execute.after");
+    const messages = [
+      { id: "msg_user_1", role: "user", content: [{ type: "text", text: "Fix the shutdown crash and preserve tray Quit" }] },
+    ];
+    let ev = { sessionID: "s-v2-guard", messages, system: [] };
+    await context(ev);
+    const started = readAudit().filter((r) => r.type === "task_guard_started" && r.sessionID === "s-v2-guard").at(-1);
+    assert.match(started.objective, /Fix the shutdown crash/);
+
+    const failure = {
+      tool: "shell",
+      sessionID: "s-v2-guard",
+      status: "completed",
+      input: { command: "Get-Content .\\missing.txt" },
+      result: {
+        output: { exitCode: 1, wallTimeSeconds: 0.1, output: "missing" },
+        content: [{ type: "text", text: "missing" }, { type: "text", text: "Exit code: 1" }],
+        metadata: { status: "completed", truncated: false, exit: 1 },
+      },
+    };
+    for (let i = 0; i < 3; i += 1) await afterHook(failure);
+    const advisories = readAudit().filter((r) => r.type === "task_guard_advisory" && r.sessionID === "s-v2-guard");
+    assert.equal(advisories.length, 1);
+    assert.equal(advisories[0].source, "local");
+    assert.match(advisories[0].text, /3 identical failing attempts/);
+    assert.match(advisories[0].text, /Fix the shutdown crash/);
+
+    // The next context turn injects the pending local advisory once.
+    ev = { sessionID: "s-v2-guard", messages, system: [] };
+    await context(ev);
+    assert.equal(ev.system.filter((p) => /Task Guard/.test(p.text)).length, 1);
+    ev = { sessionID: "s-v2-guard", messages, system: [] };
+    await context(ev);
+    assert.equal(ev.system.filter((p) => /Task Guard/.test(p.text)).length, 0);
+
+    // A new user task message redirects the objective and resets progress.
+    const redirected = messages.concat([
+      { id: "msg_asst_1", role: "assistant", content: [{ type: "text", text: "Done" }] },
+      { id: "msg_user_2", role: "user", content: [{ type: "text", text: "Now fix the updater hang instead" }] },
+    ]);
+    ev = { sessionID: "s-v2-guard", messages: redirected, system: [] };
+    await context(ev);
+    const redirect = readAudit().filter((r) => r.type === "task_guard_redirect" && r.sessionID === "s-v2-guard").at(-1);
+    assert.match(redirect.objective, /updater hang/);
+  } finally {
+    if (previous === undefined) delete process.env.SECONDJUDGE_TASK_GUARD;
+    else process.env.SECONDJUDGE_TASK_GUARD = previous;
+  }
 });
 
 test("2.x setup(ctx) injects DoD after backlog init and is a no-op for a non-2.x ctx", async () => {
@@ -321,4 +395,61 @@ test("2.x setup(ctx) injects DoD after backlog init and is a no-op for a non-2.x
   const dod = readAudit().filter((r) => r.type === "dod_injected").at(-1);
   assert.equal(dod.sessionID, "s-init");
   assert.equal(path.basename(dod.file), "config.yml");
+});
+
+test("hot reload evicts a stale CJS Task Guard and tolerates older optional APIs", async () => {
+  const sourceDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "examples", "opencode-gate");
+  const dir = fs.mkdtempSync(path.join(tmpHome, "hot-reload-"));
+  const gatePath = path.join(dir, "secondjudge-gate.js");
+  const guardPath = path.join(dir, "task-guard.js");
+  const decisionPath = path.join(dir, "task-guard-decision.js");
+  fs.copyFileSync(path.join(sourceDir, "secondjudge-gate.js"), gatePath);
+  fs.copyFileSync(path.join(sourceDir, "task-guard-decision.js"), decisionPath);
+  fs.writeFileSync(
+    guardPath,
+    [
+      `const fresh = require(${JSON.stringify(path.join(sourceDir, "task-guard.js"))});`,
+      "const old = { ...fresh };",
+      'for (const name of ["drainWarningEvents", "lastDeliveredWarning", "lastDetection", "recordDetection", "markWarningDelivered", "closeOpenWarnings", "warningSummary"]) delete old[name];',
+      "module.exports = old;",
+    ].join("\n"),
+    "utf8"
+  );
+
+  try {
+    const root = makeProject("hot-reload");
+    const prompt = (id, text) => [{ id, role: "user", content: [{ type: "text", text }] }];
+    const failure = { tool: "bash", sessionID: "legacy-cache" };
+    const failureOut = { args: { command: "npm test" }, ok: false, output: "Error: fail" };
+
+    // The first load represents an older helper already cached in the live process.
+    const legacyPlugin = require(gatePath);
+    const legacyHooks = await legacyPlugin.server({ directory: root });
+    await legacyHooks["experimental.chat.system.transform"]({ sessionID: "legacy-cache", messages: prompt("legacy-u1", "Fix the shutdown test") }, { system: [] });
+    for (let i = 0; i < 3; i += 1) await legacyHooks["tool.execute.after"](failure, failureOut);
+    const legacyOut = { system: [] };
+    await legacyHooks["experimental.chat.system.transform"]({ sessionID: "legacy-cache" }, legacyOut);
+    assert.match(legacyOut.system.join("\n"), /Task Guard/);
+
+    // Overwrite the helper on disk and reload only the gate, leaving the stale
+    // CommonJS helper cached just as OpenCode did during the live failure.
+    fs.copyFileSync(path.join(sourceDir, "task-guard.js"), guardPath);
+    delete require.cache[require.resolve(gatePath)];
+    const reloadedPlugin = require(gatePath);
+    const reloadedHooks = await reloadedPlugin.server({ directory: root });
+    await reloadedHooks["experimental.chat.system.transform"]({ sessionID: "fresh-cache", messages: prompt("fresh-u1", "Fix the shutdown test") }, { system: [] });
+    for (let i = 0; i < 3; i += 1) await reloadedHooks["tool.execute.after"]({ ...failure, sessionID: "fresh-cache" }, failureOut);
+    const freshOut = { system: [] };
+    await reloadedHooks["experimental.chat.system.transform"]({ sessionID: "fresh-cache" }, freshOut);
+    assert.match(freshOut.system.join("\n"), /Task Guard/);
+    assert.equal(
+      readAudit().some((r) => r.type === "task_guard_warning_delivered" && r.sessionID === "fresh-cache"),
+      true
+    );
+  } finally {
+    for (const file of [gatePath, guardPath, decisionPath]) {
+      try { delete require.cache[require.resolve(file)]; } catch {}
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -15,3 +15,9 @@ if (@($idle).Count -gt 0) {
 }
 Write-Output "--- recent unjudged sessions ---"
 $unjudged | Select-Object -Last 10 | ForEach-Object { "{0}  {1}  calls={2}" -f $_.ts, $_.sessionID, $_.judgeCalls }
+
+# Task Guard outcome summary (offline, counts only).
+$guardReport = Join-Path $PSScriptRoot "task-guard-report.js"
+if ((Test-Path $guardReport) -and (Get-Command node -ErrorAction SilentlyContinue)) {
+  & node $guardReport --file $file --since-days $Days
+}
